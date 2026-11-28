@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-11-29
+
+Mandatory 6-step AI agent grounding contract (`AGENTS.md` -> `docs/ARCHITECTURE.md` -> `docs/FLOWS.md` -> `skills/<domain>/SKILL.md` -> `docs/CODEGRAPH.md` -> targeted verification) and `/impeccable` documentation portal synchronization (`100.0%` statement coverage, zero external dependencies).
+
+### Documentation
+- Added `docs/ARCHITECTURE.md` (zero-dependency architecture blueprint, 3 domain clusters, integer paise invariants, and security boundaries), `docs/FLOWS.md` (end-to-end GST/TDS, bulk PII airlock, offline IFSC, UPI/webhook HMAC, and FY/aging flows), and `docs/CODEGRAPH.md` (deterministic AST exported symbol index with `file:line` coordinates across all 18 domain files).
+- Updated `AGENTS.md`, `llms.txt`, `docs/llms.txt`, `docs/index.html` (`/impeccable` audit & grounding links + ecosystem version sync), `docs/VERSIONING.md`, `README.md`, and Agent Skills to `v0.6.1`.
+
 ## [0.6.0] - 2026-04-15
 
 Bulk unstructured-text Indian PII scanner and redactor (`ScanText`, `RedactText`) for chats, emails, support tickets, and AI/LLM PII airlocks covering GSTIN (Mod-36), PAN, UIDAI Aadhaar (Verhoeff D5), Indian mobile numbers (`+91`/DoT), RBI IFSC, NPCI UPI VPAs, and context-anchored OTPs with synthetic test-placeholder allowlists (`100.0%` statement coverage across 18 domain files and 182 exported symbols, zero external dependencies).

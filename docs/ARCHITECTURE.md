@@ -1,8 +1,8 @@
-# System Architecture & Design Blueprint — `go-fintech-india` (`v0.6.0`)
+# System Architecture & Design Blueprint — `go-fintech-india` (`v0.6.1`)
 
 > **Step 2 of the Mandatory Grounding Order** (`AGENTS.md` -> **`docs/ARCHITECTURE.md`** -> `docs/FLOWS.md` -> `skills/*/SKILL.md` -> `docs/CODEGRAPH.md` -> targeted source reads only for verification).
 
-This document defines the architectural invariants, domain decomposition, zero-dependency boundaries, and performance design of `github.com/abeta-dev/go-fintech-india` (`v0.6.0`, Go `1.26.0`, `100.0%` statement coverage).
+This document defines the architectural invariants, domain decomposition, zero-dependency boundaries, and performance design of `github.com/abeta-dev/go-fintech-india` (`v0.6.1`, Go `1.26.0`, `100.0%` statement coverage).
 
 ---
 
@@ -28,7 +28,7 @@ This document defines the architectural invariants, domain decomposition, zero-d
 
 ```mermaid
 flowchart TB
-    Root["package fintechin\n(github.com/abeta-dev/go-fintech-india@v0.6.0)\n0 External Dependencies · 18 Files · 182 Exported Symbols"]
+    Root["package fintechin\n(github.com/abeta-dev/go-fintech-india@v0.6.1)\n0 External Dependencies · 18 Files · 182 Exported Symbols"]
 
     Root --> MT["1. Money, Tax & Accounting\n(@go-fintech-india-money-tax-agent)"]
     Root --> KYC["2. KYC, Statutory IDs & PII Airlock\n(@go-fintech-india-kyc-statutory-agent)"]
@@ -67,5 +67,5 @@ Every change is validated by:
 - `./scripts/check_leaf_imports.sh` — Proves zero external imports in an isolated consumer `go.mod`.
 - `./scripts/check_deprecation.sh` — Enforces `N + 2` minor-release deprecation windows.
 - `./scripts/check_coverage.sh` — Enforces `100.0%` statement coverage on `.` and `./examples/checkout_verification`.
-- `./scripts/check_version.sh` — Verifies version parity (`@v0.6.0`), `gofmt`, and existence of every exported symbol documented in `CHANGELOG.md`.
+- `./scripts/check_version.sh` — Verifies version parity (`@v0.6.1`), `gofmt`, and existence of every exported symbol documented in `CHANGELOG.md`.
 - `./scripts/check_secrets.sh` & `./scripts/module_agent_review.sh` — Secret hygiene and per-domain ownership verification.

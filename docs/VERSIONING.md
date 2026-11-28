@@ -1,18 +1,18 @@
 # Versioning Policy, Deprecation Contract & Domain Maturity Matrix
 
-This document defines the Semantic Versioning contract (`v0.6.0`), the **Day-1 Pure Stdlib Leaf-Import Invariant**, the **Strict `N + 2` Minor-Release Deprecation Window Policy**, the **18-File / 182-Symbol Domain Maturity Matrix**, and the path to `v1.0.0` for `github.com/abeta-dev/go-fintech-india`.
+This document defines the Semantic Versioning contract (`v0.6.1`), the **Day-1 Pure Stdlib Leaf-Import Invariant**, the **Strict `N + 2` Minor-Release Deprecation Window Policy**, the **18-File / 182-Symbol Domain Maturity Matrix**, and the path to `v1.0.0` for `github.com/abeta-dev/go-fintech-india`.
 
 ```bash
-go get github.com/abeta-dev/go-fintech-india@v0.6.0
+go get github.com/abeta-dev/go-fintech-india@v0.6.1
 ```
 
 ---
 
-## 1. Semantic Versioning Contract (`v0.6.0`)
+## 1. Semantic Versioning Contract (`v0.6.1`)
 
 `go-fintech-india` adheres strictly to [Semantic Versioning 2.0.0](https://semver.org/):
 
-- **Current Release Baseline**: `v0.6.0` (`Go 1.26.0`, **182 exported symbols**, **100.0% statement coverage**, **0 external dependencies**).
+- **Current Release Baseline**: `v0.6.1` (`Go 1.26.0`, **182 exported symbols**, **100.0% statement coverage**, **0 external dependencies**).
 - **Minor Releases (`v0.X.0`)**: Introduce new Indian statutory validators, payment gateway webhook verifiers, fiscal calendar utilities, or backward-compatible API enhancements. Any symbol scheduled for deprecation must follow the strict `N + 2` minor-release deprecation window below before removal.
 - **Patch Releases (`v0.x.Y`)**: Strictly reserved for backward-compatible bug fixes, statutory table updates (e.g., RBI IFSC prefixes, GSTN state codes, NPCI PSP handles), zero-allocation performance optimizations, and security hardening. Zero breaking changes are permitted in patch releases.
 - **Changelog & Symbol Truth Gate**: Every exported symbol documented in [`CHANGELOG.md`](../CHANGELOG.md) under `### Added` is continuously verified against package source files by [`./scripts/check_version.sh`](../scripts/check_version.sh).
@@ -40,7 +40,7 @@ To protect production financial, ERP, and payment systems from unexpected compil
 2. **Minimum `N + 2` Minor-Release Window**:
    For any symbol deprecated in `vX.Y.Z`, the earliest permitted removal version `vA.B.C` must satisfy:
    $$(A > X) \lor (A == X \land B \ge Y + 2)$$
-   For example, a symbol deprecated in `v0.4.0` cannot specify a removal version earlier than `v0.6.0`.
+   For example, a symbol deprecated in `v0.4.0` cannot specify a removal version earlier than `v0.6.1`.
 3. **Git Tag Removal Enforcement**:
    `./scripts/check_deprecation.sh` compares `HEAD` against the previous git release tag. If any `// Deprecated: Since vX.Y.Z (remove in >= vA.B.C)` annotation present in the previous release tag is removed in `HEAD`, the gate verifies that the current release version in [`CHANGELOG.md`](../CHANGELOG.md) is `>= vA.B.C`. Premature removal fails CI immediately.
 

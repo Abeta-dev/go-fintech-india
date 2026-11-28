@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="go-fintech-india v0.6.0 — Zero-dependency Go library for Indian financial systems &amp; AI PII airlocks: exact int64 paise Money math, GST tax-split (CGST + SGST vs IGST), Statutory TDS calculator (Section 206AA), bulk unstructured-text Indian PII scanner &amp; redactor (ScanText, RedactText), UIDAI Aadhaar Verhoeff D5, GSTIN Mod-36, Income Tax PAN, RBI IFSC/MICR, NPCI UPI Intent URIs, Razorpay/Cashfree/PhonePe webhooks, and MCA Schedule III aging.">
+  <meta name="description" content="go-fintech-india v0.6.1 — Zero-dependency Go library for Indian financial systems &amp; AI PII airlocks: exact int64 paise Money math, GST tax-split (CGST + SGST vs IGST), Statutory TDS calculator (Section 206AA), bulk unstructured-text Indian PII scanner &amp; redactor (ScanText, RedactText), UIDAI Aadhaar Verhoeff D5, GSTIN Mod-36, Income Tax PAN, RBI IFSC/MICR, NPCI UPI Intent URIs, Razorpay/Cashfree/PhonePe webhooks, and MCA Schedule III aging.">
   <meta name="theme-color" content="#0b0f17">
-  <title>go-fintech-india · v0.6.0 Documentation — Indian Fintech &amp; Statutory Primitives for Go</title>
+  <title>go-fintech-india · v0.6.1 Documentation — Indian Fintech &amp; Statutory Primitives for Go</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -591,7 +591,7 @@
           <path d="M9 13c6.667 0 6.667-10 0-10"/>
         </svg>
         <span>go-fintech-india</span>
-        <span class="brand-badge">v0.6.0</span>
+        <span class="brand-badge">v0.6.1</span>
       </a>
 
       <nav class="header-controls" aria-label="Primary">
@@ -644,7 +644,7 @@
             <strong>Coverage:</strong> <span>100.0% statements</span>
           </div>
           <div class="status-pill" role="listitem">
-            <strong>Release:</strong> <span>v0.6.0</span>
+            <strong>Release:</strong> <span>v0.6.1</span>
           </div>
           <div class="status-pill" role="listitem">
             <strong>Dependencies:</strong> <span>0 external (Pure Go stdlib)</span>
@@ -655,7 +655,7 @@
         </div>
 
         <div class="install-bar" role="region" aria-label="Go module installation command">
-          <span class="install-cmd" id="install-cmd">go get github.com/abeta-dev/go-fintech-india@v0.6.0</span>
+          <span class="install-cmd" id="install-cmd">go get github.com/abeta-dev/go-fintech-india@v0.6.1</span>
           <button type="button" class="copy-btn" id="copy-btn" aria-label="Copy go get command to clipboard">
             <span id="copy-status">Copy</span>
           </button>
@@ -926,9 +926,15 @@ func main() {
       </section>
 
       <section id="agent-skills" aria-labelledby="heading-skills">
-        <h2 id="heading-skills">AI Agent Skills &amp; Multi-Model Context Routing</h2>
+        <h2 id="heading-skills">AI Agent Skills &amp; Mandatory 6-Step Grounding Order</h2>
         <p>
-          This repository ships portable <code>SKILL.md</code> modules and a root <code>AGENTS.md</code> routing table so coding agents load only the exact domain context required:
+          Every coding agent follows a fixed pre-generation grounding sequence:
+          <a href="https://github.com/abeta-dev/go-fintech-india/blob/main/AGENTS.md" rel="noopener noreferrer"><code>AGENTS.md</code></a> →
+          <a href="https://github.com/abeta-dev/go-fintech-india/blob/main/docs/ARCHITECTURE.md" rel="noopener noreferrer"><code>docs/ARCHITECTURE.md</code></a> →
+          <a href="https://github.com/abeta-dev/go-fintech-india/blob/main/docs/FLOWS.md" rel="noopener noreferrer"><code>docs/FLOWS.md</code></a> →
+          domain <code>SKILL.md</code> →
+          <a href="https://github.com/abeta-dev/go-fintech-india/blob/main/docs/CODEGRAPH.md" rel="noopener noreferrer"><code>docs/CODEGRAPH.md</code></a> →
+          targeted source reads only for verification.
         </p>
         <div class="table-wrap">
           <table>
@@ -970,7 +976,7 @@ func main() {
   <footer class="site-footer">
     <div class="footer-row">
       <div>
-        <strong>github.com/abeta-dev/go-fintech-india</strong> · v0.6.0 · MIT License · Copyright (c) 2026 Abeta
+        <strong>github.com/abeta-dev/go-fintech-india</strong> · v0.6.1 · MIT License · Copyright (c) 2026 Abeta
       </div>
       <div>
         <a href="llms.txt">llms.txt</a>
@@ -981,10 +987,10 @@ func main() {
       </div>
     </div>
     <nav class="ecosystem-nav" aria-label="Abeta Go Ecosystem">
-      <a href="https://github.com/abeta-dev/go-libs" rel="noopener noreferrer">go-libs v0.5.0 — 36 Foundational Go Packages</a>
-      <a href="https://github.com/abeta-dev/go-fintech-india" rel="noopener noreferrer">go-fintech-india v0.6.0 — Zero-Dep Indian FinTech &amp; PII Engine</a>
-      <a href="https://github.com/abeta-dev/go-app-kit" rel="noopener noreferrer">go-app-kit v0.6.0 — 5 Enterprise Workflow Engines</a>
-      <a href="https://github.com/abeta-dev/cloud-native-observability" rel="noopener noreferrer">cloud-native-observability v0.4.0 — OTel + LGTM + SRE SLOs</a>
+      <a href="https://github.com/abeta-dev/go-libs" rel="noopener noreferrer">go-libs v0.6.1 — 41 Foundational Go Packages</a>
+      <a href="https://github.com/abeta-dev/go-fintech-india" rel="noopener noreferrer">go-fintech-india v0.6.1 — Zero-Dep Indian FinTech &amp; PII Engine</a>
+      <a href="https://github.com/abeta-dev/go-app-kit" rel="noopener noreferrer">go-app-kit v0.8.1 — 7 Enterprise Workflow Engines</a>
+      <a href="https://github.com/abeta-dev/cloud-native-observability" rel="noopener noreferrer">cloud-native-observability v0.4.1 — OTel + LGTM + SRE SLOs</a>
       <a href="llms.txt">LLM Context Index (llms.txt)</a>
     </nav>
   </footer>
