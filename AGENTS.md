@@ -2,6 +2,17 @@
 
 Zero-dependency, zero-allocation-hot-path Go library (`v0.6.0`, `Go 1.26.0`) for Indian FinTech, B2B ERP, GST invoicing, statutory TDS withholding, KYC validation, bulk Indian PII scanning/redaction, and payment gateway webhook verification.
 
+## Mandatory Grounding Before Generation (Fixed Analysis Order)
+
+Before generating, modifying, or reviewing any code in this repository, **follow this exact 6-step analysis order**:
+
+1. **`AGENTS.md`** *(this file)* — Identify the matching domain subskill, Module Code-Owner Agent, zero-dependency invariants, and verification gates.
+2. **Architecture Docs** — Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/VERSIONING.md`](docs/VERSIONING.md) to verify domain boundaries, integer paise math rules, and `N + 2` deprecation contracts.
+3. **Flow Docs** — Read [`docs/FLOWS.md`](docs/FLOWS.md) to trace GST/TDS calculation, bulk PII airlock precedence/redaction, offline IFSC lookup, UPI/webhook HMAC verification, and FY/aging flows.
+4. **Pattern Docs (Domain Subskills)** — Load the narrowest matching `skills/<domain>/SKILL.md` from the Skill Routing Table below (single source of truth for idiomatic patterns and compliance guardrails).
+5. **CodeGraph & Symbol Index** — Consult [`docs/CODEGRAPH.md`](docs/CODEGRAPH.md) (AST exported symbol table with `file:line` coordinates across all 18 domain files) and [`llms.txt`](llms.txt) — plus local `graphify-out/GRAPH_REPORT.md` when available — to locate exact symbols.
+6. **Source Reads Only for Verification** — Open raw `.go` files **only** to verify exact signatures, edge cases, and tests for the specific targets identified in Steps 1–5 before editing.
+
 ## Skill Routing Table
 
 Load the smallest subskill that matches your task:

@@ -1,0 +1,71 @@
+# System Architecture & Design Blueprint — `go-fintech-india` (`v0.6.0`)
+
+> **Step 2 of the Mandatory Grounding Order** (`AGENTS.md` -> **`docs/ARCHITECTURE.md`** -> `docs/FLOWS.md` -> `skills/*/SKILL.md` -> `docs/CODEGRAPH.md` -> targeted source reads only for verification).
+
+This document defines the architectural invariants, domain decomposition, zero-dependency boundaries, and performance design of `github.com/abeta-dev/go-fintech-india` (`v0.6.0`, Go `1.26.0`, `100.0%` statement coverage).
+
+---
+
+## 1. Core Architectural Tenets
+
+1. **Zero External Dependencies (`100%` Go Standard Library)**:
+   - `go.mod` contains **zero** `require` directives and no `go.sum` file.
+   - Verified automatically on every PR by `./scripts/check_leaf_imports.sh` using an isolated temporary consumer `go.mod` sandbox.
+2. **Flat Single-Package Ergonomics (`package fintechin`)**:
+   - Consumers make a single import (`import fintechin "github.com/abeta-dev/go-fintech-india"`) to access all **182 exported symbols** across **18 domain files** with zero internal cross-package coupling.
+3. **Exact Integer Monetary Arithmetic (`int64` Paise)**:
+   - Floating-point (`float32`/`float64`) currency arithmetic is strictly forbidden.
+   - All money, GST tax splits, TDS deductions, and aging totals execute in exact `int64` paise (`1 INR = 100 paise`) with Hare-Niemeyer largest-remainder distribution (`Split`, `Allocate`) so sums never lose or create a single paisa.
+4. **Zero-Allocation Hot Paths & Constant-Time Cryptography**:
+   - Checksum validators (`ValidateGSTIN`, `ValidatePAN`, `ValidateAadhaar`, `ValidateIFSC`), offline IFSC resolution, and `AppendINR` / `AppendINRSymbol` run with zero heap allocations on hot paths.
+   - Payment gateway webhook verifiers (`VerifyRazorpayWebhook`, `VerifyCashfreeWebhook`, `VerifyPhonePeWebhook`) exclusively use constant-time comparisons (`crypto/hmac.Equal` / `crypto/subtle.ConstantTimeCompare`).
+5. **Strict `N + 2` Deprecation Window**:
+   - Governed by [`docs/VERSIONING.md`](VERSIONING.md) and enforced by `./scripts/check_deprecation.sh`.
+
+---
+
+## 2. Domain Architecture (3 Cohesive Clusters, 18 Source Files)
+
+```mermaid
+flowchart TB
+    Root["package fintechin\n(github.com/abeta-dev/go-fintech-india@v0.6.0)\n0 External Dependencies · 18 Files · 182 Exported Symbols"]
+
+    Root --> MT["1. Money, Tax & Accounting\n(@go-fintech-india-money-tax-agent)"]
+    Root --> KYC["2. KYC, Statutory IDs & PII Airlock\n(@go-fintech-india-kyc-statutory-agent)"]
+    Root --> PAY["3. UPI & Payment Webhooks\n(@go-fintech-india-payments-upi-agent)"]
+
+    MT --> MTFiles["money.go · currency.go · words.go\ngst_tax.go · tds.go · fy.go · aging.go"]
+    KYC --> KYCFiles["gstin.go · pan.go · aadhaar.go · pii.go\nifsc.go · ifsc_resolver.go · micr.go · phone.go · account.go"]
+    PAY --> PAYFiles["upi.go · webhook.go\nexamples/checkout_verification"]
+```
+
+### Cluster Boundaries & Responsibilities
+
+| Cluster | Domain Files | Primary Invariants | Companion Skill |
+| :--- | :--- | :--- | :--- |
+| **Money, Tax & Accounting** | `money.go`, `currency.go`, `words.go`, `gst_tax.go`, `tds.go`, `fy.go`, `aging.go` | Exact `int64` paise, zero-drift `CGST + SGST == TotalTax`, Section 206AA 20% escalation when PAN is missing/invalid, Indian 3-2-2 Lakh/Crore grouping, April 1–March 31 FY calendar, MCA Schedule III aging buckets. | [`skills/go-fintech-india-money-tax/SKILL.md`](../skills/go-fintech-india-money-tax/SKILL.md) |
+| **KYC, Statutory IDs & PII Airlock** | `gstin.go`, `pan.go`, `aadhaar.go`, `ifsc.go`, `ifsc_resolver.go`, `micr.go`, `phone.go`, `account.go`, `pii.go` | ISO/IEC 7064 Mod-36 GSTIN checksum & state registry (`01`–`38`, `97`, `99`), Verhoeff D5 Aadhaar checksum + UIDAI `XXXX-XXXX-1234` masking, offline `O(1)` IFSC bank lookup with optional HTTP fallback, overlap-resolved bulk text PII scanning/redaction (`ScanText`, `RedactText`) with zero email-domain UPI false positives. | [`skills/go-fintech-india-kyc-statutory/SKILL.md`](../skills/go-fintech-india-kyc-statutory/SKILL.md) |
+| **UPI & Payment Webhooks** | `upi.go`, `webhook.go` | NPCI UPI Linking Spec compliance, CRLF/control-char injection prevention, raw-body constant-time HMAC-SHA256 / SHA-256 verification for Razorpay, Cashfree (with replay window), and PhonePe. | [`skills/go-fintech-india-payments-upi/SKILL.md`](../skills/go-fintech-india-payments-upi/SKILL.md) |
+
+---
+
+## 3. Data & Security Boundaries
+
+- **PII Handling**:
+  - `MaskAadhaar` enforces UIDAI masking (`XXXX-XXXX-1234`); raw 12-digit Aadhaar numbers should never be logged.
+  - `pii.go` (`ScanText`, `RedactText`) serves as an AI/LLM airlock for unstructured text (chats, transcripts, emails), supporting placeholder, masked, and salted SHA-256 hash redaction modes plus synthetic test-placeholder allowlists (`WithDefaultTestAllowlist()`).
+- **Network Isolation**:
+  - Every file in the library is 100% offline **except** the explicit opt-in `HTTPResolver` / `FallbackResolver` in `ifsc_resolver.go`, which requires caller-supplied `context.Context` and `http.Client`.
+- **SQL & JSON Compatibility**:
+  - `Money` implements `database/sql/driver.Valuer`, `sql.Scanner`, `json.Marshaler`, and `json.Unmarshaler` using standard library interfaces only.
+
+---
+
+## 4. Verification & Truth-Gate Architecture
+
+Every change is validated by:
+- `./scripts/check_leaf_imports.sh` — Proves zero external imports in an isolated consumer `go.mod`.
+- `./scripts/check_deprecation.sh` — Enforces `N + 2` minor-release deprecation windows.
+- `./scripts/check_coverage.sh` — Enforces `100.0%` statement coverage on `.` and `./examples/checkout_verification`.
+- `./scripts/check_version.sh` — Verifies version parity (`@v0.6.0`), `gofmt`, and existence of every exported symbol documented in `CHANGELOG.md`.
+- `./scripts/check_secrets.sh` & `./scripts/module_agent_review.sh` — Secret hygiene and per-domain ownership verification.

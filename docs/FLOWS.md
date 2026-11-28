@@ -1,0 +1,78 @@
+# End-to-End Execution Flows — `go-fintech-india` (`v0.6.0`)
+
+> **Step 3 of the Mandatory Grounding Order** (`AGENTS.md` -> `docs/ARCHITECTURE.md` -> **`docs/FLOWS.md`** -> `skills/*/SKILL.md` -> `docs/CODEGRAPH.md` -> targeted source reads only for verification).
+
+This document traces the five core execution flows across `github.com/abeta-dev/go-fintech-india` (`v0.6.0`, Go `1.26.0`) before reading raw source files.
+
+---
+
+## 1. B2B GST Invoice & Statutory TDS Calculation Flow
+
+```mermaid
+flowchart LR
+    Input["Line Items (int64 paise)\nSeller GSTIN · Buyer GSTIN\nVendor PAN · TDS Section"] --> V["1. ValidateGSTIN\n(Mod-36 + State Code)\nValidatePAN"]
+    V --> Pos["2. Place of Supply\nStateCode(seller) == StateCode(buyer)?"]
+    Pos -->|Same State| Intra["3a. SupplyIntraState\nCalculateGST -> CGST + SGST\n(half + remainder, zero drift)"]
+    Pos -->|Different State| Inter["3b. SupplyInterState\nCalculateGST -> IGST"]
+    Intra --> TDS["4. CalculateTDS\n(Section rate bps or\n20% Sec 206AA if PAN invalid)"]
+    Inter --> TDS
+    TDS --> Format["5. FormatINR / AppendINR\n+ InWords (legal invoice text)"]
+```
+
+### Flow Invariants
+- `CalculateGST` validates both 15-character GSTINs first, then delegates to `CalculateGSTByState`.
+- Intra-state odd-paisa GST totals split deterministically so `CGST + SGST == TotalTax` without rounding drift.
+- `CalculateTDS` inspects `deducteePAN` via `ValidatePAN`: an empty or invalid PAN automatically escalates the deduction rate to `Section206AARateBps` (`2000` bps / `20.0%`) and sets `Applied206AA = true`.
+
+---
+
+## 2. Bulk Unstructured-Text Indian PII Airlock Flow (`ScanText` / `RedactText`)
+
+```mermaid
+flowchart TD
+    Text["Unstructured Text\n(LLM prompt, chat, email, transcript)"] --> Scan["1. Multi-Detector Pass\n(GSTIN, PAN, Aadhaar, Phone, IFSC, UPI, OTP)"]
+    Scan --> Valid["2. Cryptographic & Structural Filtering\n- GSTIN: Mod-36 checksum\n- Aadhaar: Verhoeff D5 checksum\n- UPI: reject email domains (.com, .co.in, etc.)\n- OTP: require OTP/verification context anchor"]
+    Valid --> Allow["3. Allowlist Filtering\n(WithDefaultTestAllowlist / custom allowlist)"]
+    Allow --> Dedup["4. Precedence & Overlap Resolution\n(e.g., 15-char GSTIN wins over embedded 10-char PAN)"]
+    Dedup --> Mode{"5. RedactText Mode"}
+    Mode -->|RedactPlaceholder| P["[PAN_1], [AADHAAR_1], ..."]
+    Mode -->|RedactMask| M["UIDAI / partial mask\n(XXXX-XXXX-1234)"]
+    Mode -->|RedactHash| H["Salted SHA-256 token\n(deterministic joinable pseudonym)"]
+```
+
+### Flow Invariants
+- **Strict precedence**: Longer composite identifiers supersede embedded sub-identifiers (a valid GSTIN is reported once as `PIITypeGSTIN`, never double-counted as an embedded `PIITypePAN`).
+- **Low false-positive rate**: Numeric 12-digit strings fail unless Verhoeff D5 passes; email addresses (`user@hdfcbank.com`, `alice@sbi.co.in`) are rejected by the UPI scanner while valid sentence-ending VPAs (`rohan@okhdfcbank.`) match cleanly.
+- **Deterministic output**: Matches are sorted by ascending byte offset (`Start`, `End`) and replaced in a single linear pass.
+
+---
+
+## 3. Offline-First IFSC Bank Resolution Flow (`ifsc.go`, `ifsc_resolver.go`)
+
+1. `ValidateIFSC(code)` validates the 11-character RBI structure (`^[A-Z]{4}0[A-Z0-9]{6}$`).
+2. `OfflineIFSCResolver.Resolve(ctx, code)` performs an `O(1)` in-memory bank-prefix lookup with zero network I/O.
+3. Optional `FallbackResolver` chains `OfflineIFSCResolver` -> `HTTPResolver` (e.g., Razorpay IFSC API) when branch-level metadata is required, honoring `ctx` deadlines and `http.Client` timeouts.
+
+---
+
+## 4. NPCI UPI Deep-Link & Payment Gateway Webhook Flow (`upi.go`, `webhook.go`)
+
+### Outbound UPI Intent / QR URI
+1. `GenerateUPIURI(params)` validates VPA syntax (`ValidateUPI`), rejects CRLF/control characters, enforces positive `Money` amounts and `INR` currency, and encodes a spec-compliant `upi://pay?...` URI.
+2. `ParseUPIURI(raw)` reverses and validates incoming payment URIs into structured fields.
+
+### Inbound Payment Webhooks
+1. Caller reads the **raw HTTP request body bytes** prior to JSON unmarshaling.
+2. Gateway-specific verifier runs constant-time cryptographic verification:
+   - **Razorpay** (`VerifyRazorpayWebhook`): HMAC-SHA256 hex digest against `X-Razorpay-Signature`.
+   - **Cashfree** (`VerifyCashfreeWebhook`): Timestamp replay-window check + HMAC-SHA256 base64 digest over `timestamp + rawBody`.
+   - **PhonePe** (`VerifyPhonePeWebhook`): SHA-256 over `base64Payload + endpoint + saltKey` + `###saltIndex` suffix verification.
+3. Only after verification succeeds does application code unmarshal and mutate order state.
+
+---
+
+## 5. Indian Financial Year, Advance Tax & MCA Schedule III Aging Flow (`fy.go`, `aging.go`)
+
+1. `FYFromDate(t)` (or `CurrentFY()`) maps any `time.Time` (IST-aware) to India's statutory April 1 – March 31 `FinancialYear` and quarter boundaries.
+2. `AdvanceTaxDueDates(fy)` computes the statutory cumulative instalments (`15%` Jun 15, `45%` Sep 15, `75%` Dec 15, `100%` Mar 15) as `[]AdvanceTaxInstallment`.
+3. `NewAgingReport(asOf, items)` / `CategorizeAging(days)` classifies open receivables/payables into statutory buckets (`Bucket0To30`, `Bucket31To60`, `Bucket61To90`, `Bucket91To180`, `BucketAbove180`) with exact paise bucket totals.
