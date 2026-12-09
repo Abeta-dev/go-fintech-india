@@ -62,6 +62,8 @@
 /payroll_epf_esic_test.go   @umesh0492
 /payroll_tds24q.go          @umesh0492
 /payroll_tds24q_test.go     @umesh0492
+/tally_xml.go               @umesh0492
+/tally_xml_test.go          @umesh0492
 
 # ------------------------------------------------------------------------------
 # 3. @go-fintech-india-payments-upi-agent

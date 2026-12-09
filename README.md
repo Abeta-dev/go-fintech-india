@@ -41,6 +41,8 @@ Engineered with pure Go standard library primitives, zero heap allocations on ve
   - EPF & EPS (`CalculateEPF`, `EPFWageCeilingPaise`, `EPSMonthlyCapPaise`) and `#~#`-delimited EPFO ECR export (`RenderEPFECR`).
   - ESIC eligibility (`<= ₹21,000`, `ESICWageCeilingPaise`), `0.75%` / `3.25%` split (`CalculateESIC`), and CSV export (`WriteESICCSV`, `RenderESICCSV`).
   - New Tax Regime (FY 2025-26 / FY 2026-27) Section 192 salary TDS estimator (`CalculateMonthlyTDS24Q`) and Form 24Q CSV export (`WriteTDS24QCSV`, `RenderTDS24QCSV`).
+- 📒 **Tally Prime XML Export (`docs/TALLY_XML.md`)**:
+  - Balanced double-entry Tally Prime XML voucher generator (`WriteTallyVouchersXML`, `RenderTallyVouchersXML`) using exact `Money` amounts, supporting `Receipt`, `Payment`, `Journal`, `Contra`, and `Sales` with `encoding/xml` escaping.
 
 ---
 

@@ -114,6 +114,12 @@ import fintechin "github.com/abeta-dev/go-fintech-india"
   - Estimators & Exporters: `CalculateMonthlyTDS24Q(monthlyGross Money) TDS24QEstimate`, `WriteTDS24QCSV(dst io.Writer, rows []TDS24QRow) error`, `RenderTDS24QCSV(rows []TDS24QRow) ([]byte, error)`.
   - Types: `TDS24QEstimate`, `TDS24QRow` (`MonthlyGross Money`).
 
+### 7. Tally Prime XML Accounting Export (`tally_xml.go`, `docs/TALLY_XML.md`)
+- **Tally Prime Vouchers (`tally_xml.go`)**:
+  - Generators: `WriteTallyVouchersXML(dst io.Writer, companyName string, vouchers []TallyVoucher) error`, `RenderTallyVouchersXML(companyName string, vouchers []TallyVoucher) ([]byte, error)`.
+  - Types & Voucher Types: `TallyVoucher`, `TallyLedgerEntry` (`Amount Money`), `TallyVoucherType` (`TallyVoucherReceipt`, `TallyVoucherPayment`, `TallyVoucherJournal`, `TallyVoucherContra`, `TallyVoucherSales`).
+  - Errors: `ErrEmptyTallyCompanyName`, `ErrUnsupportedTallyVoucher`, `ErrInvalidTallyVoucherDate`, `ErrEmptyTallyLedgerEntries`, `ErrEmptyTallyLedgerName`, `ErrInvalidTallyEntryAmount`, `ErrUnbalancedTallyVoucher`.
+
 ## Abeta Go Ecosystem
 
 | Repository | Role | Live Documentation Portal | Go Package Reference |

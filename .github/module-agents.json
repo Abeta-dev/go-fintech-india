@@ -66,7 +66,9 @@
         "payroll_epf_esic.go",
         "payroll_epf_esic_test.go",
         "payroll_tds24q.go",
-        "payroll_tds24q_test.go"
+        "payroll_tds24q_test.go",
+        "tally_xml.go",
+        "tally_xml_test.go"
       ],
       "packages": [
         "."
