@@ -1,9 +1,9 @@
 ---
 name: go-fintech-india-money-tax
-description: Exact integer-paise Money arithmetic, GST tax-split (CGST + SGST vs IGST), statutory TDS section calculator (with Section 206AA), Indian Lakh/Crore formatting, Rupee amount-in-words, Indian Financial Year (FY) & Advance Tax calendars, AR/AP invoice aging, EPF/ESIC & Form 24Q payroll compliance, and Tally Prime XML vouchers using github.com/abeta-dev/go-fintech-india (v0.7.0).
+description: Exact integer-paise Money arithmetic, GST tax-split (CGST + SGST vs IGST), statutory TDS section calculator (with Section 206AA), Indian Lakh/Crore formatting, Rupee amount-in-words, Indian Financial Year (FY) & Advance Tax calendars, AR/AP invoice aging, EPF/ESIC & Form 24Q payroll compliance, and Tally Prime XML vouchers using github.com/abeta-dev/go-fintech-india (v0.7.1).
 ---
 
-# `go-fintech-india-money-tax` Subskill (`v0.7.0`)
+# `go-fintech-india-money-tax` Subskill (`v0.7.1`)
 
 Import: `fintech "github.com/abeta-dev/go-fintech-india"`
 

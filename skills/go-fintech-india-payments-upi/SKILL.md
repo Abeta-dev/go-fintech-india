@@ -1,9 +1,9 @@
 ---
 name: go-fintech-india-payments-upi
-description: NPCI UPI VPA validation, PSP handle lookup, upi://pay deep-link URI generation/parsing, and constant-time Razorpay, Cashfree, and PhonePe webhook verification using github.com/abeta-dev/go-fintech-india (v0.7.0).
+description: NPCI UPI VPA validation, PSP handle lookup, upi://pay deep-link URI generation/parsing, and constant-time Razorpay, Cashfree, and PhonePe webhook verification using github.com/abeta-dev/go-fintech-india (v0.7.1).
 ---
 
-# `go-fintech-india-payments-upi` Subskill (`v0.7.0`)
+# `go-fintech-india-payments-upi` Subskill (`v0.7.1`)
 
 Import: `fintech "github.com/abeta-dev/go-fintech-india"`
 

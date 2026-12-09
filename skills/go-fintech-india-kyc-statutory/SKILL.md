@@ -1,9 +1,9 @@
 ---
 name: go-fintech-india-kyc-statutory
-description: Indian KYC, tax, and banking identifier validation, offline IFSC resolution, and bulk unstructured-text Indian PII scanning/redaction using github.com/abeta-dev/go-fintech-india (v0.7.0: ScanText/RedactText PII airlock, GSTIN mod-36, PAN entity/surname match, Aadhaar Verhoeff D5 & masking, OfflineIFSCResolver, MICR, Indian mobile, bank account).
+description: Indian KYC, tax, and banking identifier validation, offline IFSC resolution, and bulk unstructured-text Indian PII scanning/redaction using github.com/abeta-dev/go-fintech-india (v0.7.1: ScanText/RedactText PII airlock, GSTIN mod-36, PAN entity/surname match, Aadhaar Verhoeff D5 & masking, OfflineIFSCResolver, MICR, Indian mobile, bank account).
 ---
 
-# `go-fintech-india-kyc-statutory` Subskill (`v0.7.0`)
+# `go-fintech-india-kyc-statutory` Subskill (`v0.7.1`)
 
 Import: `fintech "github.com/abeta-dev/go-fintech-india"`
 
