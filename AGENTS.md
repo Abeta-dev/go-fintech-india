@@ -46,6 +46,7 @@ Before committing or opening a PR in this repository, always run:
 ./scripts/check_deprecation.sh
 ./scripts/check_coverage.sh
 ./scripts/check_version.sh
+./scripts/check_docs_guardrails.sh
 ./scripts/test_verify_release.sh
 go test -race ./...
 (cd examples/checkout_verification && go test -race -cover ./...)
@@ -57,4 +58,5 @@ go test -race ./...
 - **100.0% Statement Coverage Gate**: `./scripts/check_coverage.sh` enforces statement coverage (`100.0%` achieved across root package and `examples/checkout_verification`) and generates `.github/badges/coverage.json`.
 - **Zero External Dependencies Gate**: `go.mod` must have **zero** `require` blocks (100% Go standard library).
 - **100% Exported Symbol Changelog Gate**: `./scripts/check_version.sh` verifies every exported type, function, method, constant, and variable listed in `CHANGELOG.md` under `### Added` exists in package source files.
+- **PR Docs, `llms.txt`, CodeGraph & Path-Agnostic Guardrails (`./scripts/check_docs_guardrails.sh`)**: Automatically invoked by `check_version.sh` on every PR to enforce byte-for-byte `llms.txt` ↔ `docs/llms.txt` parity, `vX.Y.Z` lock-step across all canonical docs/skills/portal, live 21-domain-file sync across `docs/CODEGRAPH.md`, `docs/VERSIONING.md`, and `.github/CODEOWNERS`, and zero hardcoded local or home-directory paths across all tracked files.
 - **Version Parity Gate**: All `@v` version references in `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `docs/VERSIONING.md`, and `docs/index.html` must match `@v0.7.0`.

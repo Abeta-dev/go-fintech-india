@@ -13,8 +13,8 @@
 
 ## Domain Pillar(s) Affected
 - [ ] **Money & INR Formatting**: `money.go` (`int64` paise arithmetic, `Allocate`, `Split`) · `currency.go` (Lakhs/Crores, `AppendINR`) · `words.go` (`InWords` cheque printing)
-- [ ] **GST & Direct Tax (`TDS`/`TCS`)**: `gst.go` (CGST/SGST/IGST/Cess, HSN/SAC) · `tax.go` (Sections `194C`/`194J`/`194H`/`194I`/`194Q` & `206C(1H)`)
-- [ ] **Statutory KYC & Banking Checksums**: `aadhaar.go` (UIDAI Verhoeff $D_5$) · `pan.go` (Entity classification) · `gstin.go` (Mod-36, 37 States/UTs) · `ifsc.go` (RBI IFSC) · `micr.go` · `account.go` · `phone.go` (E.164)
+- [ ] **GST, Direct Tax, Payroll & Accounting**: `gst_tax.go` (CGST/SGST/IGST) · `tds.go` (Sections `194C`–`194O` & 206AA) · `payroll_epf_esic.go` (EPF/EPS/ESIC + ECR/CSV) · `payroll_tds24q.go` (Form 24Q) · `tally_xml.go` (Tally Prime XML)
+- [ ] **Statutory KYC, Banking Checksums & PII Airlock**: `aadhaar.go` (UIDAI Verhoeff D5) · `pan.go` · `gstin.go` (Mod-36, 37 States/UTs) · `ifsc.go` / `ifsc_resolver.go` · `micr.go` · `account.go` · `phone.go` · `pii.go` (`ScanText`/`RedactText`)
 - [ ] **UPI & Payment Gateway Webhooks**: `upi.go` (NPCI UPI intent URI/QR, VPA) · `webhook.go` (Razorpay, Cashfree, PhonePe HMAC-SHA256 verification)
 - [ ] **Fiscal Calendar & Aging**: `fy.go` (Indian FY, Advance Tax quarters) · `aging.go` (MCA Schedule III buckets)
 - [ ] **Reference Example, Docs & CI**: `examples/checkout_verification` · `docs/index.html` · `llms.txt` · `skills/` · `.github/workflows/`
@@ -27,4 +27,5 @@
 - [ ] `go test -race ./...` and `(cd examples/checkout_verification && go test -race -cover ./...)` passed with **0 data races**.
 - [ ] `golangci-lint run ./...` passed with **0 issues**.
 - [ ] **Statutory & Boundary Rigor**: Covered `math.MinInt64`/`math.MaxInt64` overflow edges, invalid checksums, and constant-time HMAC comparisons; added Godoc and `Example*()` tests for new exports.
-- [ ] **Documentation & AI Context Sync**: Updated `README.md`, `CHANGELOG.md`, `docs/index.html`, `docs/llms.txt` (`llms.txt`), `AGENTS.md`, and `skills/*/SKILL.md` where applicable.
+- [ ] `./scripts/check_docs_guardrails.sh` passed (`llms.txt` ↔ `docs/llms.txt` byte parity, 21-domain-file & `docs/CODEGRAPH.md` parity, and 0 hardcoded local paths).
+- [ ] **Documentation & AI Context Sync**: Updated `README.md`, `CHANGELOG.md`, `docs/index.html`, `docs/llms.txt` (`llms.txt`), `docs/CODEGRAPH.md`, `docs/FLOWS.md`, `AGENTS.md`, and `skills/*/SKILL.md` where applicable.
