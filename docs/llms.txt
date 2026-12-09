@@ -104,6 +104,12 @@ import fintechin "github.com/abeta-dev/go-fintech-india"
   - `AgingBucket` type and constants: `Bucket0To30`, `Bucket31To60`, `Bucket61To90`, `Bucket91To180`, `BucketAbove180`.
   - Functions & Types: `AllAgingBuckets() []AgingBucket`, `CategorizeAging(dueDate, asOfDate time.Time) (AgingBucket, int)`, `AgingItem` struct, `AgingReport` struct, `NewAgingReport(asOfDate time.Time) *AgingReport`, `AgingReport.AddInvoice(id string, dueDate time.Time, amount Money)`, `AgingReport.BucketAmount(b AgingBucket) Money`, `AgingReport.BucketCount(b AgingBucket) int`.
 
+### 6. Statutory Payroll Compliance (`payroll_epf_esic.go`, `docs/PAYROLL_STATUTORY.md`)
+- **EPF, EPS & ESIC (`payroll_epf_esic.go`)**:
+  - Constants: `EPFWageCeilingPaise` (`1500000` / ₹15,000), `EPSMonthlyCapPaise` (`125000` / ₹1,250), `ESICWageCeilingPaise` (`2100000` / ₹21,000).
+  - Calculators & Exporters: `CalculateEPF(basicSalary Money) EPFBreakdown`, `CalculateESIC(grossSalary Money) ESICBreakdown`, `RenderEPFECR(rows []PayrollStatutoryRow) string`, `WriteESICCSV(dst io.Writer, rows []PayrollStatutoryRow) error`, `RenderESICCSV(rows []PayrollStatutoryRow) ([]byte, error)`.
+  - Types: `EPFBreakdown`, `ESICBreakdown`, `PayrollStatutoryRow` (`GrossSalary Money`, `BasicSalary Money`).
+
 ## Abeta Go Ecosystem
 
 | Repository | Role | Live Documentation Portal | Go Package Reference |

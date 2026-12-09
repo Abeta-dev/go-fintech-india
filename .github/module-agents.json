@@ -62,7 +62,9 @@
         "fy.go",
         "fy_test.go",
         "aging.go",
-        "aging_test.go"
+        "aging_test.go",
+        "payroll_epf_esic.go",
+        "payroll_epf_esic_test.go"
       ],
       "packages": [
         "."

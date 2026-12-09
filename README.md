@@ -37,6 +37,9 @@ Engineered with pure Go standard library primitives, zero heap allocations on ve
   - Indian Financial Year (April 1 to March 31) and Assessment Year resolution.
   - Advance Tax installment due dates and statutory cumulative percentages (Section 211).
   - MCA Schedule III Trade Receivables aging bucketing (`0-30`, `31-60`, `61-90`, `91-180`, `>180` days).
+- 🧾 **Statutory Payroll Compliance (`docs/PAYROLL_STATUTORY.md`)**:
+  - EPF & EPS (`CalculateEPF`, `EPFWageCeilingPaise`, `EPSMonthlyCapPaise`) and `#~#`-delimited EPFO ECR export (`RenderEPFECR`).
+  - ESIC eligibility (`<= ₹21,000`, `ESICWageCeilingPaise`), `0.75%` / `3.25%` split (`CalculateESIC`), and CSV export (`WriteESICCSV`, `RenderESICCSV`).
 
 ---
 
