@@ -1,18 +1,18 @@
 # Versioning Policy, Deprecation Contract & Domain Maturity Matrix
 
-This document defines the Semantic Versioning contract (`v0.6.1`), the **Day-1 Pure Stdlib Leaf-Import Invariant**, the **Strict `N + 2` Minor-Release Deprecation Window Policy**, the **18-File / 182-Symbol Domain Maturity Matrix**, and the path to `v1.0.0` for `github.com/abeta-dev/go-fintech-india`.
+This document defines the Semantic Versioning contract (`v0.7.0`), the **Day-1 Pure Stdlib Leaf-Import Invariant**, the **Strict `N + 2` Minor-Release Deprecation Window Policy**, the **21-File / 270-Symbol Domain Maturity Matrix**, and the path to `v1.0.0` for `github.com/abeta-dev/go-fintech-india`.
 
 ```bash
-go get github.com/abeta-dev/go-fintech-india@v0.6.1
+go get github.com/abeta-dev/go-fintech-india@v0.7.0
 ```
 
 ---
 
-## 1. Semantic Versioning Contract (`v0.6.1`)
+## 1. Semantic Versioning Contract (`v0.7.0`)
 
 `go-fintech-india` adheres strictly to [Semantic Versioning 2.0.0](https://semver.org/):
 
-- **Current Release Baseline**: `v0.6.1` (`Go 1.26.0`, **182 exported symbols**, **100.0% statement coverage**, **0 external dependencies**).
+- **Current Release Baseline**: `v0.7.0` (`Go 1.26.0`, **270 exported symbols**, **100.0% statement coverage**, **0 external dependencies**).
 - **Minor Releases (`v0.X.0`)**: Introduce new Indian statutory validators, payment gateway webhook verifiers, fiscal calendar utilities, or backward-compatible API enhancements. Any symbol scheduled for deprecation must follow the strict `N + 2` minor-release deprecation window below before removal.
 - **Patch Releases (`v0.x.Y`)**: Strictly reserved for backward-compatible bug fixes, statutory table updates (e.g., RBI IFSC prefixes, GSTN state codes, NPCI PSP handles), zero-allocation performance optimizations, and security hardening. Zero breaking changes are permitted in patch releases.
 - **Changelog & Symbol Truth Gate**: Every exported symbol documented in [`CHANGELOG.md`](../CHANGELOG.md) under `### Added` is continuously verified against package source files by [`./scripts/check_version.sh`](../scripts/check_version.sh).
@@ -46,9 +46,9 @@ To protect production financial, ERP, and payment systems from unexpected compil
 
 ---
 
-## 4. Domain Maturity Matrix (18 Source Files · 182 Exported Symbols · 100.0% Coverage)
+## 4. Domain Maturity Matrix (21 Source Files · 270 Exported Symbols · 100.0% Coverage)
 
-All 18 domain implementation files (plus `doc.go` and `examples/checkout_verification`) are production-hardened at **Stable** maturity with **100.0% statement coverage** and **0 external dependencies**:
+All 21 domain implementation files (plus `doc.go` and `examples/checkout_verification`) are production-hardened at **Stable** maturity with **100.0% statement coverage** and **0 external dependencies**:
 
 | Domain File | Owning Module Agent | Maturity Tier | Coverage | Hot-Path Allocations | Exported Capabilities & Statutory Scope |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -59,6 +59,9 @@ All 18 domain implementation files (plus `doc.go` and `examples/checkout_verific
 | `tds.go` | `@go-fintech-india-money-tax-agent` | **Stable** | `100.0%` | `0 allocs/op` | Statutory Income Tax TDS section calculator (`CalculateTDS`, `TDSRateBps`, `TDSBreakdown`, Sections `194C`/`194J`/`194H`/`194I`/`194Q`/`194O` + Section 206AA `20%` non-PAN escalation) |
 | `fy.go` | `@go-fintech-india-money-tax-agent` | **Stable** | `100.0%` | `0 allocs/op` | Indian Financial Year (`April 1 – March 31`), Assessment Year, Q1–Q4 quarters, and Section 211 Advance Tax schedules |
 | `aging.go` | `@go-fintech-india-money-tax-agent` | **Stable** | `100.0%` | Deterministic slices | MCA Schedule III Trade Receivables aging (`0-30`, `31-60`, `61-90`, `91-180`, `>180` days) and `AgingReport` |
+| `payroll_epf_esic.go` | `@go-fintech-india-money-tax-agent` | **Stable** | `100.0%` | Exact `int64` paise | Statutory EPF/EPS (`CalculateEPF`, `RenderEPFECR`) and ESIC (`CalculateESIC`, `WriteESICCSV`, `RenderESICCSV`) payroll calculators & exporters |
+| `payroll_tds24q.go` | `@go-fintech-india-money-tax-agent` | **Stable** | `100.0%` | Exact `int64` paise | FY 2025-26/2026-27 New Tax Regime Section 192 salary TDS (`CalculateMonthlyTDS24Q`) and Form 24Q CSV export (`WriteTDS24QCSV`, `RenderTDS24QCSV`) |
+| `tally_xml.go` | `@go-fintech-india-money-tax-agent` | **Stable** | `100.0%` | Streaming XML writer | Balanced double-entry Tally Prime XML voucher generator (`WriteTallyVouchersXML`, `RenderTallyVouchersXML`) in exact `Money` paise |
 | `pan.go` | `@go-fintech-india-kyc-statutory-agent` | **Stable** | `100.0%` | `0 allocs/op` | Income Tax 10-char PAN validation, 4th-char `PANEntityType` classification, surname check, and `MaskPAN` |
 | `gstin.go` | `@go-fintech-india-kyc-statutory-agent` | **Stable** | `100.0%` | `0 allocs/op` | GSTN 15-char GSTIN ISO/IEC 7064 Mod 36,36 checksum verification, 37 State/UT codes (`01`–`38`, `97`, `99`), PAN extraction |
 | `aadhaar.go` | `@go-fintech-india-kyc-statutory-agent` | **Stable** | `100.0%` | `0 allocs/op` | UIDAI 12-digit Aadhaar Verhoeff Dihedral $D_5$ checksum validation, `MaskAadhaar` (`XXXX-XXXX-1234`), `FormatAadhaar` |

@@ -1,6 +1,6 @@
 # AGENTS.md — `go-fintech-india` (`github.com/abeta-dev/go-fintech-india`)
 
-Zero-dependency, zero-allocation-hot-path Go library (`v0.6.1`, `Go 1.26.0`) for Indian FinTech, B2B ERP, GST invoicing, statutory TDS withholding, KYC validation, bulk Indian PII scanning/redaction, and payment gateway webhook verification.
+Zero-dependency, zero-allocation-hot-path Go library (`v0.7.0`, `Go 1.26.0`) for Indian FinTech, B2B ERP, GST invoicing, statutory TDS withholding, EPF/EPS/ESIC & Form 24Q payroll compliance, Tally Prime XML export, KYC validation, bulk Indian PII scanning/redaction, and payment gateway webhook verification.
 
 ## Mandatory Grounding Before Generation (Fixed Analysis Order)
 
@@ -10,7 +10,7 @@ Before generating, modifying, or reviewing any code in this repository, **follow
 2. **Architecture Docs** — Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/VERSIONING.md`](docs/VERSIONING.md) to verify domain boundaries, integer paise math rules, and `N + 2` deprecation contracts.
 3. **Flow Docs** — Read [`docs/FLOWS.md`](docs/FLOWS.md) to trace GST/TDS calculation, bulk PII airlock precedence/redaction, offline IFSC lookup, UPI/webhook HMAC verification, and FY/aging flows.
 4. **Pattern Docs (Domain Subskills)** — Load the narrowest matching `skills/<domain>/SKILL.md` from the Skill Routing Table below (single source of truth for idiomatic patterns and compliance guardrails).
-5. **CodeGraph & Symbol Index** — Consult [`docs/CODEGRAPH.md`](docs/CODEGRAPH.md) (AST exported symbol table with `file:line` coordinates across all 18 domain files) and [`llms.txt`](llms.txt) — plus local `graphify-out/GRAPH_REPORT.md` when available — to locate exact symbols.
+5. **CodeGraph & Symbol Index** — Consult [`docs/CODEGRAPH.md`](docs/CODEGRAPH.md) (AST exported symbol table with `file:line` coordinates across all 21 domain files) and [`llms.txt`](llms.txt) — plus local `graphify-out/GRAPH_REPORT.md` when available — to locate exact symbols.
 6. **Source Reads Only for Verification** — Open raw `.go` files **only** to verify exact signatures, edge cases, and tests for the specific targets identified in Steps 1–5 before editing.
 
 ## Skill Routing Table
@@ -19,8 +19,8 @@ Load the smallest subskill that matches your task:
 
 | Skill | Path | When to Load |
 | :--- | :--- | :--- |
-| **`go-fintech-india` (Umbrella)** | [`skills/go-fintech-india/SKILL.md`](skills/go-fintech-india/SKILL.md) | Overview of all 182 exported symbols across 18 domain files, module conventions, and truth-gate verification. |
-| **`go-fintech-india-money-tax`** | [`skills/go-fintech-india-money-tax/SKILL.md`](skills/go-fintech-india-money-tax/SKILL.md) | Exact `Money` (`int64` paise) arithmetic, `Split`, `Allocate`, GST tax-split (`CalculateGST`, `CalculateGSTByState`), statutory TDS calculator (`CalculateTDS`, `TDSRateBps`), Indian Lakh/Crore formatting (`FormatINR`, `AppendINR`, `InWords`), Indian FY/Quarter/Advance Tax calendars, and AR/AP `AgingReport`. |
+| **`go-fintech-india` (Umbrella)** | [`skills/go-fintech-india/SKILL.md`](skills/go-fintech-india/SKILL.md) | Overview of all 270 exported symbols across 21 domain files, module conventions, and truth-gate verification. |
+| **`go-fintech-india-money-tax`** | [`skills/go-fintech-india-money-tax/SKILL.md`](skills/go-fintech-india-money-tax/SKILL.md) | Exact `Money` (`int64` paise) arithmetic, `Split`, `Allocate`, GST tax-split (`CalculateGST`, `CalculateGSTByState`), statutory TDS calculator (`CalculateTDS`, `TDSRateBps`), Indian Lakh/Crore formatting (`FormatINR`, `AppendINR`, `InWords`), Indian FY/Quarter/Advance Tax calendars, AR/AP `AgingReport`, EPF/EPS/ESIC (`CalculateEPF`, `CalculateESIC`, `RenderEPFECR`, `WriteESICCSV`), Form 24Q salary TDS (`CalculateMonthlyTDS24Q`, `WriteTDS24QCSV`), and Tally Prime XML vouchers (`WriteTallyVouchersXML`). |
 | **`go-fintech-india-kyc-statutory`** | [`skills/go-fintech-india-kyc-statutory/SKILL.md`](skills/go-fintech-india-kyc-statutory/SKILL.md) | Bulk unstructured-text Indian PII scanning & redaction (`ScanText`, `RedactText`), GSTIN mod-36 validation & PAN/state extraction, PAN & entity/surname checks, Aadhaar Verhoeff D5 & masking, IFSC validation + offline RBI bank resolver, MICR, Indian mobile, and bank account validation. |
 | **`go-fintech-india-payments-upi`** | [`skills/go-fintech-india-payments-upi/SKILL.md`](skills/go-fintech-india-payments-upi/SKILL.md) | NPCI UPI VPA validation, PSP handle lookup, `upi://pay` URI generation/parsing, and constant-time HMAC webhook verification for Razorpay, Cashfree, and PhonePe. |
 
@@ -57,4 +57,4 @@ go test -race ./...
 - **100.0% Statement Coverage Gate**: `./scripts/check_coverage.sh` enforces statement coverage (`100.0%` achieved across root package and `examples/checkout_verification`) and generates `.github/badges/coverage.json`.
 - **Zero External Dependencies Gate**: `go.mod` must have **zero** `require` blocks (100% Go standard library).
 - **100% Exported Symbol Changelog Gate**: `./scripts/check_version.sh` verifies every exported type, function, method, constant, and variable listed in `CHANGELOG.md` under `### Added` exists in package source files.
-- **Version Parity Gate**: All `@v` version references in `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `docs/VERSIONING.md`, and `docs/index.html` must match `@v0.6.1`.
+- **Version Parity Gate**: All `@v` version references in `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `docs/VERSIONING.md`, and `docs/index.html` must match `@v0.7.0`.
