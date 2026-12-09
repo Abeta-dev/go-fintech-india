@@ -1,8 +1,8 @@
-# End-to-End Execution Flows — `go-fintech-india` (`v0.7.0`)
+# End-to-End Execution Flows — `go-fintech-india` (`v0.7.1`)
 
 > **Step 3 of the Mandatory Grounding Order** (`AGENTS.md` -> `docs/ARCHITECTURE.md` -> **`docs/FLOWS.md`** -> `skills/*/SKILL.md` -> `docs/CODEGRAPH.md` -> targeted source reads only for verification).
 
-This document traces the six core execution flows across `github.com/abeta-dev/go-fintech-india` (`v0.7.0`, Go `1.26.0`) before reading raw source files.
+This document traces the six core execution flows across `github.com/abeta-dev/go-fintech-india` (`v0.7.1`, Go `1.26.0`) before reading raw source files.
 
 ---
 

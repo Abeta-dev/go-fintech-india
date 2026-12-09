@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-10
+
+Automated PR documentation, `llms.txt` parity, 21-domain-file CodeGraph/CODEOWNERS completeness, and zero-local-path guardrails (`scripts/check_docs_guardrails.sh`) wired into `scripts/check_version.sh`, plus synchronized `v0.7.1` docs and portals (`100.0%` statement coverage, zero external dependencies).
+
+### Changed
+- Added `scripts/check_docs_guardrails.sh` (invoked automatically by `scripts/check_version.sh` on every PR) enforcing byte-for-byte `llms.txt` ↔ `docs/llms.txt` parity, zero hardcoded local paths across all tracked files, `vX.Y.Z` lock-step across canonical docs/skills/portal, and live 21-domain-file parity across `docs/CODEGRAPH.md`, `docs/VERSIONING.md`, and `.github/CODEOWNERS`.
+
+### Documentation
+- Synchronized `AGENTS.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `README.md`, `docs/ARCHITECTURE.md`, `docs/FLOWS.md`, `docs/CODEGRAPH.md`, `docs/VERSIONING.md`, `docs/index.html`, `llms.txt`, `docs/llms.txt`, and `skills/*/SKILL.md` to `v0.7.1`.
+
 ## [0.7.0] - 2026-12-09
 
 Indian statutory payroll compliance (EPF/EPS & ESIC calculators + EPFO ECR / ESIC CSV exporters, FY 2025-26/2026-27 New Tax Regime Form 24Q salary TDS estimator + CSV exporter) and balanced double-entry Tally Prime XML voucher generation — strictly in exact `int64` paise (`Money`) with `100.0%` statement coverage across 21 domain files (270 exported symbols) and zero external dependencies.

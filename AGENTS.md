@@ -1,6 +1,6 @@
 # AGENTS.md — `go-fintech-india` (`github.com/abeta-dev/go-fintech-india`)
 
-Zero-dependency, zero-allocation-hot-path Go library (`v0.7.0`, `Go 1.26.0`) for Indian FinTech, B2B ERP, GST invoicing, statutory TDS withholding, EPF/EPS/ESIC & Form 24Q payroll compliance, Tally Prime XML export, KYC validation, bulk Indian PII scanning/redaction, and payment gateway webhook verification.
+Zero-dependency, zero-allocation-hot-path Go library (`v0.7.1`, `Go 1.26.0`) for Indian FinTech, B2B ERP, GST invoicing, statutory TDS withholding, EPF/EPS/ESIC & Form 24Q payroll compliance, Tally Prime XML export, KYC validation, bulk Indian PII scanning/redaction, and payment gateway webhook verification.
 
 ## Mandatory Grounding Before Generation (Fixed Analysis Order)
 
@@ -59,4 +59,4 @@ go test -race ./...
 - **Zero External Dependencies Gate**: `go.mod` must have **zero** `require` blocks (100% Go standard library).
 - **100% Exported Symbol Changelog Gate**: `./scripts/check_version.sh` verifies every exported type, function, method, constant, and variable listed in `CHANGELOG.md` under `### Added` exists in package source files.
 - **PR Docs, `llms.txt`, CodeGraph & Path-Agnostic Guardrails (`./scripts/check_docs_guardrails.sh`)**: Automatically invoked by `check_version.sh` on every PR to enforce byte-for-byte `llms.txt` ↔ `docs/llms.txt` parity, `vX.Y.Z` lock-step across all canonical docs/skills/portal, live 21-domain-file sync across `docs/CODEGRAPH.md`, `docs/VERSIONING.md`, and `.github/CODEOWNERS`, and zero hardcoded local or home-directory paths across all tracked files.
-- **Version Parity Gate**: All `@v` version references in `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `docs/VERSIONING.md`, and `docs/index.html` must match `@v0.7.0`.
+- **Version Parity Gate**: All `@v` version references in `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `docs/VERSIONING.md`, and `docs/index.html` must match `@v0.7.1`.
