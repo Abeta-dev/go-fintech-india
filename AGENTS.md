@@ -31,7 +31,7 @@ Every file in `go-fintech-india` is mapped to a specialized **Module Code-Owner 
 | Module Code-Owner Agent | Companion Skill | Owned Domain Files |
 | :--- | :--- | :--- |
 | **`@go-fintech-india-kyc-statutory-agent`** | [`skills/go-fintech-india-kyc-statutory/SKILL.md`](skills/go-fintech-india-kyc-statutory/SKILL.md) | `pan.go`, `gstin.go`, `aadhaar.go`, `ifsc.go`, `ifsc_resolver.go`, `micr.go`, `phone.go`, `account.go`, `pii.go` (+ `*_test.go`) |
-| **`@go-fintech-india-money-tax-agent`** | [`skills/go-fintech-india-money-tax/SKILL.md`](skills/go-fintech-india-money-tax/SKILL.md) | `money.go`, `currency.go`, `words.go`, `gst_tax.go`, `tds.go`, `fy.go`, `aging.go`, `payroll_epf_esic.go` (+ `*_test.go`) |
+| **`@go-fintech-india-money-tax-agent`** | [`skills/go-fintech-india-money-tax/SKILL.md`](skills/go-fintech-india-money-tax/SKILL.md) | `money.go`, `currency.go`, `words.go`, `gst_tax.go`, `tds.go`, `fy.go`, `aging.go`, `payroll_epf_esic.go`, `payroll_tds24q.go` (+ `*_test.go`) |
 | **`@go-fintech-india-payments-upi-agent`** | [`skills/go-fintech-india-payments-upi/SKILL.md`](skills/go-fintech-india-payments-upi/SKILL.md) | `upi.go`, `webhook.go`, `examples/` (+ `*_test.go`) |
 | **`@go-fintech-india-platform-governance-agent`** | [`skills/go-fintech-india/SKILL.md`](skills/go-fintech-india/SKILL.md) | `doc.go`, `example_test.go`, `fuzz_test.go`, `.github/`, `scripts/`, `docs/`, `skills/`, `AGENTS.md`, `README.md`, `CHANGELOG.md`, `llms.txt`, `go.mod`, `.golangci.yml`, `Makefile` |
 

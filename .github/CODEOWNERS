@@ -60,6 +60,8 @@
 /aging_test.go              @umesh0492
 /payroll_epf_esic.go        @umesh0492
 /payroll_epf_esic_test.go   @umesh0492
+/payroll_tds24q.go          @umesh0492
+/payroll_tds24q_test.go     @umesh0492
 
 # ------------------------------------------------------------------------------
 # 3. @go-fintech-india-payments-upi-agent

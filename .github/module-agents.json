@@ -64,7 +64,9 @@
         "aging.go",
         "aging_test.go",
         "payroll_epf_esic.go",
-        "payroll_epf_esic_test.go"
+        "payroll_epf_esic_test.go",
+        "payroll_tds24q.go",
+        "payroll_tds24q_test.go"
       ],
       "packages": [
         "."
