@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `EPFWageCeilingPaise`, `EPSMonthlyCapPaise`, `ESICWageCeilingPaise`, `EPFBreakdown`, `ESICBreakdown`, `PayrollStatutoryRow`, `CalculateEPF`, `CalculateESIC`, `RenderEPFECR`, `WriteESICCSV`, `RenderESICCSV`: Indian statutory EPF/EPS and ESIC contribution calculators in exact integer paise (`Money`) with EPFO `#~#`-delimited ECR text and ESIC CSV export (`payroll_epf_esic.go`, `docs/PAYROLL_STATUTORY.md`).
+
 ## [0.6.1] - 2026-11-29
 
 Mandatory 6-step AI agent grounding contract (`AGENTS.md` -> `docs/ARCHITECTURE.md` -> `docs/FLOWS.md` -> `skills/<domain>/SKILL.md` -> `docs/CODEGRAPH.md` -> targeted verification) and `/impeccable` documentation portal synchronization (`100.0%` statement coverage, zero external dependencies).
