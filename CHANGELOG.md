@@ -7,10 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-09
+
+Indian statutory payroll compliance (EPF/EPS & ESIC calculators + EPFO ECR / ESIC CSV exporters, FY 2025-26/2026-27 New Tax Regime Form 24Q salary TDS estimator + CSV exporter) and balanced double-entry Tally Prime XML voucher generation — strictly in exact `int64` paise (`Money`) with `100.0%` statement coverage across 21 domain files (270 exported symbols) and zero external dependencies.
+
 ### Added
 - `EPFWageCeilingPaise`, `EPSMonthlyCapPaise`, `ESICWageCeilingPaise`, `EPFBreakdown`, `ESICBreakdown`, `PayrollStatutoryRow`, `CalculateEPF`, `CalculateESIC`, `RenderEPFECR`, `WriteESICCSV`, `RenderESICCSV`: Indian statutory EPF/EPS and ESIC contribution calculators in exact integer paise (`Money`) with EPFO `#~#`-delimited ECR text and ESIC CSV export (`payroll_epf_esic.go`, `docs/PAYROLL_STATUTORY.md`).
 - `NewRegimeStandardDeductionPaise`, `NewRegimeRebate87ALimitPaise`, `HealthEducationCessRateBps`, `TDS24QEstimate`, `TDS24QRow`, `CalculateMonthlyTDS24Q`, `WriteTDS24QCSV`, `RenderTDS24QCSV`: FY 2025-26 / FY 2026-27 New Tax Regime Section 192 salary TDS estimator in exact integer paise (`Money`, ₹75,000 standard deduction, Section 87A rebate up to ₹12,00,000 with marginal relief, 4% cess) and Form 24Q CSV exporter (`payroll_tds24q.go`, `docs/PAYROLL_STATUTORY.md`).
 - `TallyVoucherType`, `TallyVoucherReceipt`, `TallyVoucherPayment`, `TallyVoucherJournal`, `TallyVoucherContra`, `TallyVoucherSales`, `TallyLedgerEntry`, `TallyVoucher`, `WriteTallyVouchersXML`, `RenderTallyVouchersXML`, `ErrEmptyTallyCompanyName`, `ErrUnsupportedTallyVoucher`, `ErrInvalidTallyVoucherDate`, `ErrEmptyTallyLedgerEntries`, `ErrEmptyTallyLedgerName`, `ErrInvalidTallyEntryAmount`, `ErrUnbalancedTallyVoucher`: Tally Prime XML voucher generator in exact integer paise (`Money`) validating balanced double-entry debit/credit postings within ₹0.01 (`tally_xml.go`, `docs/TALLY_XML.md`).
+
+### Changed
+- Updated SHA-pinned GitHub Actions dependencies across workflows and fixed `.github/workflows/module-agent-review.yml` to dismiss stale `CHANGES_REQUESTED` bot reviews before approving.
+
+### Documentation
+- Regenerated `docs/CODEGRAPH.md` across all 21 domain files (270 exported AST `file:line` symbol coordinates), added `docs/PAYROLL_STATUTORY.md` and `docs/TALLY_XML.md`, and synchronized `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/FLOWS.md`, `docs/VERSIONING.md`, `README.md`, `llms.txt`, `docs/llms.txt`, `skills/*/SKILL.md`, and `/impeccable`-audited `docs/index.html` to `v0.7.0`.
 
 ## [0.6.1] - 2026-11-29
 

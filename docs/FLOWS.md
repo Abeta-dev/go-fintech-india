@@ -1,8 +1,8 @@
-# End-to-End Execution Flows — `go-fintech-india` (`v0.6.1`)
+# End-to-End Execution Flows — `go-fintech-india` (`v0.7.0`)
 
 > **Step 3 of the Mandatory Grounding Order** (`AGENTS.md` -> `docs/ARCHITECTURE.md` -> **`docs/FLOWS.md`** -> `skills/*/SKILL.md` -> `docs/CODEGRAPH.md` -> targeted source reads only for verification).
 
-This document traces the five core execution flows across `github.com/abeta-dev/go-fintech-india` (`v0.6.1`, Go `1.26.0`) before reading raw source files.
+This document traces the six core execution flows across `github.com/abeta-dev/go-fintech-india` (`v0.7.0`, Go `1.26.0`) before reading raw source files.
 
 ---
 
@@ -76,3 +76,11 @@ flowchart TD
 1. `FYFromDate(t)` (or `CurrentFY()`) maps any `time.Time` (IST-aware) to India's statutory April 1 – March 31 `FinancialYear` and quarter boundaries.
 2. `AdvanceTaxDueDates(fy)` computes the statutory cumulative instalments (`15%` Jun 15, `45%` Sep 15, `75%` Dec 15, `100%` Mar 15) as `[]AdvanceTaxInstallment`.
 3. `NewAgingReport(asOf, items)` / `CategorizeAging(days)` classifies open receivables/payables into statutory buckets (`Bucket0To30`, `Bucket31To60`, `Bucket61To90`, `Bucket91To180`, `BucketAbove180`) with exact paise bucket totals.
+
+---
+
+## 6. Statutory Payroll (EPF/ESIC/24Q) & Tally Prime XML Flow (`payroll_epf_esic.go`, `payroll_tds24q.go`, `tally_xml.go`)
+
+1. Compute exact integer-paise EPF/EPS (`CalculateEPF`) and ESIC (`CalculateESIC`) breakdowns, then stream `#~#`-delimited EPFO ECR (`RenderEPFECR`) or ESIC CSV (`WriteESICCSV` / `RenderESICCSV`).
+2. Estimate monthly Section 192 salary TDS under FY 2025-26/2026-27 New Tax Regime (`CalculateMonthlyTDS24Q` with ₹75,000 standard deduction, Section 87A rebate + marginal relief, and 4% cess) and export Form 24Q CSV (`WriteTDS24QCSV` / `RenderTDS24QCSV`).
+3. Construct balanced double-entry `TallyVoucher` ledgers (`Receipt`, `Payment`, `Journal`, `Contra`, `Sales`) in exact `Money` paise and emit Tally Prime XML (`WriteTallyVouchersXML` / `RenderTallyVouchersXML`), rejecting unbalanced postings.

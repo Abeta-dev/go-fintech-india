@@ -1,9 +1,9 @@
 ---
 name: go-fintech-india-money-tax
-description: Exact integer-paise Money arithmetic, GST tax-split (CGST + SGST vs IGST), statutory TDS section calculator (with Section 206AA), Indian Lakh/Crore formatting, Rupee amount-in-words, Indian Financial Year (FY) & Advance Tax calendars, and AR/AP invoice aging using github.com/abeta-dev/go-fintech-india (v0.5.0).
+description: Exact integer-paise Money arithmetic, GST tax-split (CGST + SGST vs IGST), statutory TDS section calculator (with Section 206AA), Indian Lakh/Crore formatting, Rupee amount-in-words, Indian Financial Year (FY) & Advance Tax calendars, AR/AP invoice aging, EPF/ESIC & Form 24Q payroll compliance, and Tally Prime XML vouchers using github.com/abeta-dev/go-fintech-india (v0.7.0).
 ---
 
-# `go-fintech-india-money-tax` Subskill (`v0.5.0`)
+# `go-fintech-india-money-tax` Subskill (`v0.7.0`)
 
 Import: `fintech "github.com/abeta-dev/go-fintech-india"`
 
@@ -81,3 +81,9 @@ report := fintech.NewAgingReport(asOfDate)
 report.AddInvoice("INV-001", dueDate, fintech.NewMoneyFromRupees(25000))
 bucketTotal := report.BucketAmount(fintech.Bucket31To60)
 ```
+
+## 5. Statutory Payroll (EPF/ESIC, Form 24Q TDS) & Tally Prime XML (`payroll_epf_esic.go`, `payroll_tds24q.go`, `tally_xml.go`)
+
+- **EPF/EPS & ESIC**: `fintech.CalculateEPF(basicMoney)`, `fintech.CalculateESIC(grossMoney)`, `fintech.RenderEPFECR(rows)`, `fintech.WriteESICCSV(dst, rows)` / `fintech.RenderESICCSV(rows)`.
+- **Form 24Q Salary TDS (FY 2025-26/2026-27 New Tax Regime)**: `fintech.CalculateMonthlyTDS24Q(monthlyGrossMoney)`, `fintech.WriteTDS24QCSV(dst, rows)` / `fintech.RenderTDS24QCSV(rows)`.
+- **Tally Prime XML**: `fintech.WriteTallyVouchersXML(dst, companyName, vouchers)` / `fintech.RenderTallyVouchersXML(companyName, vouchers)` enforcing exact double-entry debit/credit balance in integer `Money` paise.
