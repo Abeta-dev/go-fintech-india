@@ -1,0 +1,224 @@
+name: Issue Triage
+
+on:
+  issues:
+    types: [opened]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: 'Optional issue number to triage manually'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  triage:
+    name: Deterministic Zero-Secret Issue Triage
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      !endsWith(github.event.issue.user.login, '[bot]')
+    steps:
+      - name: Classify issue, apply existing labels, and post grounding guide
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number }}
+          ISSUE_TITLE: ${{ github.event.issue.title || '' }}
+          ISSUE_BODY: ${{ github.event.issue.body || '' }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login || '' }}
+        run: |
+          python3 - <<'PYEOF'
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+
+          MARKER = "<!-- abeta-issue-triage -->"
+
+          repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
+          event_name = os.environ.get("EVENT_NAME", "").strip()
+          issue_number = os.environ.get("ISSUE_NUMBER", "").strip()
+          title = os.environ.get("ISSUE_TITLE", "")
+          body = os.environ.get("ISSUE_BODY", "")
+          author = os.environ.get("ISSUE_AUTHOR", "").strip()
+
+          if not repo or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+              print("Invalid GITHUB_REPOSITORY", file=sys.stderr)
+              sys.exit(1)
+
+          if not issue_number:
+              print("No issue_number supplied for workflow_dispatch; skipping triage.")
+              sys.exit(0)
+
+          if not re.fullmatch(r"[0-9]+", issue_number):
+              print(f"Invalid issue number: {issue_number}", file=sys.stderr)
+              sys.exit(1)
+
+
+          def gh_api(args, input_bytes=None):
+              proc = subprocess.run(
+                  ["gh", "api"] + args,
+                  input=input_bytes,
+                  stdout=subprocess.PIPE,
+                  stderr=subprocess.PIPE,
+              )
+              if proc.returncode != 0:
+                  err = proc.stderr.decode("utf-8", errors="replace").strip()
+                  raise RuntimeError(f"gh api failed ({proc.returncode}): {err}")
+              return proc.stdout
+
+
+          existing_issue_labels = set()
+          if event_name == "workflow_dispatch" or not title:
+              issue_obj = json.loads(gh_api([f"repos/{repo}/issues/{issue_number}"]).decode("utf-8"))
+              if "pull_request" in issue_obj:
+                  print(f"#{issue_number} is a pull request; skipping issue triage.")
+                  sys.exit(0)
+              author = ((issue_obj.get("user") or {}).get("login") or "").strip()
+              if author.endswith("[bot]"):
+                  print(f"Issue #{issue_number} opened by bot '{author}'; skipping.")
+                  sys.exit(0)
+              title = str(issue_obj.get("title") or "")
+              body = str(issue_obj.get("body") or "")
+              existing_issue_labels = {
+                  str(lbl.get("name", "")).lower() for lbl in (issue_obj.get("labels") or [])
+              }
+          else:
+              issue_obj = json.loads(gh_api([f"repos/{repo}/issues/{issue_number}"]).decode("utf-8"))
+              existing_issue_labels = {
+                  str(lbl.get("name", "")).lower() for lbl in (issue_obj.get("labels") or [])
+              }
+
+          repo_labels_raw = json.loads(gh_api([f"repos/{repo}/labels?per_page=100"]).decode("utf-8"))
+          repo_labels = {str(l["name"]).lower(): str(l["name"]) for l in repo_labels_raw if l.get("name")}
+
+          combined = f"{title}\n{body}".lower()
+
+          candidate_labels = []
+          label_rules = [
+              (
+                  "bug",
+                  r"\b(bug|panic|crash|broken|regression|incorrect|wrong|mismatch|overflow|drift|fails?|error)\b|^bug:",
+              ),
+              (
+                  "enhancement",
+                  r"\b(feat|feature|proposal|enhancement|add support|support for|new helper|request)\b|^feat:",
+              ),
+              (
+                  "documentation",
+                  r"\b(docs?|documentation|readme|llms\.txt|codegraph|godoc|typo|skill\.md|example)\b",
+              ),
+              (
+                  "accessibility",
+                  r"\b(a11y|accessibility|wcag|screen reader|contrast|aria|keyboard navigation)\b",
+              ),
+              (
+                  "question",
+                  r"\b(question|how do i|how to|clarif|usage|guidance)\b",
+              ),
+          ]
+
+          for key, pattern in label_rules:
+              if re.search(pattern, combined, flags=re.MULTILINE):
+                  if key in repo_labels and key not in existing_issue_labels:
+                      candidate_labels.append(repo_labels[key])
+
+          applied_labels = []
+          if candidate_labels:
+              payload = json.dumps({"labels": candidate_labels}).encode("utf-8")
+              gh_api(
+                  ["--method", "POST", f"repos/{repo}/issues/{issue_number}/labels", "--input", "-"],
+                  input_bytes=payload,
+              )
+              applied_labels = candidate_labels
+
+          domain_routes = []
+          domain_rules = [
+              (
+                  "Money, Tax, Payroll & Tally XML (`@go-fintech-india-money-tax-agent`)",
+                  "skills/go-fintech-india-money-tax/SKILL.md",
+                  r"\b(money|paise|rupee|inr|lakh|crore|words|gst|cgst|sgst|igst|tds|194r|206aa|393|397|fy|financial year|advance tax|aging|epf|eps|esic|24q|gratuity|challan|201|tally|xml)\b",
+              ),
+              (
+                  "KYC, Statutory IDs & PII Airlock (`@go-fintech-india-kyc-statutory-agent`)",
+                  "skills/go-fintech-india-kyc-statutory/SKILL.md",
+                  r"\b(pan|gstin|aadhaar|verhoeff|ifsc|micr|phone|mobile|bank account|pii|redact|scantext|kyc)\b",
+              ),
+              (
+                  "UPI & Payment Gateways (`@go-fintech-india-payments-upi-agent`)",
+                  "skills/go-fintech-india-payments-upi/SKILL.md",
+                  r"\b(upi|vpa|psp|razorpay|cashfree|phonepe|webhook|hmac)\b",
+              ),
+          ]
+
+          for label, skill_path, pattern in domain_rules:
+              if re.search(pattern, combined):
+                  domain_routes.append((label, skill_path))
+
+          if not domain_routes:
+              domain_routes.append(
+                  (
+                      "Platform, Docs & Governance (`@go-fintech-india-platform-governance-agent`)",
+                      "skills/go-fintech-india/SKILL.md",
+                  )
+              )
+
+          base_url = f"https://github.com/{repo}/blob/main"
+          routes_md = "\n".join(
+              f"- **{name}** — [`{skill}`]({base_url}/{skill})" for name, skill in domain_routes
+          )
+          labels_md = (
+              ", ".join(f"`{lbl}`" for lbl in applied_labels)
+              if applied_labels
+              else "_none added (existing or no new match)_"
+          )
+
+          comment_md = (
+              f"{MARKER}\n"
+              "## Automated Issue Triage — `go-fintech-india`\n\n"
+              "Thanks for opening this issue! Here are the repository grounding references and domain pointers:\n\n"
+              f"- **Matched Labels Applied**: {labels_md}\n"
+              "- **Likely Domain Pillar(s)**:\n"
+              f"{routes_md}\n\n"
+              "### Repository Grounding & Security Links\n"
+              f"- [`AGENTS.md`]({base_url}/AGENTS.md) — mandatory 6-step grounding order, Module Code-Owner Agents, and verification gates\n"
+              f"- [`llms.txt`]({base_url}/llms.txt) — full capability & 318-symbol discovery index across 23 domain files\n"
+              f"- [`docs/ARCHITECTURE.md`]({base_url}/docs/ARCHITECTURE.md) — zero-dependency architecture, exact `int64` paise invariants, and security boundaries\n"
+              f"- [`SECURITY.md`]({base_url}/SECURITY.md) — private vulnerability reporting & PII protection policy\n\n"
+              "> **Privacy & Security Reminder**: Never post real Aadhaar, PAN, GSTIN, bank account numbers, or "
+              "undisclosed security vulnerabilities in public issues. Use synthetic test fixtures or report security "
+              f"issues privately per [`SECURITY.md`]({base_url}/SECURITY.md).\n"
+          )
+
+          comments = json.loads(
+              gh_api([f"repos/{repo}/issues/{issue_number}/comments?per_page=100"]).decode("utf-8")
+          )
+          existing_id = None
+          for c in comments:
+              if MARKER in (c.get("body") or ""):
+                  existing_id = c.get("id")
+
+          payload = json.dumps({"body": comment_md}).encode("utf-8")
+          if existing_id is not None:
+              gh_api(
+                  ["--method", "PATCH", f"repos/{repo}/issues/comments/{existing_id}", "--input", "-"],
+                  input_bytes=payload,
+              )
+          else:
+              gh_api(
+                  ["--method", "POST", f"repos/{repo}/issues/{issue_number}/comments", "--input", "-"],
+                  input_bytes=payload,
+              )
+
+          print(f"Triaged issue #{issue_number}; labels applied: {applied_labels}")
+          PYEOF

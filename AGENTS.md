@@ -35,6 +35,18 @@ Every file in `go-fintech-india` is mapped to a specialized **Module Code-Owner 
 | **`@go-fintech-india-payments-upi-agent`** | [`skills/go-fintech-india-payments-upi/SKILL.md`](skills/go-fintech-india-payments-upi/SKILL.md) | `upi.go`, `webhook.go`, `examples/` (+ `*_test.go`) |
 | **`@go-fintech-india-platform-governance-agent`** | [`skills/go-fintech-india/SKILL.md`](skills/go-fintech-india/SKILL.md) | `doc.go`, `example_test.go`, `fuzz_test.go`, `.github/`, `scripts/`, `docs/`, `skills/`, `AGENTS.md`, `README.md`, `CHANGELOG.md`, `llms.txt`, `go.mod`, `.golangci.yml`, `Makefile` |
 
+### GitHub Copilot Custom Agents & Fork-Safe Automation
+
+- **Repo & Scoped Copilot Instructions**: [`.github/copilot-instructions.md`](.github/copilot-instructions.md) and path-scoped [`.github/instructions/`](.github/instructions/) (`go.instructions.md`, `docs.instructions.md`, `workflows.instructions.md`) encode the 6-step grounding order, integer paise precision, Indian PII/statutory invariants, and workflow hardening rules.
+- **Custom GitHub Agents ([`.github/agents/`](.github/agents/))**:
+  - `pr-reviewer` (`read`, `search`) — read-only code, concurrency, statutory, and docs-parity reviewer.
+  - `security-auditor` (`read`, `search`) — read-only Indian PII/Aadhaar/PAN redaction, financial rounding/overflow, constant-time HMAC, and supply-chain auditor.
+  - `docs-sync` (`read`, `edit`, `search`, `execute`) — keeps `llms.txt` ↔ `docs/llms.txt`, `docs/CODEGRAPH.md`, `docs/index.html`, and `skills/*/SKILL.md` synchronized.
+  - `go-module-engineer` (`read`, `edit`, `search`, `execute`) — Go `1.26.0` implementation and `100.0%`-coverage test engineer.
+- **Copilot Setup Steps ([`.github/workflows/copilot-setup-steps.yml`](.github/workflows/copilot-setup-steps.yml))**: Pre-provisions Go `1.26.0`, `golangci-lint`, `govulncheck`, and SHA-256-verified `impeccable`.
+- **Fork-Safe Advisory `/ai-review` ([`.github/workflows/ai-pr-review.yml`](.github/workflows/ai-pr-review.yml))**: Maintainers with `admin`/`write` collaborator access can comment `/ai-review` on any PR (or run `workflow_dispatch`) to post/update an advisory sticky comment (`<!-- abeta-ai-pr-review -->`). Checks out trusted `main` only (never executes untrusted PR/fork code), fetches PR metadata/diff read-only via `gh api` (24 KiB cap) wrapped in `<UNTRUSTED_PR_DATA>`, auto-detects `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` / `OPENAI_API_KEY`, and never approves or merges PRs.
+- **Deterministic Zero-Secret Issue Triage ([`.github/workflows/issue-triage.yml`](.github/workflows/issue-triage.yml))**: Applies matching existing repository labels and posts a sticky grounding comment (`<!-- abeta-issue-triage -->`) linking `AGENTS.md`, `llms.txt`, `docs/ARCHITECTURE.md`, and `SECURITY.md` with zero external actions or secrets.
+
 ## Mandatory Verification Gates
 
 Before committing or opening a PR in this repository, always run:
