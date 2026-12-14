@@ -9,6 +9,9 @@ Zero-dependency Tally Prime XML import voucher generator (`WriteTallyVouchersXML
 - `TallyVoucherJournal` (`"Journal"`)
 - `TallyVoucherContra` (`"Contra"`)
 - `TallyVoucherSales` (`"Sales"`)
+- `TallyVoucherPurchase` (`"Purchase"`)
+- `TallyVoucherCreditNote` (`"Credit Note"`)
+- `TallyVoucherDebitNote` (`"Debit Note"`)
 
 ## Debit / Credit Convention & Validation
 

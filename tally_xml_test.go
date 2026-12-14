@@ -58,6 +58,34 @@ func TestRenderTallyVouchersXMLSuccess(t *testing.T) {
 				{LedgerName: "Output IGST 18%", Amount: NewMoneyFromRupees(1800)},
 			},
 		},
+		{
+			Date:          time.Date(2026, 5, 5, 0, 0, 0, 0, time.UTC),
+			VoucherType:   TallyVoucherPurchase,
+			VoucherNumber: "PUR-001",
+			Entries: []TallyLedgerEntry{
+				{LedgerName: "Cloud Hosting Expense", Amount: NewMoneyFromRupees(-10000)},
+				{LedgerName: "Input IGST 18%", Amount: NewMoneyFromRupees(-1800)},
+				{LedgerName: "Gamma Cloud Pvt Ltd", Amount: NewMoneyFromRupees(11800)},
+			},
+		},
+		{
+			Date:          time.Date(2026, 5, 6, 0, 0, 0, 0, time.UTC),
+			VoucherType:   TallyVoucherCreditNote,
+			VoucherNumber: "CN-001",
+			Entries: []TallyLedgerEntry{
+				{LedgerName: "Sales Return", Amount: NewMoneyFromRupees(-2000)},
+				{LedgerName: "Beta Industries Ltd", Amount: NewMoneyFromRupees(2000)},
+			},
+		},
+		{
+			Date:          time.Date(2026, 5, 7, 0, 0, 0, 0, time.UTC),
+			VoucherType:   TallyVoucherDebitNote,
+			VoucherNumber: "DN-001",
+			Entries: []TallyLedgerEntry{
+				{LedgerName: "Gamma Cloud Pvt Ltd", Amount: NewMoneyFromRupees(-1000)},
+				{LedgerName: "Purchase Return", Amount: NewMoneyFromRupees(1000)},
+			},
+		},
 	}
 
 	raw, err := RenderTallyVouchersXML(`Acme & Co. "India" Pvt Ltd`, vouchers)
@@ -80,8 +108,8 @@ func TestRenderTallyVouchersXMLSuccess(t *testing.T) {
 	if err := xml.Unmarshal(raw, &parsed); err != nil {
 		t.Fatalf("output XML failed round-trip xml.Unmarshal: %v", err)
 	}
-	if len(parsed.Body.ImportData.RequestData.Messages) != 5 {
-		t.Fatalf("parsed %d messages, want 5", len(parsed.Body.ImportData.RequestData.Messages))
+	if len(parsed.Body.ImportData.RequestData.Messages) != 8 {
+		t.Fatalf("parsed %d messages, want 8", len(parsed.Body.ImportData.RequestData.Messages))
 	}
 	if parsed.Body.ImportData.RequestDesc.StaticVariables.CurrentCompany != `Acme & Co. "India" Pvt Ltd` {
 		t.Errorf("round-trip company = %q", parsed.Body.ImportData.RequestDesc.StaticVariables.CurrentCompany)

@@ -394,3 +394,36 @@ func ExampleRedactText() {
 	// PAN [REDACTED:PAN], Aadhaar [REDACTED:AADHAAR], Mobile [REDACTED:PHONE], UPI [REDACTED:UPI], OTP is [REDACTED:OTP].
 	// PAN XXXXX2501X, Aadhaar XXXX-XXXX-7058, Mobile +91-XXXXXX3210, UPI r***@okhdfcbank, OTP is ******.
 }
+
+func ExampleCalculateGratuity() {
+	res := fintechin.CalculateGratuity(fintechin.GratuityInput{
+		DateOfJoining:      time.Date(2020, time.January, 1, 0, 0, 0, 0, time.UTC),
+		AsOf:               time.Date(2025, time.July, 2, 0, 0, 0, 0, time.UTC),
+		MonthlyBasicPlusDA: fintechin.NewMoneyFromRupees(52_000),
+	})
+	fmt.Printf("Eligible=%t CountedYears=%d Payable=%s\n", res.Eligible, res.CountedYears, res.PayableGratuity)
+
+	// Output:
+	// Eligible=true CountedYears=6 Payable=180000.00
+}
+
+func ExampleStatutoryChallanDueDate() {
+	marchTDS, _ := fintechin.StatutoryChallanDueDate(fintechin.ChallanTypeTDS192, 2026, time.March)
+	aprilEPF, _ := fintechin.StatutoryChallanDueDate(fintechin.ChallanTypeEPF, 2026, time.April)
+	fmt.Printf("March TDS due: %s\n", marchTDS.Format("2006-01-02"))
+	fmt.Printf("April EPF due: %s\n", aprilEPF.Format("2006-01-02"))
+
+	// Output:
+	// March TDS due: 2026-04-30
+	// April EPF due: 2026-05-15
+}
+
+func ExampleStateCodeFromAbbrev() {
+	mh, _ := fintechin.StateCodeFromAbbrev("MH")
+	tg, _ := fintechin.StateCodeFromAbbrev("TS")
+	la, _ := fintechin.StateCodeFromAbbrev("LA")
+	fmt.Printf("MH=%s TS=%s LA=%s\n", mh, tg, la)
+
+	// Output:
+	// MH=27 TS=36 LA=38
+}

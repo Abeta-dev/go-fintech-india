@@ -1,16 +1,17 @@
-# CodeGraph & Exported Symbol Index — `go-fintech-india` (v0.7.1)
+# CodeGraph & Exported Symbol Index — `go-fintech-india` (v0.8.0)
 
 > **Step 5 of the Mandatory Grounding Order** (`AGENTS.md` -> `docs/ARCHITECTURE.md` -> `docs/FLOWS.md` -> `skills/*/SKILL.md` -> **`docs/CODEGRAPH.md`** -> targeted source reads only for verification).
 
-This deterministic AST index maps every production package, internal/external dependency edge, and exported symbol with exact `file:line` coordinates for `github.com/abeta-dev/go-fintech-india` (`v0.7.1`, Go `1.26.0`). Use it to jump directly to verified targets instead of scanning entire source trees.
+This deterministic AST index maps every production package, internal/external dependency edge, and exported symbol with exact `file:line` coordinates for `github.com/abeta-dev/go-fintech-india` (`v0.8.0`, Go `1.26.0`). Use it to jump directly to verified targets instead of scanning entire source trees.
 
 ## 1. Graph Summary
 
 | Metric | Measured Value |
 | :--- | :--- |
-| **Module** | `github.com/abeta-dev/go-fintech-india` (`v0.7.1`) |
+| **Module** | `github.com/abeta-dev/go-fintech-india` (`v0.8.0`) |
 | **Indexed Go Packages** | `1` (`1` Depth-0 internal leaf packages) |
-| **Exported AST Symbols** | `270` (types, interfaces, structs, functions, methods, consts, vars) |
+| **Domain Source Files** | `23` |
+| **Exported AST Symbols** | `310` (types, interfaces, structs, functions, methods, consts, vars) |
 | **Distinct External Packages Imported** | `0` |
 | **Local Semantic Graph (Optional)** | `graphify-out/GRAPH_REPORT.md` & `graphify-out/graph.json` (gitignored local cache) |
 
@@ -20,7 +21,7 @@ Zero third-party imports across the root package (`100%` Go standard library; ve
 
 | Package | DAG Depth | Internal Imports | External Imports | Stdlib Imports | Exported Symbols |
 | :--- | :---: | :--- | :--- | :---: | :---: |
-| `.` | 0 | _none_ | _stdlib only_ | 24 | 270 |
+| `.` | 0 | _none_ | _stdlib only_ | 24 | 310 |
 
 ## 3. Exported Symbol Coordinates (`file:line`)
 
@@ -74,6 +75,23 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `*AgingReport.Count` | method | `aging.go:135` |
 | `*AgingReport.Percentage` | method | `aging.go:140` |
 
+### `challan.go` (12 symbols)
+
+| Symbol | Kind | Coordinate |
+| :--- | :--- | :--- |
+| `StatutoryChallanType` | type | `challan.go:11` |
+| `ChallanTypeEPF` | const | `challan.go:15` |
+| `ChallanTypeESIC` | const | `challan.go:17` |
+| `ChallanTypeTDS192` | const | `challan.go:20` |
+| `EPFInterestRateAnnualBps` | const | `challan.go:25` |
+| `ESICInterestRateAnnualBps` | const | `challan.go:27` |
+| `TDS201LateDepositMonthlyRateBps` | const | `challan.go:30` |
+| `ErrUnsupportedChallanType` | var | `challan.go:35` |
+| `ErrInvalidWagePeriod` | var | `challan.go:37` |
+| `StatutoryChallanDueDate` | func | `challan.go:45` |
+| `CalculateSimpleAnnualInterest` | func | `challan.go:73` |
+| `CalculateTDS201Interest` | func | `challan.go:92` |
+
 ### `currency.go` (5 symbols)
 
 | Symbol | Kind | Coordinate |
@@ -103,6 +121,15 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `AdvanceTaxInstallment` | struct | `fy.go:158` |
 | `AdvanceTaxDueDates` | func | `fy.go:170` |
 
+### `gratuity.go` (4 symbols)
+
+| Symbol | Kind | Coordinate |
+| :--- | :--- | :--- |
+| `GratuityCeilingPaise` | const | `gratuity.go:9` |
+| `GratuityInput` | struct | `gratuity.go:19` |
+| `GratuityBreakdown` | struct | `gratuity.go:30` |
+| `CalculateGratuity` | func | `gratuity.go:49` |
+
 ### `gst_tax.go` (14 symbols)
 
 | Symbol | Kind | Coordinate |
@@ -122,20 +149,21 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `CalculateGSTByState` | func | `gst_tax.go:58` |
 | `CalculateGST` | func | `gst_tax.go:103` |
 
-### `gstin.go` (10 symbols)
+### `gstin.go` (11 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
-| `ErrInvalidGSTINLength` | var | `gstin.go:9` |
-| `ErrInvalidGSTINFormat` | var | `gstin.go:11` |
-| `ErrInvalidStateCode` | var | `gstin.go:13` |
-| `ErrInvalidGSTINChecksum` | var | `gstin.go:15` |
-| `StateName` | func | `gstin.go:63` |
-| `StateCode` | func | `gstin.go:72` |
-| `ExtractPAN` | func | `gstin.go:81` |
-| `CalculateGSTINChecksum` | func | `gstin.go:95` |
-| `ValidateGSTIN` | func | `gstin.go:139` |
-| `IsValidGSTIN` | func | `gstin.go:177` |
+| `ErrInvalidGSTINLength` | var | `gstin.go:10` |
+| `ErrInvalidGSTINFormat` | var | `gstin.go:12` |
+| `ErrInvalidStateCode` | var | `gstin.go:14` |
+| `ErrInvalidGSTINChecksum` | var | `gstin.go:16` |
+| `StateCodeFromAbbrev` | func | `gstin.go:121` |
+| `StateName` | func | `gstin.go:131` |
+| `StateCode` | func | `gstin.go:140` |
+| `ExtractPAN` | func | `gstin.go:149` |
+| `CalculateGSTINChecksum` | func | `gstin.go:163` |
+| `ValidateGSTIN` | func | `gstin.go:207` |
+| `IsValidGSTIN` | func | `gstin.go:245` |
 
 ### `ifsc.go` (9 symbols)
 
@@ -248,34 +276,54 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `MatchesSurname` | func | `pan.go:133` |
 | `MaskPAN` | func | `pan.go:147` |
 
-### `payroll_epf_esic.go` (11 symbols)
+### `payroll_epf_esic.go` (19 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
 | `EPFWageCeilingPaise` | const | `payroll_epf_esic.go:15` |
 | `EPSMonthlyCapPaise` | const | `payroll_epf_esic.go:17` |
 | `ESICWageCeilingPaise` | const | `payroll_epf_esic.go:19` |
-| `EPFBreakdown` | struct | `payroll_epf_esic.go:31` |
-| `ESICBreakdown` | struct | `payroll_epf_esic.go:45` |
-| `PayrollStatutoryRow` | struct | `payroll_epf_esic.go:55` |
-| `CalculateEPF` | func | `payroll_epf_esic.go:72` |
-| `CalculateESIC` | func | `payroll_epf_esic.go:102` |
-| `RenderEPFECR` | func | `payroll_epf_esic.go:134` |
-| `WriteESICCSV` | func | `payroll_epf_esic.go:170` |
-| `RenderESICCSV` | func | `payroll_epf_esic.go:203` |
+| `ESICPwDWageCeilingPaise` | const | `payroll_epf_esic.go:21` |
+| `EPFEDLIRateBps` | const | `payroll_epf_esic.go:23` |
+| `EPFAdminChargeRateBps` | const | `payroll_epf_esic.go:25` |
+| `EPFWagesInput` | struct | `payroll_epf_esic.go:39` |
+| `EPFOptions` | struct | `payroll_epf_esic.go:48` |
+| `EPFBreakdown` | struct | `payroll_epf_esic.go:62` |
+| `ESICOptions` | struct | `payroll_epf_esic.go:78` |
+| `ESICBreakdown` | struct | `payroll_epf_esic.go:89` |
+| `PayrollStatutoryRow` | struct | `payroll_epf_esic.go:99` |
+| `CalculateEPFWithOptions` | func | `payroll_epf_esic.go:191` |
+| `CalculateEPF` | func | `payroll_epf_esic.go:249` |
+| `CalculateESICWithOptions` | func | `payroll_epf_esic.go:256` |
+| `CalculateESIC` | func | `payroll_epf_esic.go:287` |
+| `RenderEPFECR` | func | `payroll_epf_esic.go:299` |
+| `WriteESICCSV` | func | `payroll_epf_esic.go:336` |
+| `RenderESICCSV` | func | `payroll_epf_esic.go:369` |
 
-### `payroll_tds24q.go` (8 symbols)
+### `payroll_tds24q.go` (20 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
-| `NewRegimeStandardDeductionPaise` | const | `payroll_tds24q.go:15` |
-| `NewRegimeRebate87ALimitPaise` | const | `payroll_tds24q.go:18` |
-| `HealthEducationCessRateBps` | const | `payroll_tds24q.go:20` |
-| `TDS24QEstimate` | struct | `payroll_tds24q.go:42` |
-| `TDS24QRow` | struct | `payroll_tds24q.go:57` |
-| `CalculateMonthlyTDS24Q` | func | `payroll_tds24q.go:98` |
-| `WriteTDS24QCSV` | func | `payroll_tds24q.go:147` |
-| `RenderTDS24QCSV` | func | `payroll_tds24q.go:182` |
+| `TaxRegime` | type | `payroll_tds24q.go:13` |
+| `TaxRegimeNew` | const | `payroll_tds24q.go:17` |
+| `TaxRegimeOld` | const | `payroll_tds24q.go:19` |
+| `AgeBracket` | type | `payroll_tds24q.go:23` |
+| `AgeBelow60` | const | `payroll_tds24q.go:27` |
+| `AgeSenior60` | const | `payroll_tds24q.go:29` |
+| `AgeSuperSenior` | const | `payroll_tds24q.go:31` |
+| `NewRegimeStandardDeductionPaise` | const | `payroll_tds24q.go:37` |
+| `NewRegimeRebate87ALimitPaise` | const | `payroll_tds24q.go:40` |
+| `OldRegimeStandardDeductionPaise` | const | `payroll_tds24q.go:43` |
+| `OldRegimeRebate87ALimitPaise` | const | `payroll_tds24q.go:46` |
+| `OldRegimeRebate87AMaxPaise` | const | `payroll_tds24q.go:49` |
+| `HealthEducationCessRateBps` | const | `payroll_tds24q.go:51` |
+| `TDS24QInput` | struct | `payroll_tds24q.go:100` |
+| `TDS24QEstimate` | struct | `payroll_tds24q.go:114` |
+| `TDS24QRow` | struct | `payroll_tds24q.go:133` |
+| `CalculateTDS24Q` | func | `payroll_tds24q.go:339` |
+| `CalculateMonthlyTDS24Q` | func | `payroll_tds24q.go:347` |
+| `WriteTDS24QCSV` | func | `payroll_tds24q.go:359` |
+| `RenderTDS24QCSV` | func | `payroll_tds24q.go:394` |
 
 ### `phone.go` (7 symbols)
 
@@ -319,7 +367,7 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `ScanText` | func | `pii.go:211` |
 | `RedactText` | func | `pii.go:265` |
 
-### `tally_xml.go` (17 symbols)
+### `tally_xml.go` (20 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
@@ -329,17 +377,20 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `TallyVoucherJournal` | const | `tally_xml.go:23` |
 | `TallyVoucherContra` | const | `tally_xml.go:25` |
 | `TallyVoucherSales` | const | `tally_xml.go:27` |
-| `ErrEmptyTallyCompanyName` | var | `tally_xml.go:32` |
-| `ErrUnsupportedTallyVoucher` | var | `tally_xml.go:34` |
-| `ErrInvalidTallyVoucherDate` | var | `tally_xml.go:36` |
-| `ErrEmptyTallyLedgerEntries` | var | `tally_xml.go:38` |
-| `ErrEmptyTallyLedgerName` | var | `tally_xml.go:40` |
-| `ErrInvalidTallyEntryAmount` | var | `tally_xml.go:42` |
-| `ErrUnbalancedTallyVoucher` | var | `tally_xml.go:44` |
-| `TallyLedgerEntry` | struct | `tally_xml.go:50` |
-| `TallyVoucher` | struct | `tally_xml.go:56` |
-| `WriteTallyVouchersXML` | func | `tally_xml.go:215` |
-| `RenderTallyVouchersXML` | func | `tally_xml.go:235` |
+| `TallyVoucherPurchase` | const | `tally_xml.go:29` |
+| `TallyVoucherCreditNote` | const | `tally_xml.go:31` |
+| `TallyVoucherDebitNote` | const | `tally_xml.go:33` |
+| `ErrEmptyTallyCompanyName` | var | `tally_xml.go:38` |
+| `ErrUnsupportedTallyVoucher` | var | `tally_xml.go:40` |
+| `ErrInvalidTallyVoucherDate` | var | `tally_xml.go:42` |
+| `ErrEmptyTallyLedgerEntries` | var | `tally_xml.go:44` |
+| `ErrEmptyTallyLedgerName` | var | `tally_xml.go:46` |
+| `ErrInvalidTallyEntryAmount` | var | `tally_xml.go:48` |
+| `ErrUnbalancedTallyVoucher` | var | `tally_xml.go:50` |
+| `TallyLedgerEntry` | struct | `tally_xml.go:56` |
+| `TallyVoucher` | struct | `tally_xml.go:62` |
+| `WriteTallyVouchersXML` | func | `tally_xml.go:223` |
+| `RenderTallyVouchersXML` | func | `tally_xml.go:244` |
 
 ### `tds.go` (16 symbols)
 

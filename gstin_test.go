@@ -88,6 +88,92 @@ func TestStateNameAndCode(t *testing.T) {
 	}
 }
 
+func TestStateCodeFromAbbrev(t *testing.T) {
+	tests := []struct {
+		abbrev string
+		want   string
+	}{
+		{"JK", "01"},
+		{"HP", "02"},
+		{"PB", "03"},
+		{"CH", "04"},
+		{"UK", "05"},
+		{"UT", "05"},
+		{"UA", "05"},
+		{"HR", "06"},
+		{"DL", "07"},
+		{"RJ", "08"},
+		{"UP", "09"},
+		{"BR", "10"},
+		{"SK", "11"},
+		{"AR", "12"},
+		{"NL", "13"},
+		{"MN", "14"},
+		{"MZ", "15"},
+		{"TR", "16"},
+		{"ML", "17"},
+		{"AS", "18"},
+		{"WB", "19"},
+		{"JH", "20"},
+		{"OD", "21"},
+		{"OR", "21"},
+		{"CG", "22"},
+		{"CT", "22"},
+		{"MP", "23"},
+		{"GJ", "24"},
+		{"DNHDD", "26"},
+		{"DH", "26"},
+		{"DN", "26"},
+		{"DD", "26"},
+		{"DNH", "26"},
+		{"MH", "27"},
+		{"KA", "29"},
+		{"GA", "30"},
+		{"LD", "31"},
+		{"KL", "32"},
+		{"TN", "33"},
+		{"PY", "34"},
+		{"AN", "35"},
+		{"TG", "36"},
+		{"TS", "36"},
+		{"AP", "37"},
+		{"AD", "37"},
+		{"LA", "38"},
+		{"OT", "97"},
+		{"CJ", "99"},
+		// Case-insensitive and whitespace-trimmed
+		{" mh ", "27"},
+		{"dl", "07"},
+		{"ts", "36"},
+		{"dnhdd", "26"},
+	}
+
+	seenCodes := make(map[string]bool)
+	for _, tc := range tests {
+		got, err := StateCodeFromAbbrev(tc.abbrev)
+		if err != nil {
+			t.Errorf("StateCodeFromAbbrev(%q) unexpected error: %v", tc.abbrev, err)
+			continue
+		}
+		if got != tc.want {
+			t.Errorf("StateCodeFromAbbrev(%q) = %q, want %q", tc.abbrev, got, tc.want)
+		}
+		if _, err := StateName(got); err != nil {
+			t.Errorf("StateCodeFromAbbrev(%q) returned invalid GST state code %q: %v", tc.abbrev, got, err)
+		}
+		seenCodes[got] = true
+	}
+	if len(seenCodes) != 38 {
+		t.Errorf("expected 38 distinct GST state/UT/jurisdiction codes, got %d", len(seenCodes))
+	}
+
+	for _, bad := range []string{"", "   ", "XX", "ZZ", "27"} {
+		if _, err := StateCodeFromAbbrev(bad); err != ErrInvalidStateCode {
+			t.Errorf("StateCodeFromAbbrev(%q) error = %v, want ErrInvalidStateCode", bad, err)
+		}
+	}
+}
+
 func TestExtractPAN(t *testing.T) {
 	gstin := "29AACCG0527D1Z0"
 	pan := ExtractPAN(gstin)

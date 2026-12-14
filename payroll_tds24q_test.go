@@ -175,4 +175,227 @@ func TestRenderAndWriteTDS24QCSV(t *testing.T) {
 	if err := WriteTDS24QCSV(&failingPayrollWriter{failAfter: 1}, longRows); err == nil {
 		t.Errorf("expected write error on row write")
 	}
+
+	// Verify CWE-1236 CSV formula injection neutralization in WriteTDS24QCSV
+	malicious := []TDS24QRow{
+		{
+			PAN:          "=cmd|'/C calc'!A0",
+			EmployeeName: "\ufeff+SUM(A1:A2)",
+			SectionCode:  "\u00a0@192",
+			PaymentDate:  " -2026-04-30",
+			MonthlyGross: NewMoneyFromRupees(150_000),
+		},
+	}
+	injData, err := RenderTDS24QCSV(malicious)
+	if err != nil {
+		t.Fatalf("RenderTDS24QCSV injection test error: %v", err)
+	}
+	injRecs, err := csv.NewReader(bytes.NewReader(injData)).ReadAll()
+	if err != nil || len(injRecs) != 2 {
+		t.Fatalf("csv.ReadAll records=%d err=%v", len(injRecs), err)
+	}
+	if injRecs[1][0] != "'=CMD|'/C CALC'!A0" || injRecs[1][1] != "'\ufeff+SUM(A1:A2)" ||
+		injRecs[1][2] != "'\u00a0@192" || injRecs[1][3] != "' -2026-04-30" {
+		t.Errorf("CWE-1236 sanitization failed in WriteTDS24QCSV: %q", injRecs[1])
+	}
+}
+
+func TestCalculateTDS24Q(t *testing.T) {
+	// Zero/negative gross returns zero estimate preserving normalized regime
+	zeroNew := CalculateTDS24Q(TDS24QInput{})
+	if zeroNew.Regime != TaxRegimeNew || !zeroNew.AnnualTax.IsZero() {
+		t.Fatalf("zero input = %+v, want Regime=NEW AnnualTax=0", zeroNew)
+	}
+	zeroOld := CalculateTDS24Q(TDS24QInput{Regime: TaxRegimeOld, MonthlyRecurringGross: NewMoneyFromRupees(-100)})
+	if zeroOld.Regime != TaxRegimeOld || !zeroOld.AnnualTax.IsZero() {
+		t.Fatalf("negative old regime input = %+v, want Regime=OLD AnnualTax=0", zeroOld)
+	}
+
+	// One-time bonus is added ONCE to annual income, never multiplied by 12
+	withBonus := CalculateTDS24Q(TDS24QInput{
+		MonthlyRecurringGross: NewMoneyFromRupees(100_000),
+		OneTimeBonus:          NewMoneyFromRupees(200_000),
+		Regime:                TaxRegimeNew,
+		PAN:                   "ABCDE1234F",
+	})
+	if withBonus.MonthlyGross.Paise() != 30_000_000 || withBonus.AnnualGross.Paise() != 140_000_000 {
+		t.Fatalf("bonus annualization wrong: MonthlyGross=%d AnnualGross=%d", withBonus.MonthlyGross.Paise(), withBonus.AnnualGross.Paise())
+	}
+	// Taxable = 14L - 75k = 13.25L -> SlabTax = 60k + 15% of 1.25L (18,750) = 78,750; Cess = 3,150; Annual = 81,900; Monthly = 6,825
+	if withBonus.AnnualTax.Paise() != 8_190_000 || withBonus.MonthlyTDS.Paise() != 682_500 || withBonus.Section206AAApplied {
+		t.Fatalf("bonus tax mismatch: %+v", withBonus)
+	}
+
+	// Mid-year RemainingMonths + GrossEarnedYTD + TaxAlreadyDeductedYTD (and RemainingMonths > 12 clamp)
+	midYear := CalculateTDS24Q(TDS24QInput{
+		MonthlyRecurringGross: NewMoneyFromRupees(150_000),
+		OneTimeBonus:          NewMoneyFromRupees(100_000),
+		GrossEarnedYTD:        NewMoneyFromRupees(1_350_000),
+		TaxAlreadyDeductedYTD: NewMoneyFromRupees(113_100),
+		RemainingMonths:       3,
+		Regime:                TaxRegimeNew,
+		PAN:                   "ABCDE1234F",
+	})
+	// AnnualGross = 13.5L + 4.5L + 1L = 19L; Taxable = 18.25L; Slab = 1.65L; Cess = 6,600; AnnualTax = 1,71,600; Rem = 58,500 / 3 = 19,500
+	if midYear.AnnualGross.Paise() != 190_000_000 || midYear.AnnualTax.Paise() != 17_160_000 || midYear.MonthlyTDS.Paise() != 1_950_000 {
+		t.Fatalf("mid-year projection mismatch: %+v", midYear)
+	}
+	clampedRem := CalculateTDS24Q(TDS24QInput{
+		MonthlyRecurringGross: NewMoneyFromRupees(150_000),
+		RemainingMonths:       15, // clamped to 12
+		PAN:                   "ABCDE1234F",
+	})
+	if clampedRem.AnnualGross.Paise() != 180_000_000 {
+		t.Fatalf("RemainingMonths > 12 should clamp to 12, got AnnualGross=%d", clampedRem.AnnualGross.Paise())
+	}
+
+	// Old Tax Regime: AgeBelow60 (rebate at ₹5L, deductions, and > ₹10L slab)
+	oldRebate := CalculateTDS24Q(TDS24QInput{
+		MonthlyRecurringGross: NewMoneyFromRupees(55_000), // 6.6L annual
+		Regime:                TaxRegimeOld,
+		Age:                   AgeBelow60,
+		AnnualDeductions:      NewMoneyFromRupees(110_000), // Taxable = 6.6L - 50k - 1.1L = 5.0L
+		PAN:                   "ABCDE1234F",
+	})
+	if oldRebate.StandardDeduction.Paise() != 5_000_000 || oldRebate.TaxableIncome.Paise() != 50_000_000 ||
+		oldRebate.SlabTax.Paise() != 1_250_000 || oldRebate.Rebate87A.Paise() != 1_250_000 || oldRebate.AnnualTax.Paise() != 0 {
+		t.Fatalf("Old Regime 87A rebate mismatch: %+v", oldRebate)
+	}
+
+	// Old Tax Regime across all 3 age brackets at ₹12,50,000 annual gross (Taxable = ₹12,00,000)
+	// Below 60: 0–2.5L: 0, 2.5–5L: 12.5k, 5–10L: 1L, 10–12L: 60k => 1,72,500; Cess 6,900 => 1,79,400
+	oldBelow60 := CalculateTDS24Q(TDS24QInput{
+		MonthlyRecurringGross: NewMoneyFromRupees(100_000),
+		OneTimeBonus:          NewMoneyFromRupees(50_000),
+		Regime:                TaxRegimeOld,
+		Age:                   AgeBelow60,
+		PAN:                   "ABCDE1234F",
+	})
+	if oldBelow60.SlabTax.Paise() != 17_250_000 || oldBelow60.AnnualTax.Paise() != 17_940_000 {
+		t.Fatalf("Old Regime Below60 mismatch: %+v", oldBelow60)
+	}
+	// Senior 60+: 0–3L: 0, 3–5L: 10k, 5–10L: 1L, 10–12L: 60k => 1,70,000; Cess 6,800 => 1,76,800
+	oldSenior := CalculateTDS24Q(TDS24QInput{
+		MonthlyRecurringGross: NewMoneyFromRupees(100_000),
+		OneTimeBonus:          NewMoneyFromRupees(50_000),
+		Regime:                TaxRegimeOld,
+		Age:                   AgeSenior60,
+		PAN:                   "ABCDE1234F",
+	})
+	if oldSenior.SlabTax.Paise() != 17_000_000 || oldSenior.AnnualTax.Paise() != 17_680_000 {
+		t.Fatalf("Old Regime Senior60 mismatch: %+v", oldSenior)
+	}
+	// Super Senior 80+: 0–5L: 0, 5–10L: 1L, 10–12L: 60k => 1,60,000; Cess 6,400 => 1,66,400
+	oldSuper := CalculateTDS24Q(TDS24QInput{
+		MonthlyRecurringGross: NewMoneyFromRupees(100_000),
+		OneTimeBonus:          NewMoneyFromRupees(50_000),
+		Regime:                TaxRegimeOld,
+		Age:                   AgeSuperSenior,
+		PAN:                   "ABCDE1234F",
+	})
+	if oldSuper.SlabTax.Paise() != 16_000_000 || oldSuper.AnnualTax.Paise() != 16_640_000 {
+		t.Fatalf("Old Regime SuperSenior mismatch: %+v", oldSuper)
+	}
+
+	// Surcharge & Surcharge Marginal Relief tests
+	// 1. New Regime Taxable = ₹51,00,000 (Gross = ₹51,75,000):
+	//    Tax@50L = ₹10,80,000; Tax@51L = ₹11,10,000; Gross Surcharge 10% = ₹1,11,000;
+	//    Max Tax+Sur = ₹10,80,000 + ₹1,00,000 = ₹11,80,000; Relief = ₹41,000; Net Surcharge = ₹70,000; Cess = ₹47,200; Annual = ₹12,27,200
+	new51L := CalculateTDS24Q(TDS24QInput{
+		OneTimeBonus: NewMoneyFromRupees(5_175_000),
+		Regime:       TaxRegimeNew,
+		PAN:          "ABCDE1234F",
+	})
+	if new51L.TaxableIncome.Paise() != 510_000_000 || new51L.SlabTax.Paise() != 111_000_000 ||
+		new51L.SurchargeMarginalRelief.Paise() != 4_100_000 || new51L.Surcharge.Paise() != 7_000_000 ||
+		new51L.HealthEducationCess.Paise() != 4_720_000 || new51L.AnnualTax.Paise() != 122_720_000 {
+		t.Fatalf("New Regime 51L surcharge marginal relief mismatch: %+v", new51L)
+	}
+
+	// 2. Old Regime Taxable = ₹1,01,00,000 (Gross = ₹1,01,50,000):
+	//    Tax@1Cr = ₹28,12,500 + 10% sur (₹2,81,250) = ₹30,93,750
+	//    Tax@1.01Cr = ₹28,42,500; Gross 15% sur = ₹4,26,375; Total = ₹32,68,875
+	//    Max = ₹31,93,750 => Relief = ₹75,125; Net Surcharge = ₹3,51,250
+	old101L := CalculateTDS24Q(TDS24QInput{
+		OneTimeBonus: NewMoneyFromRupees(10_150_000),
+		Regime:       TaxRegimeOld,
+		Age:          AgeBelow60,
+		PAN:          "ABCDE1234F",
+	})
+	if old101L.SurchargeMarginalRelief.Paise() != 7_512_500 || old101L.Surcharge.Paise() != 35_125_000 {
+		t.Fatalf("Old Regime 1.01Cr surcharge marginal relief mismatch: %+v", old101L)
+	}
+
+	// 3. New Regime Taxable = ₹6,00,00,000 (Gross = ₹6,00,75,000): Surcharge capped at 25% (NOT 37%)
+	new6Cr := CalculateTDS24Q(TDS24QInput{
+		OneTimeBonus: NewMoneyFromRupees(60_075_000),
+		Regime:       TaxRegimeNew,
+		PAN:          "ABCDE1234F",
+	})
+	// Tax@6Cr New = 3L (up to 24L) + 30% of 5.76Cr (1,72,80,000) = 1,75,80,000; 25% surcharge = 43,95,000
+	if new6Cr.SlabTax.Paise() != 1_758_000_000 || new6Cr.Surcharge.Paise() != 439_500_000 || new6Cr.SurchargeMarginalRelief.Paise() != 0 {
+		t.Fatalf("New Regime 6Cr 25%% surcharge cap mismatch: %+v", new6Cr)
+	}
+
+	// 4. Old Regime Taxable = ₹5,01,00,000 (Gross = ₹5,01,50,000): 37% surcharge WITH marginal relief
+	old501L := CalculateTDS24Q(TDS24QInput{
+		OneTimeBonus: NewMoneyFromRupees(50_150_000),
+		Regime:       TaxRegimeOld,
+		Age:          AgeBelow60,
+		PAN:          "ABCDE1234F",
+	})
+	if old501L.SurchargeMarginalRelief.Paise() <= 0 || old501L.Surcharge.Paise() <= 0 {
+		t.Fatalf("Old Regime 5.01Cr must apply 37%% surcharge with marginal relief: %+v", old501L)
+	}
+	// Old Regime Taxable = ₹6,00,00,000 (Gross = ₹6,00,50,000): 37% surcharge without marginal relief
+	old6Cr := CalculateTDS24Q(TDS24QInput{
+		OneTimeBonus: NewMoneyFromRupees(60_050_000),
+		Regime:       TaxRegimeOld,
+		Age:          AgeBelow60,
+		PAN:          "ABCDE1234F",
+	})
+	// Tax@6Cr Old Below60 = 1,12,500 + 30% of 5.9Cr (1,77,00,000) = 1,78,12,500; 37% sur = 65,90,625
+	if old6Cr.SlabTax.Paise() != 1_781_250_000 || old6Cr.Surcharge.Paise() != 659_062_500 || old6Cr.SurchargeMarginalRelief.Paise() != 0 {
+		t.Fatalf("Old Regime 6Cr 37%% surcharge mismatch: %+v", old6Cr)
+	}
+
+	// 5. Section 206AA 20% floor when PAN is empty or invalid
+	noPAN := CalculateTDS24Q(TDS24QInput{
+		MonthlyRecurringGross: NewMoneyFromRupees(100_000), // Annual 12L, Taxable 11.25L -> normal tax 0, 206AA = 20% of 11.25L = 2.25L
+		Regime:                TaxRegimeNew,
+		PAN:                   "",
+	})
+	if !noPAN.Section206AAApplied || noPAN.AnnualTax.Paise() != 22_500_000 || noPAN.MonthlyTDS.Paise() != 1_875_000 {
+		t.Fatalf("Section 206AA empty PAN mismatch: %+v", noPAN)
+	}
+
+	badPAN := CalculateTDS24Q(TDS24QInput{
+		MonthlyRecurringGross: NewMoneyFromRupees(150_000),
+		Regime:                TaxRegimeNew,
+		PAN:                   "INVALID",
+	})
+	// Taxable = 17.25L; normal tax = 1.508L; 206AA 20% floor = 3.45L
+	if !badPAN.Section206AAApplied || badPAN.AnnualTax.Paise() != 34_500_000 {
+		t.Fatalf("Section 206AA invalid PAN mismatch: %+v", badPAN)
+	}
+
+	// High earner (> 20% effective rate) without PAN keeps higher normal tax (Section206AAApplied == false)
+	highNoPAN := CalculateTDS24Q(TDS24QInput{
+		MonthlyRecurringGross: NewMoneyFromRupees(500_000), // 60L annual
+		Regime:                TaxRegimeNew,
+		PAN:                   "",
+	})
+	if highNoPAN.Section206AAApplied || highNoPAN.AnnualTax.Paise() <= (highNoPAN.TaxableIncome.Paise()*20)/100 {
+		t.Fatalf("high earner normal rate > 20%% must prevail over 206AA floor: %+v", highNoPAN)
+	}
+
+	// Below basic exemption limit without PAN: no tax deductible u/s 192
+	belowExemptNoPAN := CalculateTDS24Q(TDS24QInput{
+		MonthlyRecurringGross: NewMoneyFromRupees(25_000), // 3L annual, Taxable 2.25L <= 4L
+		Regime:                TaxRegimeNew,
+		PAN:                   "",
+	})
+	if belowExemptNoPAN.Section206AAApplied || belowExemptNoPAN.AnnualTax.Paise() != 0 {
+		t.Fatalf("below basic exemption limit should have zero TDS even without PAN: %+v", belowExemptNoPAN)
+	}
 }

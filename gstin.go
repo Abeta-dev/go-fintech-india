@@ -2,6 +2,7 @@ package fintechin
 
 import (
 	"errors"
+	"strings"
 )
 
 var (
@@ -57,6 +58,73 @@ var gstStateCodes = map[string]string{
 	"38": "Ladakh",
 	"97": "Other Territory",
 	"99": "Centre Jurisdiction",
+}
+
+// gstStateAbbrevToCode maps all 38 Indian State, Union Territory, and special GSTN
+// jurisdiction abbreviations (ISO 3166-2:IN plus standard legacy aliases) to 2-digit GST codes.
+var gstStateAbbrevToCode = map[string]string{
+	"JK":    "01",
+	"HP":    "02",
+	"PB":    "03",
+	"CH":    "04",
+	"UK":    "05",
+	"UT":    "05",
+	"UA":    "05",
+	"HR":    "06",
+	"DL":    "07",
+	"RJ":    "08",
+	"UP":    "09",
+	"BR":    "10",
+	"SK":    "11",
+	"AR":    "12",
+	"NL":    "13",
+	"MN":    "14",
+	"MZ":    "15",
+	"TR":    "16",
+	"ML":    "17",
+	"AS":    "18",
+	"WB":    "19",
+	"JH":    "20",
+	"OD":    "21",
+	"OR":    "21",
+	"CG":    "22",
+	"CT":    "22",
+	"MP":    "23",
+	"GJ":    "24",
+	"DNHDD": "26",
+	"DH":    "26",
+	"DN":    "26",
+	"DD":    "26",
+	"DNH":   "26",
+	"MH":    "27",
+	"KA":    "29",
+	"GA":    "30",
+	"LD":    "31",
+	"KL":    "32",
+	"TN":    "33",
+	"PY":    "34",
+	"AN":    "35",
+	"TG":    "36",
+	"TS":    "36",
+	"AP":    "37",
+	"AD":    "37",
+	"LA":    "38",
+	"OT":    "97",
+	"CJ":    "99",
+}
+
+// StateCodeFromAbbrev resolves a standard Indian state, Union Territory, or GSTN
+// jurisdiction abbreviation (e.g., "MH" -> "27", "DL" -> "07", "TG"/"TS" -> "36",
+// "OD"/"OR" -> "21", "CG"/"CT" -> "22", "UK"/"UT" -> "05", "LA" -> "38",
+// "DNHDD"/"DN"/"DD" -> "26") to its 2-digit GST state code (case-insensitive,
+// ignoring surrounding whitespace). Returns ErrInvalidStateCode if unrecognized.
+func StateCodeFromAbbrev(abbrev string) (string, error) {
+	key := strings.ToUpper(strings.TrimSpace(abbrev))
+	code, ok := gstStateAbbrevToCode[key]
+	if !ok {
+		return "", ErrInvalidStateCode
+	}
+	return code, nil
 }
 
 // StateName returns the Indian State or Union Territory name for a 2-digit GST state code.

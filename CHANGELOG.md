@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-14
+
+Statutory payroll accuracy upgrades (EPF Section 2(b) wage components, EDLI/Admin charges, post-2014 EPS exclusion, ESIC Regulation 31A whole-rupee ceiling & PwD/active contribution period options, Form 24Q Old & New Tax Regimes with age brackets, one-time bonuses, surcharge & exact marginal relief, and Section 206AA 20% floor), Payment of Gratuity Act 1972 / Code on Social Security 2020 calculator (`gratuity.go`), statutory challan due dates & late-deposit interest (`challan.go`), Tally Prime `Purchase`/`Credit Note`/`Debit Note` voucher types, GSTIN state abbreviation lookup (`StateCodeFromAbbrev`), and CWE-1236 CSV formula injection hardening — strictly in exact `int64` paise (`Money`) with `100.0%` statement coverage across 23 domain files (310 exported symbols) and zero external dependencies.
+
+### Added
+- `ESICPwDWageCeilingPaise`, `EPFEDLIRateBps`, `EPFAdminChargeRateBps`, `EPFWagesInput`, `EPFOptions`, `ESICOptions`, `CalculateEPFWithOptions`, `CalculateESICWithOptions`: Extended EPF/EPS/EDLI/Admin and ESIC calculators supporting Section 2(b) wage component filtering (excluding `HRA` and `StatutoryBonus`), optional ₹15,000 wage-ceiling cap, 0.50% EDLI + 0.50% Admin charges (`EmployerEDLI`, `EmployerAdminCharges`, `TotalEmployerCost`), G.S.R. 609(E) post-2014 EPS exclusion, ESIC ₹25,000 PwD ceiling, and active contribution period coverage continuity (`payroll_epf_esic.go`).
+- `TaxRegime`, `TaxRegimeNew`, `TaxRegimeOld`, `AgeBracket`, `AgeBelow60`, `AgeSenior60`, `AgeSuperSenior`, `OldRegimeStandardDeductionPaise`, `OldRegimeRebate87ALimitPaise`, `OldRegimeRebate87AMaxPaise`, `TDS24QInput`, `CalculateTDS24Q`: Comprehensive Section 192 / Form 24Q salary TDS estimator supporting New and Old Tax Regimes, below-60 / senior (60+) / super-senior (80+) slabs, non-annualized one-time bonuses, surcharge (`10%`/`15%`/`25%`/`37%` Old, capped at `25%` New) with exact Surcharge Marginal Relief, YTD gross/tax projection, and Section 206AA `20%` floor for missing/invalid PANs (`payroll_tds24q.go`).
+- `GratuityCeilingPaise`, `GratuityInput`, `GratuityBreakdown`, `CalculateGratuity`: Statutory gratuity calculator in exact integer paise `(basicDA*15*countedYears + 13) / 26` implementing Payment of Gratuity Act 1972 s.2A(2) (`4y + 240d` / `4y + 190d`), s.4(2) (`> 6 months` rounding), s.4(1) proviso (death/disablement waiver), ₹20,00,000 ceiling (with override), and Code on Social Security 2020 1-year fixed-term vesting (`gratuity.go`).
+- `StatutoryChallanType`, `ChallanTypeEPF`, `ChallanTypeESIC`, `ChallanTypeTDS192`, `EPFInterestRateAnnualBps`, `ESICInterestRateAnnualBps`, `TDS201LateDepositMonthlyRateBps`, `ErrUnsupportedChallanType`, `ErrInvalidWagePeriod`, `StatutoryChallanDueDate`, `CalculateSimpleAnnualInterest`, `CalculateTDS201Interest`: Statutory payroll challan due date resolver (15th for EPF/ESIC; 7th for TDS 192, April 30 for March), overflow-free 365-day simple annual interest (EPF s.7Q / ESIC s.39(5)(a)), and Income Tax Act s.201(1A)(ii) 1.5%/calendar-month late TDS deposit interest (`challan.go`).
+- `TallyVoucherPurchase`, `TallyVoucherCreditNote`, `TallyVoucherDebitNote`: Extended Tally Prime XML voucher types (`Purchase`, `Credit Note`, `Debit Note`) in `tally_xml.go`.
+- `StateCodeFromAbbrev`: Case-insensitive mapping from all 38 Indian State, Union Territory, and GSTN jurisdiction abbreviations (including ISO 3166-2:IN and legacy aliases such as `TG`/`TS`, `OD`/`OR`, `CG`/`CT`, `UK`/`UT`, `DNHDD`/`DN`/`DD`, `LA`) to 2-digit GST state codes (`gstin.go`).
+
+### Fixed
+- `payroll_epf_esic.go`: Fixed ESIC employee and employer contribution rounding in `CalculateESIC` and `CalculateESICWithOptions` to round up to the next higher whole rupee per ESI (General) Regulations Reg 31A / Section 39(5).
+
+### Security
+- `payroll_epf_esic.go`, `payroll_tds24q.go`: Hardened `WriteESICCSV`, `RenderESICCSV`, `WriteTDS24QCSV`, and `RenderTDS24QCSV` against CWE-1236 CSV formula injection by stripping leading whitespace and invisible/control characters (`\x00`–`\x20`, `\u00a0`, `\u200b`, `\ufeff`) before checking formula trigger prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`, `\n`, `|`, `%`), permitting only pure finite numbers without leading control characters.
+
+### Documentation
+- Regenerated `docs/CODEGRAPH.md` across all 23 domain files (310 exported AST `file:line` symbol coordinates), updated `docs/PAYROLL_STATUTORY.md`, `docs/TALLY_XML.md`, `docs/ARCHITECTURE.md`, `docs/FLOWS.md`, `docs/VERSIONING.md`, `AGENTS.md`, `README.md`, `SECURITY.md`, `llms.txt`, `docs/llms.txt`, `skills/*/SKILL.md`, `.github/CODEOWNERS`, `.github/module-agents.json`, and `/impeccable`-audited `docs/index.html` to `v0.8.0`.
+
 ## [0.7.1] - 2026-12-10
 
 Automated PR documentation, `llms.txt` parity, 21-domain-file CodeGraph/CODEOWNERS completeness, and zero-local-path guardrails (`scripts/check_docs_guardrails.sh`) wired into `scripts/check_version.sh`, plus synchronized `v0.7.1` docs and portals (`100.0%` statement coverage, zero external dependencies).

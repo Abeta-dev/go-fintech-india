@@ -33,6 +33,15 @@ func TestStatutoryPayrollConstants(t *testing.T) {
 	if ESICWageCeilingPaise != 2_100_000 {
 		t.Fatalf("ESICWageCeilingPaise = %d, want 2100000", ESICWageCeilingPaise)
 	}
+	if ESICPwDWageCeilingPaise != 2_500_000 {
+		t.Fatalf("ESICPwDWageCeilingPaise = %d, want 2500000", ESICPwDWageCeilingPaise)
+	}
+	if EPFEDLIRateBps != 50 {
+		t.Fatalf("EPFEDLIRateBps = %d, want 50", EPFEDLIRateBps)
+	}
+	if EPFAdminChargeRateBps != 50 {
+		t.Fatalf("EPFAdminChargeRateBps = %d, want 50", EPFAdminChargeRateBps)
+	}
 }
 
 func TestCalculateEPF(t *testing.T) {
@@ -125,9 +134,14 @@ func TestCalculateESIC(t *testing.T) {
 	}{
 		{name: "zero", gross: NewMoney(0), wantEligible: false},
 		{name: "negative", gross: NewMoneyFromRupees(-100), wantEligible: false},
-		{name: "eligible 10000", gross: NewMoneyFromRupees(10000), wantEligible: true, wantEmployee: 7_500, wantEmployer: 32_500},
-		{name: "eligible 15000", gross: NewMoneyFromRupees(15000), wantEligible: true, wantEmployee: 11_250, wantEmployer: 48_750},
-		{name: "exact ceiling 21000", gross: NewMoneyFromRupees(21000), wantEligible: true, wantEmployee: 15_750, wantEmployer: 68_250},
+		{name: "eligible 10000 exact whole rupees", gross: NewMoneyFromRupees(10000), wantEligible: true, wantEmployee: 7_500, wantEmployer: 32_500},
+		// Per ESIC Regulation 31A / s.39(5), fractional rupee contributions round UP to the next higher whole rupee:
+		// ₹15,000: 0.75% = ₹112.50 -> ₹113.00; 3.25% = ₹487.50 -> ₹488.00
+		{name: "eligible 15000 reg 31A next rupee ceiling", gross: NewMoneyFromRupees(15000), wantEligible: true, wantEmployee: 11_300, wantEmployer: 48_800},
+		// ₹21,000: 0.75% = ₹157.50 -> ₹158.00; 3.25% = ₹682.50 -> ₹683.00
+		{name: "exact ceiling 21000 reg 31A next rupee ceiling", gross: NewMoneyFromRupees(21000), wantEligible: true, wantEmployee: 15_800, wantEmployer: 68_300},
+		// ₹100.01: 0.75% = ₹0.750075 -> ₹1.00; 3.25% = ₹3.250325 -> ₹4.00
+		{name: "fractional paisa gross rounds up to next whole rupee", gross: NewMoney(10_001), wantEligible: true, wantEmployee: 100, wantEmployer: 400},
 		{name: "above ceiling 21000.01", gross: NewMoney(2_100_001), wantEligible: false},
 		{name: "above ceiling 30000", gross: NewMoneyFromRupees(30000), wantEligible: false},
 	}
@@ -252,5 +266,167 @@ func TestRenderAndWriteESICCSV(t *testing.T) {
 	}
 	if err := WriteESICCSV(&failingPayrollWriter{failAfter: 1}, longNameRows); err == nil {
 		t.Errorf("expected write error on row write")
+	}
+}
+
+func TestCalculateEPFWithOptions(t *testing.T) {
+	// Zero/negative wages (only excluded HRA/StatutoryBonus provided)
+	zero := CalculateEPFWithOptions(EPFWagesInput{
+		BasicPlusDA:       NewMoneyFromRupees(-1000),
+		SpecialAllowances: NewMoney(0),
+		StatutoryBonus:    NewMoneyFromRupees(5000),
+		HRA:               NewMoneyFromRupees(8000),
+	}, EPFOptions{IncludeEDLIAndAdmin: true})
+	if zero.EmployeeEPF.Paise() != 0 || zero.TotalEmployerCost.Paise() != 0 {
+		t.Fatalf("expected zero EPF breakdown when only excluded/non-positive components supplied, got %+v", zero)
+	}
+
+	// Section 2(b): BasicPlusDA + RetainingAllowance + SpecialAllowances included; HRA & StatutoryBonus excluded.
+	sec2b := CalculateEPFWithOptions(EPFWagesInput{
+		BasicPlusDA:        NewMoneyFromRupees(10000),
+		RetainingAllowance: NewMoneyFromRupees(1000),
+		SpecialAllowances:  NewMoneyFromRupees(4000),
+		StatutoryBonus:     NewMoneyFromRupees(3000),
+		HRA:                NewMoneyFromRupees(6000),
+	}, EPFOptions{IncludeEDLIAndAdmin: true})
+	if sec2b.EPFWages.Paise() != 1_500_000 {
+		t.Fatalf("EPFWages = %d, want 1500000", sec2b.EPFWages.Paise())
+	}
+	if sec2b.EmployeeEPF.Paise() != 180_000 || sec2b.EmployerEPS.Paise() != 125_000 || sec2b.EmployerEPFDiff.Paise() != 55_000 {
+		t.Fatalf("unexpected EPF split: %+v", sec2b)
+	}
+	if sec2b.EmployerEDLI.Paise() != 7_500 || sec2b.EmployerAdminCharges.Paise() != 7_500 || sec2b.TotalEmployerCost.Paise() != 195_000 {
+		t.Fatalf("unexpected EDLI/Admin/Cost: %+v", sec2b)
+	}
+
+	// Above ceiling uncapped + EDLI (capped at ₹15k -> ₹75) + Admin (0.50% of ₹25k -> ₹125)
+	uncapped := CalculateEPFWithOptions(
+		EPFWagesInput{BasicPlusDA: NewMoneyFromRupees(25000)},
+		EPFOptions{IncludeEDLIAndAdmin: true},
+	)
+	if !uncapped.AboveWageCeiling || uncapped.EPFWages.Paise() != 2_500_000 || uncapped.EPSWages.Paise() != 1_500_000 {
+		t.Fatalf("unexpected uncapped wages: %+v", uncapped)
+	}
+	if uncapped.EmployerEDLI.Paise() != 7_500 || uncapped.EmployerAdminCharges.Paise() != 12_500 || uncapped.TotalEmployerCost.Paise() != 320_000 {
+		t.Fatalf("unexpected uncapped EDLI/Admin/Cost: %+v", uncapped)
+	}
+
+	// CapAtWageCeiling + ExcludeEPSPost2014High + IncludeEDLIAndAdmin on wages > ₹15,000
+	cappedPost2014 := CalculateEPFWithOptions(
+		EPFWagesInput{BasicPlusDA: NewMoneyFromRupees(25000)},
+		EPFOptions{
+			CapAtWageCeiling:       true,
+			IncludeEDLIAndAdmin:    true,
+			ExcludeEPSPost2014High: true,
+		},
+	)
+	if !cappedPost2014.AboveWageCeiling || cappedPost2014.EPFWages.Paise() != 1_500_000 {
+		t.Fatalf("expected EPF wages capped at 1500000, got %+v", cappedPost2014)
+	}
+	if cappedPost2014.EPSWages.Paise() != 0 || cappedPost2014.EmployerEPS.Paise() != 0 || cappedPost2014.EmployerEPFDiff.Paise() != 180_000 {
+		t.Fatalf("expected full 12%% employer PF when ExcludeEPSPost2014High applies: %+v", cappedPost2014)
+	}
+	if cappedPost2014.EmployerEDLI.Paise() != 7_500 || cappedPost2014.EmployerAdminCharges.Paise() != 7_500 || cappedPost2014.TotalEmployerCost.Paise() != 195_000 {
+		t.Fatalf("unexpected EDLI/Admin/Cost on capped post-2014: %+v", cappedPost2014)
+	}
+
+	// ExcludeEPSPost2014High does NOT exclude EPS when wages <= ₹15,000
+	withinPost2014 := CalculateEPFWithOptions(
+		EPFWagesInput{BasicPlusDA: NewMoneyFromRupees(15000)},
+		EPFOptions{ExcludeEPSPost2014High: true},
+	)
+	if withinPost2014.EPSWages.Paise() != 1_500_000 || withinPost2014.EmployerEPS.Paise() != 125_000 {
+		t.Fatalf("EPS must still apply at/below ₹15,000 even with ExcludeEPSPost2014High: %+v", withinPost2014)
+	}
+}
+
+func TestCalculateESICWithOptions(t *testing.T) {
+	if got := ceilToNextRupeePaise(0); got != 0 {
+		t.Fatalf("ceilToNextRupeePaise(0) = %d, want 0", got)
+	}
+	if got := ceilToNextRupeePaise(-50); got != 0 {
+		t.Fatalf("ceilToNextRupeePaise(-50) = %d, want 0", got)
+	}
+
+	// PwD ceiling raised to ₹25,000
+	pwdEligible := CalculateESICWithOptions(NewMoneyFromRupees(25000), ESICOptions{IsPersonWithDisability: true})
+	if !pwdEligible.Eligible || pwdEligible.EmployeeContribution.Paise() != 18_800 || pwdEligible.EmployerContribution.Paise() != 81_300 {
+		t.Fatalf("PwD ₹25,000 ESIC = %+v, want Eligible=true Emp=18800 Er=81300", pwdEligible)
+	}
+	pwdIneligible := CalculateESICWithOptions(NewMoney(2_500_001), ESICOptions{IsPersonWithDisability: true})
+	if pwdIneligible.Eligible {
+		t.Fatalf("PwD ₹25,000.01 must be ineligible, got %+v", pwdIneligible)
+	}
+
+	// ActiveContributionPeriod preserves coverage even when gross > ceiling mid-period
+	activePeriod := CalculateESICWithOptions(NewMoneyFromRupees(30000), ESICOptions{ActiveContributionPeriod: true})
+	if !activePeriod.Eligible || activePeriod.EmployeeContribution.Paise() != 22_500 || activePeriod.EmployerContribution.Paise() != 97_500 {
+		t.Fatalf("ActiveContributionPeriod ₹30,000 ESIC = %+v, want Eligible=true Emp=22500 Er=97500", activePeriod)
+	}
+}
+
+func TestSanitizeCSVCellAndESICCSVFormulaInjection(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"", ""},
+		{"Aarav Sharma", "Aarav Sharma"},
+		{"  Aarav Sharma  ", "Aarav Sharma"},
+		{"\ufeffAarav", "Aarav"},
+		{"0", "0"},
+		{"18000.00", "18000.00"},
+		{"-123", "-123"},
+		{"-123.45", "-123.45"},
+		{"-", "'-"},
+		{"-.5", "'-.5"},
+		{"-1.", "'-1."},
+		{"-1.2.3", "'-1.2.3"},
+		{"-1+1", "'-1+1"},
+		{"+123", "'+123"},
+		{"=CMD|' /C calc'!A0", "'=CMD|' /C calc'!A0"},
+		{"@SUM(1+1)", "'@SUM(1+1)"},
+		{"|calc", "'|calc"},
+		{"%OS%", "'%OS%"},
+		{"\t=1+1", "'\t=1+1"},
+		{"\r=1+1", "'\r=1+1"},
+		{"\n=1+1", "'\n=1+1"},
+		{" =1+1", "' =1+1"},
+		{"\x00=1+1", "'\x00=1+1"},
+		{"\u00a0+1+1", "'\u00a0+1+1"},
+		{"\u200b-SUM(A1:A2)", "'\u200b-SUM(A1:A2)"},
+		{"\ufeff@SUM(A1)", "'\ufeff@SUM(A1)"},
+		{"\x00-123", "'\x00-123"},
+		{"\t-123.45", "'\t-123.45"},
+		{" -123.45", "' -123.45"},
+		{"123abc", "123abc"},
+	}
+
+	for _, tc := range cases {
+		if got := sanitizeCSVCell(tc.in); got != tc.want {
+			t.Errorf("sanitizeCSVCell(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+	if isPureFiniteNumber("") {
+		t.Errorf("isPureFiniteNumber(\"\") should be false")
+	}
+
+	rows := []PayrollStatutoryRow{
+		{
+			ESICNumber:   "\ufeff=1+1",
+			EmployeeName: "\u200b+cmd|'/C calc'!A0",
+			GrossSalary:  NewMoneyFromRupees(18000),
+		},
+	}
+	data, err := RenderESICCSV(rows)
+	if err != nil {
+		t.Fatalf("RenderESICCSV injection test error: %v", err)
+	}
+	recs, err := csv.NewReader(bytes.NewReader(data)).ReadAll()
+	if err != nil || len(recs) != 2 {
+		t.Fatalf("csv.ReadAll records=%d err=%v", len(recs), err)
+	}
+	if recs[1][0] != "'\ufeff=1+1" || recs[1][1] != "'\u200b+cmd|'/C calc'!A0" {
+		t.Errorf("CWE-1236 sanitization failed in WriteESICCSV: %q", recs[1])
 	}
 }

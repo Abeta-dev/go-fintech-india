@@ -6,9 +6,9 @@
 
 | Version Series | Status             | Security Updates |
 | -------------- | ------------------ | ---------------- |
-| 0.7.x          | **Active / Current** | :white_check_mark: Yes |
-| 0.6.x          | Maintenance        | :white_check_mark: Critical fixes only |
-| < 0.6.0        | End-of-Life        | :x: No           |
+| 0.8.x          | **Active / Current** | :white_check_mark: Yes |
+| 0.7.x          | Maintenance        | :white_check_mark: Critical fixes only |
+| < 0.7.0        | End-of-Life        | :x: No           |
 
 ---
 
@@ -56,7 +56,9 @@ Instead, please report vulnerabilities through one of the following confidential
     $$\sum_{i=1}^{n} \text{split}_i = \text{original\_amount}$$
   - No paise is ever created or discarded due to truncation or integer division remainders.
 
-### 3. Supply-Chain & Dependency Hardening
+### 3. Supply-Chain & Export Hardening
 - **Zero External Dependencies**:
-  - The entire library relies exclusively on the Go standard library (`math`, `crypto`, `database/sql`, `encoding/json`, `time`, `regexp`, `strings`).
+  - The entire library relies exclusively on the Go standard library (`math`, `crypto`, `database/sql`, `encoding/json`, `encoding/csv`, `encoding/xml`, `time`, `regexp`, `strings`).
   - Zero transitive dependencies eliminate the risk of upstream dependency hijacking, typosquatting, and unvetted third-party code execution.
+- **CWE-1236 CSV Formula Injection Defense**:
+  - `WriteESICCSV`, `RenderESICCSV`, `WriteTDS24QCSV`, and `RenderTDS24QCSV` sanitize string cells by stripping leading whitespace and invisible/control characters (`\x00`–`\x20`, `\u00a0`, `\u200b`, `\ufeff`) before checking formula trigger prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`, `\n`, `|`, `%`), allowing only pure finite numbers without leading control characters.

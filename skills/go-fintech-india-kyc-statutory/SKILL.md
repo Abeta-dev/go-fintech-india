@@ -1,9 +1,9 @@
 ---
 name: go-fintech-india-kyc-statutory
-description: Indian KYC, tax, and banking identifier validation, offline IFSC resolution, and bulk unstructured-text Indian PII scanning/redaction using github.com/abeta-dev/go-fintech-india (v0.7.1: ScanText/RedactText PII airlock, GSTIN mod-36, PAN entity/surname match, Aadhaar Verhoeff D5 & masking, OfflineIFSCResolver, MICR, Indian mobile, bank account).
+description: Indian KYC, tax, and banking identifier validation, offline IFSC resolution, and bulk unstructured-text Indian PII scanning/redaction using github.com/abeta-dev/go-fintech-india (v0.8.0: ScanText/RedactText PII airlock, GSTIN mod-36 & StateCodeFromAbbrev, PAN entity/surname match, Aadhaar Verhoeff D5 & masking, OfflineIFSCResolver, MICR, Indian mobile, bank account).
 ---
 
-# `go-fintech-india-kyc-statutory` Subskill (`v0.7.1`)
+# `go-fintech-india-kyc-statutory` Subskill (`v0.8.0`)
 
 Import: `fintech "github.com/abeta-dev/go-fintech-india"`
 
@@ -16,6 +16,7 @@ if err := fintech.ValidateGSTIN("27AAPFU0939F1ZV"); err != nil {
 	return err
 }
 stateCode := fintech.StateCode("27AAPFU0939F1ZV")    // "27"
+stateCodeByAbbr, _ := fintech.StateCodeFromAbbrev("MH") // "27" (supports all 38 state/UT/GSTN abbreviations)
 stateName, _ := fintech.StateName(stateCode)         // "Maharashtra"
 pan := fintech.ExtractPAN("27AAPFU0939F1ZV")         // "AAPFU0939F"
 ```

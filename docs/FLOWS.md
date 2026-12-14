@@ -1,8 +1,8 @@
-# End-to-End Execution Flows — `go-fintech-india` (`v0.7.1`)
+# End-to-End Execution Flows — `go-fintech-india` (`v0.8.0`)
 
 > **Step 3 of the Mandatory Grounding Order** (`AGENTS.md` -> `docs/ARCHITECTURE.md` -> **`docs/FLOWS.md`** -> `skills/*/SKILL.md` -> `docs/CODEGRAPH.md` -> targeted source reads only for verification).
 
-This document traces the six core execution flows across `github.com/abeta-dev/go-fintech-india` (`v0.7.1`, Go `1.26.0`) before reading raw source files.
+This document traces the six core execution flows across `github.com/abeta-dev/go-fintech-india` (`v0.8.0`, Go `1.26.0`) before reading raw source files.
 
 ---
 
@@ -79,8 +79,9 @@ flowchart TD
 
 ---
 
-## 6. Statutory Payroll (EPF/ESIC/24Q) & Tally Prime XML Flow (`payroll_epf_esic.go`, `payroll_tds24q.go`, `tally_xml.go`)
+## 6. Statutory Payroll (EPF/ESIC/24Q/Gratuity/Challan) & Tally Prime XML Flow (`payroll_epf_esic.go`, `payroll_tds24q.go`, `gratuity.go`, `challan.go`, `tally_xml.go`)
 
-1. Compute exact integer-paise EPF/EPS (`CalculateEPF`) and ESIC (`CalculateESIC`) breakdowns, then stream `#~#`-delimited EPFO ECR (`RenderEPFECR`) or ESIC CSV (`WriteESICCSV` / `RenderESICCSV`).
-2. Estimate monthly Section 192 salary TDS under FY 2025-26/2026-27 New Tax Regime (`CalculateMonthlyTDS24Q` with ₹75,000 standard deduction, Section 87A rebate + marginal relief, and 4% cess) and export Form 24Q CSV (`WriteTDS24QCSV` / `RenderTDS24QCSV`).
-3. Construct balanced double-entry `TallyVoucher` ledgers (`Receipt`, `Payment`, `Journal`, `Contra`, `Sales`) in exact `Money` paise and emit Tally Prime XML (`WriteTallyVouchersXML` / `RenderTallyVouchersXML`), rejecting unbalanced postings.
+1. Compute exact integer-paise EPF/EPS/EDLI/Admin (`CalculateEPF`, `CalculateEPFWithOptions` excluding `HRA`/`StatutoryBonus` per EPF Act s.2(b), optional ₹15,000 cap & G.S.R. 609(E) post-2014 EPS exclusion) and ESIC (`CalculateESIC`, `CalculateESICWithOptions` with Reg 31A next-higher-rupee rounding, ₹25,000 PwD ceiling, and active contribution period continuity), then stream `#~#`-delimited EPFO ECR (`RenderEPFECR`) or CWE-1236 hardened ESIC CSV (`WriteESICCSV` / `RenderESICCSV`).
+2. Estimate monthly Section 192 salary TDS (`CalculateTDS24Q` / `CalculateMonthlyTDS24Q`) across New and Old Tax Regimes (age brackets, non-annualized one-time bonuses, surcharge tiers with exact Surcharge Marginal Relief, YTD gross/tax projection, and Section 206AA 20% floor for missing/invalid PANs) and export CWE-1236 hardened Form 24Q CSV (`WriteTDS24QCSV` / `RenderTDS24QCSV`).
+3. Compute statutory gratuity (`CalculateGratuity` under Payment of Gratuity Act 1972 s.2A(2), s.4(2), s.4(1) proviso & Code on Social Security 2020 1-year fixed-term vesting) and statutory challan deadlines/late-deposit interest (`StatutoryChallanDueDate`, `CalculateSimpleAnnualInterest`, `CalculateTDS201Interest`).
+4. Construct balanced double-entry `TallyVoucher` ledgers (`Receipt`, `Payment`, `Journal`, `Contra`, `Sales`, `Purchase`, `Credit Note`, `Debit Note`) in exact `Money` paise and emit Tally Prime XML (`WriteTallyVouchersXML` / `RenderTallyVouchersXML`), rejecting unbalanced postings.

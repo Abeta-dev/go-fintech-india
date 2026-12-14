@@ -25,6 +25,12 @@ const (
 	TallyVoucherContra TallyVoucherType = "Contra"
 	// TallyVoucherSales represents a Tally Prime Sales voucher.
 	TallyVoucherSales TallyVoucherType = "Sales"
+	// TallyVoucherPurchase represents a Tally Prime Purchase voucher.
+	TallyVoucherPurchase TallyVoucherType = "Purchase"
+	// TallyVoucherCreditNote represents a Tally Prime Credit Note voucher.
+	TallyVoucherCreditNote TallyVoucherType = "Credit Note"
+	// TallyVoucherDebitNote represents a Tally Prime Debit Note voucher.
+	TallyVoucherDebitNote TallyVoucherType = "Debit Note"
 )
 
 var (
@@ -116,7 +122,8 @@ type tallyLedgerEntryXML struct {
 
 func isValidTallyVoucherType(vt TallyVoucherType) bool {
 	switch vt {
-	case TallyVoucherReceipt, TallyVoucherPayment, TallyVoucherJournal, TallyVoucherContra, TallyVoucherSales:
+	case TallyVoucherReceipt, TallyVoucherPayment, TallyVoucherJournal, TallyVoucherContra,
+		TallyVoucherSales, TallyVoucherPurchase, TallyVoucherCreditNote, TallyVoucherDebitNote:
 		return true
 	default:
 		return false
@@ -211,7 +218,8 @@ func buildTallyEnvelope(companyName string, vouchers []TallyVoucher) (tallyEnvel
 
 // WriteTallyVouchersXML validates and writes Tally Prime XML import vouchers for the
 // specified company to dst. Every voucher must use a supported VoucherType (Receipt, Payment,
-// Journal, Contra, Sales) and have balanced debit/credit entries summing to 0 within ₹0.01.
+// Journal, Contra, Sales, Purchase, Credit Note, Debit Note) and have balanced debit/credit
+// entries summing to 0 within ₹0.01.
 func WriteTallyVouchersXML(dst io.Writer, companyName string, vouchers []TallyVoucher) error {
 	env, err := buildTallyEnvelope(companyName, vouchers)
 	if err != nil {
@@ -231,7 +239,8 @@ func WriteTallyVouchersXML(dst io.Writer, companyName string, vouchers []TallyVo
 
 // RenderTallyVouchersXML validates and renders Tally Prime XML import vouchers for the
 // specified company. Every voucher must use a supported VoucherType (Receipt, Payment,
-// Journal, Contra, Sales) and have balanced debit/credit entries summing to 0 within ₹0.01.
+// Journal, Contra, Sales, Purchase, Credit Note, Debit Note) and have balanced debit/credit
+// entries summing to 0 within ₹0.01.
 func RenderTallyVouchersXML(companyName string, vouchers []TallyVoucher) ([]byte, error) {
 	var buf bytes.Buffer
 	if err := WriteTallyVouchersXML(&buf, companyName, vouchers); err != nil {

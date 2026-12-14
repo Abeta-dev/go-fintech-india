@@ -16,7 +16,16 @@
 //     plus entity type classification (Individual, Company, Firm, Trust, etc.)
 //     and structural validation for PAN.
 //   - Indirect Taxation (GSTN): Full 15-character GSTIN validation with state code
-//     lookup (all 37 States and Union Territories) and ISO/IEC 7064 Mod 36,36 checksum.
+//     lookup (all 38 States, Union Territories, and GSTN jurisdictions via StateName
+//     and StateCodeFromAbbrev) and ISO/IEC 7064 Mod 36,36 checksum.
+//   - Statutory Payroll, Gratuity & Challan Compliance: EPF/EPS/EDLI/Admin calculators
+//     (Section 2(b) wage components, G.S.R. 609(E) post-2014 EPS exclusion, EPFO ECR),
+//     ESIC Regulation 31A whole-rupee ceiling & PwD/active contribution period rules,
+//     Form 24Q Section 192 salary TDS (New & Old regimes, age brackets, one-time bonuses,
+//     surcharge with marginal relief, Section 206AA 20% floor, CWE-1236 hardened CSV),
+//     Payment of Gratuity Act 1972 / Code on Social Security 2020 calculator, statutory
+//     challan due dates & Section 201(1A)(ii)/7Q/39(5)(a) interest, and balanced
+//     double-entry Tally Prime XML voucher generation.
 //   - Interbank & Clearing (RBI): 11-character IFSC validation with bank code and
 //     branch identification, 9-digit MICR transit code parsing (City, Bank, Branch).
 //   - Retail Payments (NPCI): UPI Intent QR code and URI generation/parsing,

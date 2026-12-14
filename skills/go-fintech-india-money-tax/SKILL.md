@@ -1,9 +1,9 @@
 ---
 name: go-fintech-india-money-tax
-description: Exact integer-paise Money arithmetic, GST tax-split (CGST + SGST vs IGST), statutory TDS section calculator (with Section 206AA), Indian Lakh/Crore formatting, Rupee amount-in-words, Indian Financial Year (FY) & Advance Tax calendars, AR/AP invoice aging, EPF/ESIC & Form 24Q payroll compliance, and Tally Prime XML vouchers using github.com/abeta-dev/go-fintech-india (v0.7.1).
+description: Exact integer-paise Money arithmetic, GST tax-split (CGST + SGST vs IGST), statutory TDS section calculator (with Section 206AA), Indian Lakh/Crore formatting, Rupee amount-in-words, Indian Financial Year (FY) & Advance Tax calendars, AR/AP invoice aging, EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance, and Tally Prime XML vouchers using github.com/abeta-dev/go-fintech-india (v0.8.0).
 ---
 
-# `go-fintech-india-money-tax` Subskill (`v0.7.1`)
+# `go-fintech-india-money-tax` Subskill (`v0.8.0`)
 
 Import: `fintech "github.com/abeta-dev/go-fintech-india"`
 
@@ -82,8 +82,9 @@ report.AddInvoice("INV-001", dueDate, fintech.NewMoneyFromRupees(25000))
 bucketTotal := report.BucketAmount(fintech.Bucket31To60)
 ```
 
-## 5. Statutory Payroll (EPF/ESIC, Form 24Q TDS) & Tally Prime XML (`payroll_epf_esic.go`, `payroll_tds24q.go`, `tally_xml.go`)
+## 5. Statutory Payroll (EPF/ESIC, Form 24Q TDS, Gratuity, Challans) & Tally Prime XML (`payroll_epf_esic.go`, `payroll_tds24q.go`, `gratuity.go`, `challan.go`, `tally_xml.go`)
 
-- **EPF/EPS & ESIC**: `fintech.CalculateEPF(basicMoney)`, `fintech.CalculateESIC(grossMoney)`, `fintech.RenderEPFECR(rows)`, `fintech.WriteESICCSV(dst, rows)` / `fintech.RenderESICCSV(rows)`.
-- **Form 24Q Salary TDS (FY 2025-26/2026-27 New Tax Regime)**: `fintech.CalculateMonthlyTDS24Q(monthlyGrossMoney)`, `fintech.WriteTDS24QCSV(dst, rows)` / `fintech.RenderTDS24QCSV(rows)`.
-- **Tally Prime XML**: `fintech.WriteTallyVouchersXML(dst, companyName, vouchers)` / `fintech.RenderTallyVouchersXML(companyName, vouchers)` enforcing exact double-entry debit/credit balance in integer `Money` paise.
+- **EPF/EPS/EDLI & ESIC**: `fintech.CalculateEPF(basicMoney)`, `fintech.CalculateEPFWithOptions(wages, opts)` (s.2(b) wages excluding HRA/StatutoryBonus, optional ₹15k cap, 0.50% EDLI/Admin, post-2014 EPS exclusion), `fintech.CalculateESIC(grossMoney)` & `fintech.CalculateESICWithOptions(grossMoney, opts)` (Reg 31A next-higher-rupee rounding, ₹25k PwD ceiling, active contribution period), `fintech.RenderEPFECR(rows)`, and CWE-1236 hardened `fintech.WriteESICCSV(dst, rows)` / `fintech.RenderESICCSV(rows)`.
+- **Form 24Q Salary TDS**: `fintech.CalculateTDS24Q(in)` (New & Old regimes, age brackets, non-annualized one-time bonuses, surcharge + exact marginal relief, YTD projection, Section 206AA 20% floor), `fintech.CalculateMonthlyTDS24Q(monthlyGrossMoney)`, and CWE-1236 hardened `fintech.WriteTDS24QCSV(dst, rows)` / `fintech.RenderTDS24QCSV(rows)`.
+- **Statutory Gratuity & Challan Interest**: `fintech.CalculateGratuity(in)` (`(basicDA*15*countedYears + 13) / 26`, s.2A(2) 240/190d, s.4(2) >6m rounding, death/disablement waiver, 1-year fixed-term vesting), `fintech.StatutoryChallanDueDate(kind, year, month)`, `fintech.CalculateSimpleAnnualInterest(principal, annualRateBps, daysLate)`, and `fintech.CalculateTDS201Interest(tax, deductionDate, dueDate, paymentDate)`.
+- **Tally Prime XML**: `fintech.WriteTallyVouchersXML(dst, companyName, vouchers)` / `fintech.RenderTallyVouchersXML(companyName, vouchers)` enforcing exact double-entry debit/credit balance in integer `Money` paise across `Receipt`, `Payment`, `Journal`, `Contra`, `Sales`, `Purchase`, `Credit Note`, and `Debit Note`.
