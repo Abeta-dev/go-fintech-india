@@ -32,6 +32,7 @@ import fintechin "github.com/abeta-dev/go-fintech-india"
 - [`skills/go-fintech-india-kyc-statutory/SKILL.md`](https://github.com/abeta-dev/go-fintech-india/blob/main/skills/go-fintech-india-kyc-statutory/SKILL.md): Subskill for GSTIN, PAN, Aadhaar, IFSC/offline resolver, MICR, mobile, and bank account validation.
 - [`skills/go-fintech-india-payments-upi/SKILL.md`](https://github.com/abeta-dev/go-fintech-india/blob/main/skills/go-fintech-india-payments-upi/SKILL.md): Subskill for NPCI UPI VPAs, `upi://pay` deep links, and Razorpay/Cashfree/PhonePe webhook verifiers.
 - [`examples/checkout_verification`](https://github.com/abeta-dev/go-fintech-india/tree/main/examples/checkout_verification): End-to-end runnable B2B checkout & vendor KYC onboarding verification blueprint (`100.0%` coverage).
+- [`.github/copilot-instructions.md`](https://github.com/abeta-dev/go-fintech-india/blob/main/.github/copilot-instructions.md) & [`.github/agents/`](https://github.com/abeta-dev/go-fintech-india/tree/main/.github/agents): GitHub Copilot repo/path-scoped instructions, custom agents (`pr-reviewer`, `security-auditor`, `docs-sync`, `go-module-engineer`), Copilot setup workflow, fork-safe maintainer `/ai-review` ([`.github/workflows/ai-pr-review.yml`](https://github.com/abeta-dev/go-fintech-india/blob/main/.github/workflows/ai-pr-review.yml)), and zero-secret issue triage.
 
 ## Capability & Symbol Guide by Domain
 

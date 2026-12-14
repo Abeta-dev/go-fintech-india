@@ -1,0 +1,72 @@
+name: Copilot Setup Steps
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/copilot-setup-steps.yml'
+  pull_request:
+    paths:
+      - '.github/workflows/copilot-setup-steps.yml'
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  copilot-setup-steps:
+    name: Set up Go 1.26.0, Linters & Verification Tooling
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go 1.26.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.0'
+          cache: false
+
+      - name: Download Go module dependencies
+        run: |
+          set -euo pipefail
+          go version
+          go mod download
+          go mod verify
+
+      - name: Install golangci-lint (matching CI)
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.13.2
+          install-only: true
+
+      - name: Install govulncheck
+        run: |
+          set -euo pipefail
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          GOBIN_DIR="$(go env GOPATH)/bin"
+          echo "${GOBIN_DIR}" >> "${GITHUB_PATH}"
+          "${GOBIN_DIR}/govulncheck" -version
+
+      - name: Install and verify impeccable CLI
+        env:
+          IMPECCABLE_URL: https://github.com/pbakaus/impeccable/releases/download/engine-v0.1.18/impeccable-linux-x64
+          IMPECCABLE_SHA256: 736ed785e74ae2344d3036127f614ddde5ab520a527d8bc82a891612ef71f648
+        run: |
+          set -euo pipefail
+          INSTALL_DIR="${HOME}/.local/bin"
+          mkdir -p "${INSTALL_DIR}"
+          TARGET="${INSTALL_DIR}/impeccable"
+          curl -fsSL --retry 3 --retry-delay 2 -o "${TARGET}" "${IMPECCABLE_URL}"
+          printf '%s  %s\n' "${IMPECCABLE_SHA256}" "${TARGET}" | sha256sum -c -
+          chmod 0755 "${TARGET}"
+          echo "${INSTALL_DIR}" >> "${GITHUB_PATH}"
+          echo "IMPECCABLE_BIN=${TARGET}" >> "${GITHUB_ENV}"
+          "${TARGET}" --version
+          "${TARGET}" detect --json docs/index.html
