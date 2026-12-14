@@ -1,6 +1,10 @@
 package fintechin
 
-import "testing"
+import (
+	"errors"
+	"math"
+	"testing"
+)
 
 func TestTDSRateBps(t *testing.T) {
 	cases := []struct {
@@ -14,6 +18,7 @@ func TestTDSRateBps(t *testing.T) {
 		{TDSSection194HCommission, 200},
 		{TDSSection194IPlant, 200},
 		{TDSSection194ILandBuilding, 1000},
+		{TDSSection194RBenefit, 1000},
 		{TDSSection194QPurchase, 10},
 		{TDSSection194OECommerce, 10},
 	}
@@ -28,7 +33,7 @@ func TestTDSRateBps(t *testing.T) {
 		}
 	}
 
-	if _, err := TDSRateBps(TDSSection("INVALID")); err != ErrUnsupportedTDSSection {
+	if _, err := TDSRateBps(TDSSection("INVALID")); !errors.Is(err, ErrUnsupportedTDSSection) {
 		t.Errorf("expected ErrUnsupportedTDSSection, got %v", err)
 	}
 }
@@ -75,12 +80,832 @@ func TestCalculateTDS(t *testing.T) {
 		t.Errorf("194Q rounding: TDS=%d Net=%d, want 1/499", qRes.TDSAmount.Paise(), qRes.NetPayable.Paise())
 	}
 
-	// 4. Validation errors
-	if _, err := CalculateTDS(NewMoney(-100), TDSSection194JProfessional, validPAN); err != ErrNegativeTDSAmount {
+	// 4. Section 194R Business Benefit/Perquisite (10% = 1000 bps) with valid PAN and missing PAN (20%)
+	rRes, err := CalculateTDS(NewMoneyFromRupees(30000), TDSSection194RBenefit, validPAN)
+	if err != nil {
+		t.Fatalf("194R error: %v", err)
+	}
+	if rRes.BaseRateBps != 1000 || rRes.EffectiveRateBps != 1000 || rRes.Section206AAApplied {
+		t.Errorf("194R rates=%d/%d 206AA=%t, want 1000/1000 false", rRes.BaseRateBps, rRes.EffectiveRateBps, rRes.Section206AAApplied)
+	}
+	if rRes.TDSAmount.Paise() != 300000 || rRes.NetPayable.Paise() != 2700000 {
+		t.Errorf("194R TDS=%d Net=%d, want 300000/2700000", rRes.TDSAmount.Paise(), rRes.NetPayable.Paise())
+	}
+
+	rNoPan, err := CalculateTDS(NewMoneyFromRupees(30000), TDSSection194RBenefit, "")
+	if err != nil {
+		t.Fatalf("194R no-PAN error: %v", err)
+	}
+	if !rNoPan.Section206AAApplied || rNoPan.EffectiveRateBps != Section206AARateBps || rNoPan.TDSAmount.Paise() != 600000 {
+		t.Errorf("194R no-PAN: 206AA=%t rate=%d tds=%d, want true/%d/600000", rNoPan.Section206AAApplied, rNoPan.EffectiveRateBps, rNoPan.TDSAmount.Paise(), Section206AARateBps)
+	}
+
+	// 5. Section 206AA(1) second proviso / ITA 2025 Sec 397(2): 194Q and 194O cap non-PAN rate at 5% (500 bps)
+	for _, sec := range []TDSSection{TDSSection194QPurchase, TDSSection194OECommerce} {
+		oqNoPan, err := CalculateTDS(NewMoneyFromRupees(100000), sec, "")
+		if err != nil {
+			t.Fatalf("%s no-PAN error: %v", sec, err)
+		}
+		if !oqNoPan.Section206AAApplied || oqNoPan.BaseRateBps != 10 || oqNoPan.EffectiveRateBps != Section206AA194OQRateBps {
+			t.Errorf("%s no-PAN: 206AA=%t base=%d eff=%d, want true/10/%d", sec, oqNoPan.Section206AAApplied, oqNoPan.BaseRateBps, oqNoPan.EffectiveRateBps, Section206AA194OQRateBps)
+		}
+		if oqNoPan.TDSAmount.Paise() != 500000 || oqNoPan.NetPayable.Paise() != 9500000 {
+			t.Errorf("%s no-PAN: TDS=%d Net=%d, want 500000/9500000", sec, oqNoPan.TDSAmount.Paise(), oqNoPan.NetPayable.Paise())
+		}
+	}
+
+	// 6. math.MaxInt64 overflow safety (exact quotient-remainder arithmetic, zero silent wrap)
+	maxRes, err := CalculateTDS(NewMoney(math.MaxInt64), TDSSection194JProfessional, "")
+	if err != nil {
+		t.Fatalf("CalculateTDS(MaxInt64) unexpected error: %v", err)
+	}
+	wantMaxTDS := int64(1844674407370955161) // round_half_up(9223372036854775807 * 2000 / 10000)
+	if maxRes.TDSAmount.Paise() != wantMaxTDS || maxRes.NetPayable.Add(maxRes.TDSAmount).Paise() != math.MaxInt64 {
+		t.Errorf("MaxInt64 TDS=%d Net=%d, want TDS=%d conserving MaxInt64", maxRes.TDSAmount.Paise(), maxRes.NetPayable.Paise(), wantMaxTDS)
+	}
+
+	// 7. Validation errors
+	if _, err := CalculateTDS(NewMoney(-100), TDSSection194JProfessional, validPAN); !errors.Is(err, ErrNegativeTDSAmount) {
 		t.Errorf("negative gross expected ErrNegativeTDSAmount, got %v", err)
 	}
-	if _, err := CalculateTDS(NewMoneyFromRupees(1000), TDSSection("UNKNOWN"), validPAN); err != ErrUnsupportedTDSSection {
+	if _, err := CalculateTDS(NewMoneyFromRupees(1000), TDSSection("UNKNOWN"), validPAN); !errors.Is(err, ErrUnsupportedTDSSection) {
 		t.Errorf("unsupported section expected ErrUnsupportedTDSSection, got %v", err)
+	}
+}
+
+func TestTDSThreshold(t *testing.T) {
+	fy2024 := FinancialYear{Year: 2024} // FY 2024-25 (Pre-Finance Act 2025)
+	fy2025 := FinancialYear{Year: 2025} // FY 2025-26 (Finance Act 2025)
+	fy2026 := FinancialYear{Year: 2026} // FY 2026-27 (Income Tax Act 2025 Sec 393(1))
+
+	cases := []struct {
+		name         string
+		section      TDSSection
+		fy           FinancialYear
+		wantSingle   int64
+		wantAnnual   int64
+		wantStatCode string
+	}{
+		// 194C
+		{"194C_IND FY24", TDSSection194CIndividual, fy2024, 30000, 100000, "194C"},
+		{"194C_IND FY25", TDSSection194CIndividual, fy2025, 30000, 100000, "194C"},
+		{"194C_IND FY26", TDSSection194CIndividual, fy2026, 30000, 100000, "393(1)-1023"},
+		{"194C_OTH FY24", TDSSection194COther, fy2024, 30000, 100000, "194C"},
+		{"194C_OTH FY26", TDSSection194COther, fy2026, 30000, 100000, "393(1)-1024"},
+		// 194J
+		{"194J_TECH FY24", TDSSection194JTechnical, fy2024, 0, 30000, "194J(a)"},
+		{"194J_TECH FY25", TDSSection194JTechnical, fy2025, 0, 50000, "194J(a)"},
+		{"194J_TECH FY26", TDSSection194JTechnical, fy2026, 0, 50000, "393(1)-1026"},
+		{"194J_PROF FY24", TDSSection194JProfessional, fy2024, 0, 30000, "194J(b)"},
+		{"194J_PROF FY25", TDSSection194JProfessional, fy2025, 0, 50000, "194J(b)"},
+		{"194J_PROF FY26", TDSSection194JProfessional, fy2026, 0, 50000, "393(1)-1027"},
+		// 194H
+		{"194H FY24", TDSSection194HCommission, fy2024, 0, 15000, "194H"},
+		{"194H FY25", TDSSection194HCommission, fy2025, 0, 20000, "194H"},
+		{"194H FY26", TDSSection194HCommission, fy2026, 0, 20000, "393(1)-1006"},
+		// 194I (Finance Act 2025 replaced ₹2,40,000/FY with ₹50,000/month or part of a month; no annual catch-up)
+		{"194I_PLANT FY24", TDSSection194IPlant, fy2024, 0, 240000, "194I(a)"},
+		{"194I_PLANT FY25", TDSSection194IPlant, fy2025, 50000, 0, "194I(a)"},
+		{"194I_PLANT FY26", TDSSection194IPlant, fy2026, 50000, 0, "393(1)-1008"},
+		{"194I_LAND FY24", TDSSection194ILandBuilding, fy2024, 0, 240000, "194I(b)"},
+		{"194I_LAND FY25", TDSSection194ILandBuilding, fy2025, 50000, 0, "194I(b)"},
+		{"194I_LAND FY26", TDSSection194ILandBuilding, fy2026, 50000, 0, "393(1)-1009"},
+		// 194R
+		{"194R FY24", TDSSection194RBenefit, fy2024, 0, 20000, "194R"},
+		{"194R FY25", TDSSection194RBenefit, fy2025, 0, 20000, "194R"},
+		{"194R FY26", TDSSection194RBenefit, fy2026, 0, 20000, "393(1)-1033"},
+		// 194Q
+		{"194Q FY24", TDSSection194QPurchase, fy2024, 0, 5000000, "194Q"},
+		{"194Q FY26", TDSSection194QPurchase, fy2026, 0, 5000000, "393(1)-1031"},
+		// 194O
+		{"194O FY24", TDSSection194OECommerce, fy2024, 0, 500000, "194O"},
+		{"194O FY26", TDSSection194OECommerce, fy2026, 0, 500000, "393(1)-1035"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := TDSThreshold(tc.section, tc.fy)
+			if err != nil {
+				t.Fatalf("TDSThreshold(%q, %v) unexpected error: %v", tc.section, tc.fy, err)
+			}
+			if got.SinglePaymentLimit != NewMoneyFromRupees(tc.wantSingle) {
+				t.Errorf("SinglePaymentLimit = %s, want ₹%d", got.SinglePaymentLimit, tc.wantSingle)
+			}
+			if got.AnnualAggregateLimit != NewMoneyFromRupees(tc.wantAnnual) {
+				t.Errorf("AnnualAggregateLimit = %s, want ₹%d", got.AnnualAggregateLimit, tc.wantAnnual)
+			}
+			if got.StatutoryCode != tc.wantStatCode {
+				t.Errorf("StatutoryCode = %q, want %q", got.StatutoryCode, tc.wantStatCode)
+			}
+		})
+	}
+
+	if _, err := TDSThreshold(TDSSection("UNKNOWN"), fy2026); !errors.Is(err, ErrUnsupportedTDSSection) {
+		t.Errorf("expected ErrUnsupportedTDSSection, got %v", err)
+	}
+	if _, err := TDSThreshold(TDSSection194RBenefit, FinancialYear{}); !errors.Is(err, ErrInvalidFinancialYear) {
+		t.Errorf("zero FY expected ErrInvalidFinancialYear, got %v", err)
+	}
+	if _, err := TDSThreshold(TDSSection194RBenefit, FinancialYear{Year: -2025}); !errors.Is(err, ErrInvalidFinancialYear) {
+		t.Errorf("negative FY expected ErrInvalidFinancialYear, got %v", err)
+	}
+}
+
+func TestCalculateTDSWithThreshold(t *testing.T) {
+	validPAN := "ABCDE1234F"
+	indPAN := "ABCPE1234F"
+	hufPAN := "ABCHE1234F"
+	compPAN := "ABCCE1234F"
+	fy2024 := FinancialYear{Year: 2024}
+	fy2025 := FinancialYear{Year: 2025}
+	fy2026 := FinancialYear{Year: 2026}
+
+	cases := []struct {
+		name           string
+		gross          Money
+		prior          Money
+		section        TDSSection
+		pan            string
+		fy             FinancialYear
+		wantExceeded   bool
+		wantTaxable    Money
+		wantBaseRate   int64
+		wantEffRate    int64
+		want206AA      bool
+		wantTDS        Money
+		wantNet        Money
+		wantAnnual     Money
+		wantSingle     Money
+		wantCumulative Money
+		wantStatCode   string
+	}{
+		{
+			name:           "194J FY2025-26 exact at ₹50,000 threshold (no PAN, still exempt)",
+			gross:          NewMoneyFromRupees(50000),
+			prior:          NewMoney(0),
+			section:        TDSSection194JProfessional,
+			pan:            "",
+			fy:             fy2025,
+			wantExceeded:   false,
+			wantTaxable:    NewMoney(0),
+			wantBaseRate:   1000,
+			wantEffRate:    0,
+			want206AA:      false,
+			wantTDS:        NewMoney(0),
+			wantNet:        NewMoneyFromRupees(50000),
+			wantAnnual:     NewMoneyFromRupees(50000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(50000),
+			wantStatCode:   "194J(b)",
+		},
+		{
+			name:           "194J FY2024-25 ₹40,000 exceeds ₹30,000 limit",
+			gross:          NewMoneyFromRupees(40000),
+			prior:          NewMoney(0),
+			section:        TDSSection194JProfessional,
+			pan:            validPAN,
+			fy:             fy2024,
+			wantExceeded:   true,
+			wantTaxable:    NewMoneyFromRupees(40000),
+			wantBaseRate:   1000,
+			wantEffRate:    1000,
+			want206AA:      false,
+			wantTDS:        NewMoneyFromRupees(4000),
+			wantNet:        NewMoneyFromRupees(36000),
+			wantAnnual:     NewMoneyFromRupees(30000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(40000),
+			wantStatCode:   "194J(b)",
+		},
+		{
+			name:           "194J FY2026-27 ₹40,000 below ₹50,000 limit (Code 393(1)-1027)",
+			gross:          NewMoneyFromRupees(40000),
+			prior:          NewMoney(0),
+			section:        TDSSection194JProfessional,
+			pan:            validPAN,
+			fy:             fy2026,
+			wantExceeded:   false,
+			wantTaxable:    NewMoney(0),
+			wantBaseRate:   1000,
+			wantEffRate:    0,
+			want206AA:      false,
+			wantTDS:        NewMoney(0),
+			wantNet:        NewMoneyFromRupees(40000),
+			wantAnnual:     NewMoneyFromRupees(50000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(40000),
+			wantStatCode:   "393(1)-1027",
+		},
+		{
+			name:           "194J FY2026-27 aggregate crossing catch-up (₹35k prior + ₹25k gross)",
+			gross:          NewMoneyFromRupees(25000),
+			prior:          NewMoneyFromRupees(35000),
+			section:        TDSSection194JProfessional,
+			pan:            validPAN,
+			fy:             fy2026,
+			wantExceeded:   true,
+			wantTaxable:    NewMoneyFromRupees(60000),
+			wantBaseRate:   1000,
+			wantEffRate:    1000,
+			want206AA:      false,
+			wantTDS:        NewMoneyFromRupees(6000),
+			wantNet:        NewMoneyFromRupees(19000),
+			wantAnnual:     NewMoneyFromRupees(50000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(60000),
+			wantStatCode:   "393(1)-1027",
+		},
+		{
+			name:           "194J FY2026-27 already crossed (₹60k prior + ₹20k gross -> tax gross only)",
+			gross:          NewMoneyFromRupees(20000),
+			prior:          NewMoneyFromRupees(60000),
+			section:        TDSSection194JProfessional,
+			pan:            validPAN,
+			fy:             fy2026,
+			wantExceeded:   true,
+			wantTaxable:    NewMoneyFromRupees(20000),
+			wantBaseRate:   1000,
+			wantEffRate:    1000,
+			want206AA:      false,
+			wantTDS:        NewMoneyFromRupees(2000),
+			wantNet:        NewMoneyFromRupees(18000),
+			wantAnnual:     NewMoneyFromRupees(50000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(80000),
+			wantStatCode:   "393(1)-1027",
+		},
+		{
+			name:           "194J FY2025-26 crossing with missing PAN triggers Section 206AA 20% and catch-up shortfall",
+			gross:          NewMoneyFromRupees(1000),
+			prior:          NewMoneyFromRupees(50000),
+			section:        TDSSection194JProfessional,
+			pan:            "INVALID",
+			fy:             fy2025,
+			wantExceeded:   true,
+			wantTaxable:    NewMoneyFromRupees(51000),
+			wantBaseRate:   1000,
+			wantEffRate:    Section206AARateBps,
+			want206AA:      true,
+			wantTDS:        NewMoneyFromRupees(10200),
+			wantNet:        NewMoneyFromRupees(-9200),
+			wantAnnual:     NewMoneyFromRupees(50000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(51000),
+			wantStatCode:   "194J(b)",
+		},
+		{
+			name:           "194R FY2026-27 exact ₹20,000 exempt",
+			gross:          NewMoneyFromRupees(20000),
+			prior:          NewMoney(0),
+			section:        TDSSection194RBenefit,
+			pan:            validPAN,
+			fy:             fy2026,
+			wantExceeded:   false,
+			wantTaxable:    NewMoney(0),
+			wantBaseRate:   1000,
+			wantEffRate:    0,
+			want206AA:      false,
+			wantTDS:        NewMoney(0),
+			wantNet:        NewMoneyFromRupees(20000),
+			wantAnnual:     NewMoneyFromRupees(20000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(20000),
+			wantStatCode:   "393(1)-1033",
+		},
+		{
+			name:           "194R FY2026-27 crossing ₹20,000 catches up cumulative ₹25,000 @ 10%",
+			gross:          NewMoneyFromRupees(10000),
+			prior:          NewMoneyFromRupees(15000),
+			section:        TDSSection194RBenefit,
+			pan:            validPAN,
+			fy:             fy2026,
+			wantExceeded:   true,
+			wantTaxable:    NewMoneyFromRupees(25000),
+			wantBaseRate:   1000,
+			wantEffRate:    1000,
+			want206AA:      false,
+			wantTDS:        NewMoneyFromRupees(2500),
+			wantNet:        NewMoneyFromRupees(7500),
+			wantAnnual:     NewMoneyFromRupees(20000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(25000),
+			wantStatCode:   "393(1)-1033",
+		},
+		{
+			name:           "194R FY2026-27 already crossed taxes gross only with Section 206AA",
+			gross:          NewMoneyFromRupees(10000),
+			prior:          NewMoneyFromRupees(25000),
+			section:        TDSSection194RBenefit,
+			pan:            "",
+			fy:             fy2026,
+			wantExceeded:   true,
+			wantTaxable:    NewMoneyFromRupees(10000),
+			wantBaseRate:   1000,
+			wantEffRate:    Section206AARateBps,
+			want206AA:      true,
+			wantTDS:        NewMoneyFromRupees(2000),
+			wantNet:        NewMoneyFromRupees(8000),
+			wantAnnual:     NewMoneyFromRupees(20000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(35000),
+			wantStatCode:   "393(1)-1033",
+		},
+		{
+			name:           "194C_IND below both ₹30,000 single and ₹1,00,000 aggregate",
+			gross:          NewMoneyFromRupees(30000),
+			prior:          NewMoneyFromRupees(70000),
+			section:        TDSSection194CIndividual,
+			pan:            validPAN,
+			fy:             fy2026,
+			wantExceeded:   false,
+			wantTaxable:    NewMoney(0),
+			wantBaseRate:   100,
+			wantEffRate:    0,
+			want206AA:      false,
+			wantTDS:        NewMoney(0),
+			wantNet:        NewMoneyFromRupees(30000),
+			wantAnnual:     NewMoneyFromRupees(100000),
+			wantSingle:     NewMoneyFromRupees(30000),
+			wantCumulative: NewMoneyFromRupees(100000),
+			wantStatCode:   "393(1)-1023",
+		},
+		{
+			name:           "194C_IND single payment > ₹30,000 with aggregate <= ₹1,00,000 taxes gross only",
+			gross:          NewMoneyFromRupees(40000),
+			prior:          NewMoneyFromRupees(20000),
+			section:        TDSSection194CIndividual,
+			pan:            validPAN,
+			fy:             fy2026,
+			wantExceeded:   true,
+			wantTaxable:    NewMoneyFromRupees(40000),
+			wantBaseRate:   100,
+			wantEffRate:    100,
+			want206AA:      false,
+			wantTDS:        NewMoneyFromRupees(400),
+			wantNet:        NewMoneyFromRupees(39600),
+			wantAnnual:     NewMoneyFromRupees(100000),
+			wantSingle:     NewMoneyFromRupees(30000),
+			wantCumulative: NewMoneyFromRupees(60000),
+			wantStatCode:   "393(1)-1023",
+		},
+		{
+			name:           "194C_OTH aggregate crossing catch-up (₹80k prior + ₹25k gross)",
+			gross:          NewMoneyFromRupees(25000),
+			prior:          NewMoneyFromRupees(80000),
+			section:        TDSSection194COther,
+			pan:            validPAN,
+			fy:             fy2026,
+			wantExceeded:   true,
+			wantTaxable:    NewMoneyFromRupees(105000),
+			wantBaseRate:   200,
+			wantEffRate:    200,
+			want206AA:      false,
+			wantTDS:        NewMoneyFromRupees(2100),
+			wantNet:        NewMoneyFromRupees(22900),
+			wantAnnual:     NewMoneyFromRupees(100000),
+			wantSingle:     NewMoneyFromRupees(30000),
+			wantCumulative: NewMoneyFromRupees(105000),
+			wantStatCode:   "393(1)-1024",
+		},
+		{
+			name:           "194H FY2024-25 ₹18,000 exceeds ₹15,000 limit",
+			gross:          NewMoneyFromRupees(18000),
+			prior:          NewMoney(0),
+			section:        TDSSection194HCommission,
+			pan:            validPAN,
+			fy:             fy2024,
+			wantExceeded:   true,
+			wantTaxable:    NewMoneyFromRupees(18000),
+			wantBaseRate:   200,
+			wantEffRate:    200,
+			want206AA:      false,
+			wantTDS:        NewMoneyFromRupees(360),
+			wantNet:        NewMoneyFromRupees(17640),
+			wantAnnual:     NewMoneyFromRupees(15000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(18000),
+			wantStatCode:   "194H",
+		},
+		{
+			name:           "194H FY2025-26 ₹18,000 below ₹20,000 limit",
+			gross:          NewMoneyFromRupees(18000),
+			prior:          NewMoney(0),
+			section:        TDSSection194HCommission,
+			pan:            validPAN,
+			fy:             fy2025,
+			wantExceeded:   false,
+			wantTaxable:    NewMoney(0),
+			wantBaseRate:   200,
+			wantEffRate:    0,
+			want206AA:      false,
+			wantTDS:        NewMoney(0),
+			wantNet:        NewMoneyFromRupees(18000),
+			wantAnnual:     NewMoneyFromRupees(20000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(18000),
+			wantStatCode:   "194H",
+		},
+		{
+			name:           "194I_LAND FY2024-25 ₹60,000 below ₹2,40,000 annual limit",
+			gross:          NewMoneyFromRupees(60000),
+			prior:          NewMoney(0),
+			section:        TDSSection194ILandBuilding,
+			pan:            validPAN,
+			fy:             fy2024,
+			wantExceeded:   false,
+			wantTaxable:    NewMoney(0),
+			wantBaseRate:   1000,
+			wantEffRate:    0,
+			want206AA:      false,
+			wantTDS:        NewMoney(0),
+			wantNet:        NewMoneyFromRupees(60000),
+			wantAnnual:     NewMoneyFromRupees(240000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(60000),
+			wantStatCode:   "194I(b)",
+		},
+		{
+			name:           "194I_LAND FY2024-25 crossing ₹2,40,000 catches up cumulative ₹2,60,000",
+			gross:          NewMoneyFromRupees(60000),
+			prior:          NewMoneyFromRupees(200000),
+			section:        TDSSection194ILandBuilding,
+			pan:            validPAN,
+			fy:             fy2024,
+			wantExceeded:   true,
+			wantTaxable:    NewMoneyFromRupees(260000),
+			wantBaseRate:   1000,
+			wantEffRate:    1000,
+			want206AA:      false,
+			wantTDS:        NewMoneyFromRupees(26000),
+			wantNet:        NewMoneyFromRupees(34000),
+			wantAnnual:     NewMoneyFromRupees(240000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(260000),
+			wantStatCode:   "194I(b)",
+		},
+		{
+			name:           "194I_LAND FY2025-26 ₹60,000 exceeds ₹50,000/month limit",
+			gross:          NewMoneyFromRupees(60000),
+			prior:          NewMoneyFromRupees(50000),
+			section:        TDSSection194ILandBuilding,
+			pan:            validPAN,
+			fy:             fy2025,
+			wantExceeded:   true,
+			wantTaxable:    NewMoneyFromRupees(60000),
+			wantBaseRate:   1000,
+			wantEffRate:    1000,
+			want206AA:      false,
+			wantTDS:        NewMoneyFromRupees(6000),
+			wantNet:        NewMoneyFromRupees(54000),
+			wantAnnual:     NewMoney(0),
+			wantSingle:     NewMoneyFromRupees(50000),
+			wantCumulative: NewMoneyFromRupees(110000),
+			wantStatCode:   "194I(b)",
+		},
+		{
+			name:           "194I_LAND FY2026-27 Month 11 (₹55k/mo, ₹5.5L prior) taxes current month only (no ₹6L annual catch-up)",
+			gross:          NewMoneyFromRupees(55000),
+			prior:          NewMoneyFromRupees(550000),
+			section:        TDSSection194ILandBuilding,
+			pan:            validPAN,
+			fy:             fy2026,
+			wantExceeded:   true,
+			wantTaxable:    NewMoneyFromRupees(55000),
+			wantBaseRate:   1000,
+			wantEffRate:    1000,
+			want206AA:      false,
+			wantTDS:        NewMoneyFromRupees(5500),
+			wantNet:        NewMoneyFromRupees(49500),
+			wantAnnual:     NewMoney(0),
+			wantSingle:     NewMoneyFromRupees(50000),
+			wantCumulative: NewMoneyFromRupees(605000),
+			wantStatCode:   "393(1)-1009",
+		},
+		{
+			name:           "194I_PLANT FY2026-27 ₹50,000/month stays exempt regardless of cumulative FY total",
+			gross:          NewMoneyFromRupees(50000),
+			prior:          NewMoneyFromRupees(600000),
+			section:        TDSSection194IPlant,
+			pan:            validPAN,
+			fy:             fy2026,
+			wantExceeded:   false,
+			wantTaxable:    NewMoney(0),
+			wantBaseRate:   200,
+			wantEffRate:    0,
+			want206AA:      false,
+			wantTDS:        NewMoney(0),
+			wantNet:        NewMoneyFromRupees(50000),
+			wantAnnual:     NewMoney(0),
+			wantSingle:     NewMoneyFromRupees(50000),
+			wantCumulative: NewMoneyFromRupees(650000),
+			wantStatCode:   "393(1)-1008",
+		},
+		{
+			name:           "194Q exact ₹50,00,000 exempt",
+			gross:          NewMoneyFromRupees(2000000),
+			prior:          NewMoneyFromRupees(3000000),
+			section:        TDSSection194QPurchase,
+			pan:            validPAN,
+			fy:             fy2026,
+			wantExceeded:   false,
+			wantTaxable:    NewMoney(0),
+			wantBaseRate:   10,
+			wantEffRate:    0,
+			want206AA:      false,
+			wantTDS:        NewMoney(0),
+			wantNet:        NewMoneyFromRupees(2000000),
+			wantAnnual:     NewMoneyFromRupees(5000000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(5000000),
+			wantStatCode:   "393(1)-1031",
+		},
+		{
+			name:           "194Q crossing ₹50,00,000 taxes excess only (₹5,00,000 @ 0.1% = ₹500)",
+			gross:          NewMoneyFromRupees(1500000),
+			prior:          NewMoneyFromRupees(4000000),
+			section:        TDSSection194QPurchase,
+			pan:            validPAN,
+			fy:             fy2026,
+			wantExceeded:   true,
+			wantTaxable:    NewMoneyFromRupees(500000),
+			wantBaseRate:   10,
+			wantEffRate:    10,
+			want206AA:      false,
+			wantTDS:        NewMoneyFromRupees(500),
+			wantNet:        NewMoneyFromRupees(1499500),
+			wantAnnual:     NewMoneyFromRupees(5000000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(5500000),
+			wantStatCode:   "393(1)-1031",
+		},
+		{
+			name:           "194Q crossing ₹50,00,000 with missing PAN escalates to 5% (Sec 206AA(1) 2nd proviso / ITA 2025 Sec 397(2))",
+			gross:          NewMoneyFromRupees(1500000),
+			prior:          NewMoneyFromRupees(4000000),
+			section:        TDSSection194QPurchase,
+			pan:            "",
+			fy:             fy2026,
+			wantExceeded:   true,
+			wantTaxable:    NewMoneyFromRupees(500000),
+			wantBaseRate:   10,
+			wantEffRate:    Section206AA194OQRateBps,
+			want206AA:      true,
+			wantTDS:        NewMoneyFromRupees(25000),
+			wantNet:        NewMoneyFromRupees(1475000),
+			wantAnnual:     NewMoneyFromRupees(5000000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(5500000),
+			wantStatCode:   "393(1)-1031",
+		},
+		{
+			name:           "194Q already above ₹50,00,000 caps taxable excess at current gross",
+			gross:          NewMoneyFromRupees(1000000),
+			prior:          NewMoneyFromRupees(6000000),
+			section:        TDSSection194QPurchase,
+			pan:            validPAN,
+			fy:             fy2026,
+			wantExceeded:   true,
+			wantTaxable:    NewMoneyFromRupees(1000000),
+			wantBaseRate:   10,
+			wantEffRate:    10,
+			want206AA:      false,
+			wantTDS:        NewMoneyFromRupees(1000),
+			wantNet:        NewMoneyFromRupees(999000),
+			wantAnnual:     NewMoneyFromRupees(5000000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(7000000),
+			wantStatCode:   "393(1)-1031",
+		},
+		{
+			name:           "194Q zero gross after already crossing yields zero TDS",
+			gross:          NewMoney(0),
+			prior:          NewMoneyFromRupees(6000000),
+			section:        TDSSection194QPurchase,
+			pan:            validPAN,
+			fy:             fy2026,
+			wantExceeded:   true,
+			wantTaxable:    NewMoney(0),
+			wantBaseRate:   10,
+			wantEffRate:    10,
+			want206AA:      false,
+			wantTDS:        NewMoney(0),
+			wantNet:        NewMoney(0),
+			wantAnnual:     NewMoneyFromRupees(5000000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(6000000),
+			wantStatCode:   "393(1)-1031",
+		},
+		{
+			name:           "194O Individual PAN below ₹5,00,000 exempt",
+			gross:          NewMoneyFromRupees(200000),
+			prior:          NewMoneyFromRupees(200000),
+			section:        TDSSection194OECommerce,
+			pan:            indPAN,
+			fy:             fy2026,
+			wantExceeded:   false,
+			wantTaxable:    NewMoney(0),
+			wantBaseRate:   10,
+			wantEffRate:    0,
+			want206AA:      false,
+			wantTDS:        NewMoney(0),
+			wantNet:        NewMoneyFromRupees(200000),
+			wantAnnual:     NewMoneyFromRupees(500000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(400000),
+			wantStatCode:   "393(1)-1035",
+		},
+		{
+			name:           "194O HUF PAN exact ₹5,00,000 exempt",
+			gross:          NewMoneyFromRupees(500000),
+			prior:          NewMoney(0),
+			section:        TDSSection194OECommerce,
+			pan:            hufPAN,
+			fy:             fy2026,
+			wantExceeded:   false,
+			wantTaxable:    NewMoney(0),
+			wantBaseRate:   10,
+			wantEffRate:    0,
+			want206AA:      false,
+			wantTDS:        NewMoney(0),
+			wantNet:        NewMoneyFromRupees(500000),
+			wantAnnual:     NewMoneyFromRupees(500000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(500000),
+			wantStatCode:   "393(1)-1035",
+		},
+		{
+			name:           "194O Individual PAN crossing ₹5,00,000 catches up cumulative ₹6,00,000 @ 0.1%",
+			gross:          NewMoneyFromRupees(200000),
+			prior:          NewMoneyFromRupees(400000),
+			section:        TDSSection194OECommerce,
+			pan:            indPAN,
+			fy:             fy2026,
+			wantExceeded:   true,
+			wantTaxable:    NewMoneyFromRupees(600000),
+			wantBaseRate:   10,
+			wantEffRate:    10,
+			want206AA:      false,
+			wantTDS:        NewMoneyFromRupees(600),
+			wantNet:        NewMoneyFromRupees(199400),
+			wantAnnual:     NewMoneyFromRupees(500000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(600000),
+			wantStatCode:   "393(1)-1035",
+		},
+		{
+			name:           "194O Company PAN has ₹0 threshold (taxed from Rupee 1 @ 0.1%, gross only)",
+			gross:          NewMoneyFromRupees(100000),
+			prior:          NewMoneyFromRupees(200000),
+			section:        TDSSection194OECommerce,
+			pan:            compPAN,
+			fy:             fy2026,
+			wantExceeded:   true,
+			wantTaxable:    NewMoneyFromRupees(100000),
+			wantBaseRate:   10,
+			wantEffRate:    10,
+			want206AA:      false,
+			wantTDS:        NewMoneyFromRupees(100),
+			wantNet:        NewMoneyFromRupees(99900),
+			wantAnnual:     NewMoney(0),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(300000),
+			wantStatCode:   "393(1)-1035",
+		},
+		{
+			name:           "194O Company PAN with zero gross yields no deduction",
+			gross:          NewMoney(0),
+			prior:          NewMoneyFromRupees(200000),
+			section:        TDSSection194OECommerce,
+			pan:            compPAN,
+			fy:             fy2026,
+			wantExceeded:   false,
+			wantTaxable:    NewMoney(0),
+			wantBaseRate:   10,
+			wantEffRate:    0,
+			want206AA:      false,
+			wantTDS:        NewMoney(0),
+			wantNet:        NewMoney(0),
+			wantAnnual:     NewMoney(0),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(200000),
+			wantStatCode:   "393(1)-1035",
+		},
+		{
+			name:           "194O missing PAN loses ₹5L exemption and escalates to 5% from Rupee 1",
+			gross:          NewMoneyFromRupees(200000),
+			prior:          NewMoney(0),
+			section:        TDSSection194OECommerce,
+			pan:            "",
+			fy:             fy2026,
+			wantExceeded:   true,
+			wantTaxable:    NewMoneyFromRupees(200000),
+			wantBaseRate:   10,
+			wantEffRate:    Section206AA194OQRateBps,
+			want206AA:      true,
+			wantTDS:        NewMoneyFromRupees(10000),
+			wantNet:        NewMoneyFromRupees(190000),
+			wantAnnual:     NewMoney(0),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(200000),
+			wantStatCode:   "393(1)-1035",
+		},
+		{
+			name:           "194Q paise half-up rounding on 500 paise excess",
+			gross:          NewMoney(500),
+			prior:          NewMoneyFromRupees(5000000),
+			section:        TDSSection194QPurchase,
+			pan:            validPAN,
+			fy:             fy2026,
+			wantExceeded:   true,
+			wantTaxable:    NewMoney(500),
+			wantBaseRate:   10,
+			wantEffRate:    10,
+			want206AA:      false,
+			wantTDS:        NewMoney(1),
+			wantNet:        NewMoney(499),
+			wantAnnual:     NewMoneyFromRupees(5000000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoney(500000000 + 500),
+			wantStatCode:   "393(1)-1031",
+		},
+		{
+			name:           "194J math.MaxInt64 gross with missing PAN computes exact 20% without int64 overflow",
+			gross:          NewMoney(math.MaxInt64),
+			prior:          NewMoney(0),
+			section:        TDSSection194JProfessional,
+			pan:            "",
+			fy:             fy2026,
+			wantExceeded:   true,
+			wantTaxable:    NewMoney(math.MaxInt64),
+			wantBaseRate:   1000,
+			wantEffRate:    Section206AARateBps,
+			want206AA:      true,
+			wantTDS:        NewMoney(1844674407370955161),
+			wantNet:        NewMoney(math.MaxInt64 - 1844674407370955161),
+			wantAnnual:     NewMoneyFromRupees(50000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoney(math.MaxInt64),
+			wantStatCode:   "393(1)-1027",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := CalculateTDSWithThreshold(tc.gross, tc.prior, tc.section, tc.pan, tc.fy)
+			if err != nil {
+				t.Fatalf("CalculateTDSWithThreshold unexpected error: %v", err)
+			}
+			if got.ThresholdExceeded != tc.wantExceeded {
+				t.Errorf("ThresholdExceeded = %t, want %t", got.ThresholdExceeded, tc.wantExceeded)
+			}
+			if got.TaxableBase != tc.wantTaxable {
+				t.Errorf("TaxableBase = %s, want %s", got.TaxableBase, tc.wantTaxable)
+			}
+			if got.BaseRateBps != tc.wantBaseRate || got.EffectiveRateBps != tc.wantEffRate {
+				t.Errorf("rates = %d/%d, want %d/%d", got.BaseRateBps, got.EffectiveRateBps, tc.wantBaseRate, tc.wantEffRate)
+			}
+			if got.Section206AAApplied != tc.want206AA {
+				t.Errorf("Section206AAApplied = %t, want %t", got.Section206AAApplied, tc.want206AA)
+			}
+			if got.TDSAmount != tc.wantTDS || got.NetPayable != tc.wantNet {
+				t.Errorf("TDS=%s Net=%s, want %s/%s", got.TDSAmount, got.NetPayable, tc.wantTDS, tc.wantNet)
+			}
+			if got.NetPayable.Add(got.TDSAmount) != tc.gross {
+				t.Errorf("accounting conservation violated: Net(%s) + TDS(%s) != Gross(%s)", got.NetPayable, got.TDSAmount, tc.gross)
+			}
+			if got.AnnualLimit != tc.wantAnnual || got.SingleLimit != tc.wantSingle {
+				t.Errorf("limits single=%s annual=%s, want %s/%s", got.SingleLimit, got.AnnualLimit, tc.wantSingle, tc.wantAnnual)
+			}
+			if got.CumulativeAmount != tc.wantCumulative {
+				t.Errorf("CumulativeAmount = %s, want %s", got.CumulativeAmount, tc.wantCumulative)
+			}
+			if got.StatutoryCode != tc.wantStatCode {
+				t.Errorf("StatutoryCode = %q, want %q", got.StatutoryCode, tc.wantStatCode)
+			}
+			if got.GrossAmount != tc.gross || got.PriorFYTotal != tc.prior || got.Section != tc.section || got.FinancialYear != tc.fy {
+				t.Errorf("echoed metadata mismatch: %+v", got)
+			}
+		})
+	}
+
+	// Validation error paths
+	if _, err := CalculateTDSWithThreshold(NewMoney(-1), NewMoney(0), TDSSection194JProfessional, validPAN, fy2026); !errors.Is(err, ErrNegativeTDSAmount) {
+		t.Errorf("negative gross expected ErrNegativeTDSAmount, got %v", err)
+	}
+	if _, err := CalculateTDSWithThreshold(NewMoney(100), NewMoney(-1), TDSSection194JProfessional, validPAN, fy2026); !errors.Is(err, ErrNegativeTDSAmount) {
+		t.Errorf("negative prior expected ErrNegativeTDSAmount, got %v", err)
+	}
+	if _, err := CalculateTDSWithThreshold(NewMoneyFromRupees(100000), NewMoney(0), TDSSection194JProfessional, validPAN, FinancialYear{}); !errors.Is(err, ErrInvalidFinancialYear) {
+		t.Errorf("zero FY expected ErrInvalidFinancialYear, got %v", err)
+	}
+	if _, err := CalculateTDSWithThreshold(NewMoneyFromRupees(100000), NewMoney(0), TDSSection("UNKNOWN"), validPAN, fy2026); !errors.Is(err, ErrUnsupportedTDSSection) {
+		t.Errorf("unsupported section expected ErrUnsupportedTDSSection, got %v", err)
+	}
+	if _, err := CalculateTDSWithThreshold(NewMoney(1), NewMoney(math.MaxInt64), TDSSection194RBenefit, validPAN, fy2026); !errors.Is(err, ErrTDSAmountOverflow) {
+		t.Errorf("cumulative overflow expected ErrTDSAmountOverflow, got %v", err)
+	}
+	if _, err := CalculateTDSWithThreshold(NewMoney(math.MaxInt64/2+1), NewMoney(math.MaxInt64/2+1), TDSSection194JProfessional, validPAN, fy2026); !errors.Is(err, ErrTDSAmountOverflow) {
+		t.Errorf("half+1 cumulative overflow expected ErrTDSAmountOverflow, got %v", err)
 	}
 }
 
@@ -91,6 +916,20 @@ func BenchmarkCalculateTDS(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		if _, err := CalculateTDS(gross, TDSSection194JProfessional, pan); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkCalculateTDSWithThreshold(b *testing.B) {
+	gross := NewMoneyFromRupees(25000)
+	prior := NewMoneyFromRupees(35000)
+	pan := "ABCDE1234F"
+	fy := FinancialYear{Year: 2026}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := CalculateTDSWithThreshold(gross, prior, TDSSection194JProfessional, pan, fy); err != nil {
 			b.Fatal(err)
 		}
 	}

@@ -13,7 +13,7 @@
 
 ## Domain Pillar(s) Affected
 - [ ] **Money & INR Formatting**: `money.go` (`int64` paise arithmetic, `Allocate`, `Split`) · `currency.go` (Lakhs/Crores, `AppendINR`) · `words.go` (`InWords` cheque printing)
-- [ ] **GST, Direct Tax, Payroll & Accounting**: `gst_tax.go` (CGST/SGST/IGST) · `tds.go` (Sections `194C`–`194O` & 206AA) · `payroll_epf_esic.go` (EPF/EPS/ESIC + ECR/CSV) · `payroll_tds24q.go` (Form 24Q) · `tally_xml.go` (Tally Prime XML)
+- [ ] **GST, Direct Tax, Payroll & Accounting**: `gst_tax.go` (CGST/SGST/IGST) · `tds.go` (Sections `194C`–`194R`, FY Thresholds & 206AA) · `payroll_epf_esic.go` (EPF/EPS/ESIC + ECR/CSV) · `payroll_tds24q.go` (Form 24Q) · `tally_xml.go` (Tally Prime XML)
 - [ ] **Statutory KYC, Banking Checksums & PII Airlock**: `aadhaar.go` (UIDAI Verhoeff D5) · `pan.go` · `gstin.go` (Mod-36, 37 States/UTs) · `ifsc.go` / `ifsc_resolver.go` · `micr.go` · `account.go` · `phone.go` · `pii.go` (`ScanText`/`RedactText`)
 - [ ] **UPI & Payment Gateway Webhooks**: `upi.go` (NPCI UPI intent URI/QR, VPA) · `webhook.go` (Razorpay, Cashfree, PhonePe HMAC-SHA256 verification)
 - [ ] **Fiscal Calendar & Aging**: `fy.go` (Indian FY, Advance Tax quarters) · `aging.go` (MCA Schedule III buckets)
