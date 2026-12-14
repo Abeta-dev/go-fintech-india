@@ -169,14 +169,14 @@ func computeSlabTaxPaise(taxablePaise int64, slabs []taxSlab) int64 {
 		sliceUpper := min(taxablePaise, slab.upperPaise)
 		sliceAmount := sliceUpper - prevUpper
 		if sliceAmount > 0 && slab.rateBps > 0 {
-			totalTaxPaise += (sliceAmount*slab.rateBps + 5000) / 10000
+			totalTaxPaise += mulDivBpsHalfUp(sliceAmount, slab.rateBps)
 		}
 		prevUpper = slab.upperPaise
 	}
 
 	if taxablePaise > prevUpper {
 		excess := taxablePaise - prevUpper
-		totalTaxPaise += (excess*topSlabRateBps + 5000) / 10000
+		totalTaxPaise += mulDivBpsHalfUp(excess, topSlabRateBps)
 	}
 
 	return totalTaxPaise
@@ -246,9 +246,9 @@ func computeSurchargePaise(
 		prevRateBps = 0
 	}
 
-	grossSurcharge := (taxAfterRebatePaise*rateBps + 5000) / 10000
+	grossSurcharge := mulDivBpsHalfUp(taxAfterRebatePaise, rateBps)
 	taxAtThreshold := computeSlabTaxPaise(thresholdPaise, slabs)
-	surchargeAtThreshold := (taxAtThreshold*prevRateBps + 5000) / 10000
+	surchargeAtThreshold := mulDivBpsHalfUp(taxAtThreshold, prevRateBps)
 
 	maxTotal := taxAtThreshold + surchargeAtThreshold + (taxablePaise - thresholdPaise)
 	actualTotal := taxAfterRebatePaise + grossSurcharge
@@ -297,12 +297,12 @@ func calculateTDS24QInternal(in TDS24QInput, enforce206AA bool) TDS24QEstimate {
 	)
 
 	taxPlusSurchargePaise := taxAfterRebatePaise + surchargePaise
-	cessPaise := (taxPlusSurchargePaise*HealthEducationCessRateBps + 5000) / 10000
+	cessPaise := mulDivBpsHalfUp(taxPlusSurchargePaise, HealthEducationCessRateBps)
 	annualTaxPaise := taxPlusSurchargePaise + cessPaise
 
 	section206AAApplied := false
 	if enforce206AA && slabTaxPaise > 0 && ValidatePAN(strings.TrimSpace(in.PAN)) != nil {
-		floor206AAPaise := (taxablePaise*Section206AARateBps + 5000) / 10000
+		floor206AAPaise := mulDivBpsHalfUp(taxablePaise, Section206AARateBps)
 		if floor206AAPaise > annualTaxPaise {
 			annualTaxPaise = floor206AAPaise
 			section206AAApplied = true
@@ -372,7 +372,7 @@ func WriteTDS24QCSV(dst io.Writer, rows []TDS24QRow) error {
 	for _, row := range rows {
 		est := CalculateMonthlyTDS24Q(row.MonthlyGross)
 		section := row.SectionCode
-		if strings.TrimSpace(section) == "" {
+		if strings.TrimLeftFunc(section, isCSVLeadingControlOrSpace) == "" {
 			section = "192"
 		}
 		records = append(records, []string{

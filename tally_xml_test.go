@@ -5,6 +5,7 @@ package fintechin
 import (
 	"encoding/xml"
 	"errors"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -129,6 +130,36 @@ func TestRenderTallyVouchersXMLWithinRoundingTolerance(t *testing.T) {
 	if _, err := RenderTallyVouchersXML("Acme Pvt Ltd", []TallyVoucher{v}); err != nil {
 		t.Fatalf("expected ±0.01 tolerance to pass, got error: %v", err)
 	}
+
+	// Verify invalid XML 1.0 control characters are stripped without U+FFFD corruption
+	ctrlVoucher := TallyVoucher{
+		Date:          time.Date(2026, 5, 5, 0, 0, 0, 0, time.UTC),
+		VoucherType:   TallyVoucherJournal,
+		VoucherNumber: "JV\x00-\x0b001\x7f",
+		Narration:     "Payroll\x01\x0c\x1f accrual\ufffe\uffff\tApr",
+		Entries: []TallyLedgerEntry{
+			{LedgerName: "Salaries\x00 A/c", Amount: NewMoney(-(1<<30 - 1))},
+			{LedgerName: "Bank\x07 A/c", Amount: NewMoney(1 << 30)}, // +1 paisa across tallySumBase boundary
+		},
+	}
+	ctrlXML, err := RenderTallyVouchersXML("Acme\x00 Pvt Ltd", []TallyVoucher{ctrlVoucher})
+	if err != nil {
+		t.Fatalf("unexpected error rendering sanitized control chars: %v", err)
+	}
+	if strings.Contains(string(ctrlXML), "\ufffd") {
+		t.Fatalf("XML output contains U+FFFD replacement char:\n%s", string(ctrlXML))
+	}
+	var parsed tallyEnvelope
+	if err := xml.Unmarshal(ctrlXML, &parsed); err != nil {
+		t.Fatalf("sanitized XML failed round-trip unmarshal: %v", err)
+	}
+	if parsed.Body.ImportData.RequestDesc.StaticVariables.CurrentCompany != "Acme Pvt Ltd" {
+		t.Errorf("sanitized company = %q", parsed.Body.ImportData.RequestDesc.StaticVariables.CurrentCompany)
+	}
+	gotV := parsed.Body.ImportData.RequestData.Messages[0].Voucher
+	if gotV.VoucherNumber != "JV-001" || gotV.Narration != "Payroll accrual\tApr" || gotV.Entries[0].LedgerName != "Salaries A/c" {
+		t.Errorf("unexpected sanitized voucher fields: %+v", gotV)
+	}
 }
 
 func TestWriteTallyVouchersXMLWriterErrors(t *testing.T) {
@@ -241,12 +272,57 @@ func TestRenderTallyVouchersXMLErrors(t *testing.T) {
 			},
 			wantErr: ErrUnbalancedTallyVoucher,
 		},
+		{
+			name:    "control-char-only company name rejected as empty",
+			company: "\x00\x0b\x0c\x1f",
+			wantErr: ErrEmptyTallyCompanyName,
+		},
+		{
+			name:    "control-char-only ledger name rejected as empty",
+			company: "Acme Pvt Ltd",
+			voucher: TallyVoucher{
+				Date:        validDate,
+				VoucherType: TallyVoucherJournal,
+				Entries: []TallyLedgerEntry{
+					{LedgerName: "\x00\x07\x7f", Amount: NewMoneyFromRupees(-100)},
+					{LedgerName: "B", Amount: NewMoneyFromRupees(100)},
+				},
+			},
+			wantErr: ErrEmptyTallyLedgerName,
+		},
+		{
+			name:    "int64 wrap-around bypass attempt via two MinInt64 debits rejected",
+			company: "Acme Pvt Ltd",
+			voucher: TallyVoucher{
+				Date:        validDate,
+				VoucherType: TallyVoucherJournal,
+				Entries: []TallyLedgerEntry{
+					{LedgerName: "Dr1", Amount: NewMoney(math.MinInt64)},
+					{LedgerName: "Dr2", Amount: NewMoney(math.MinInt64)},
+				},
+			},
+			wantErr: ErrUnbalancedTallyVoucher,
+		},
+		{
+			name:    "int64 wrap-around bypass attempt via MaxInt64 credits rejected",
+			company: "Acme Pvt Ltd",
+			voucher: TallyVoucher{
+				Date:        validDate,
+				VoucherType: TallyVoucherJournal,
+				Entries: []TallyLedgerEntry{
+					{LedgerName: "Cr1", Amount: NewMoney(math.MaxInt64)},
+					{LedgerName: "Cr2", Amount: NewMoney(math.MaxInt64)},
+					{LedgerName: "Cr3", Amount: NewMoney(2)},
+				},
+			},
+			wantErr: ErrUnbalancedTallyVoucher,
+		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			var vouchers []TallyVoucher
-			if tc.company != "   " {
+			if tc.wantErr != ErrEmptyTallyCompanyName {
 				vouchers = []TallyVoucher{tc.voucher}
 			}
 			_, err := RenderTallyVouchersXML(tc.company, vouchers)

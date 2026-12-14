@@ -379,6 +379,64 @@ func ExampleCalculateTDS() {
 	// No PAN: Rate=2000bps TDS=10000.00 Net=40000.00 206AA=true
 }
 
+func ExampleTDSThreshold() {
+	fy25 := fintechin.FinancialYear{Year: 2025} // FY 2025-26 (Finance Act 2025)
+	fy26 := fintechin.FinancialYear{Year: 2026} // FY 2026-27 (Income Tax Act 2025 Sec 393(1))
+
+	ruleJ25, _ := fintechin.TDSThreshold(fintechin.TDSSection194JProfessional, fy25)
+	ruleJ26, _ := fintechin.TDSThreshold(fintechin.TDSSection194JProfessional, fy26)
+	ruleR26, _ := fintechin.TDSThreshold(fintechin.TDSSection194RBenefit, fy26)
+
+	fmt.Printf("194J FY25: Annual=%s Code=%s\n", ruleJ25.AnnualAggregateLimit, ruleJ25.StatutoryCode)
+	fmt.Printf("194J FY26: Annual=%s Code=%s\n", ruleJ26.AnnualAggregateLimit, ruleJ26.StatutoryCode)
+	fmt.Printf("194R FY26: Annual=%s Code=%s\n", ruleR26.AnnualAggregateLimit, ruleR26.StatutoryCode)
+
+	// Output:
+	// 194J FY25: Annual=50000.00 Code=194J(b)
+	// 194J FY26: Annual=50000.00 Code=393(1)-1027
+	// 194R FY26: Annual=20000.00 Code=393(1)-1033
+}
+
+func ExampleCalculateTDSWithThreshold() {
+	fy26 := fintechin.FinancialYear{Year: 2026}
+
+	// Below ₹50,000 FY 2026-27 threshold under Section 194J (Code 393(1)-1027)
+	exempt, _ := fintechin.CalculateTDSWithThreshold(
+		fintechin.NewMoneyFromRupees(35000),
+		fintechin.NewMoney(0),
+		fintechin.TDSSection194JProfessional,
+		"ABCDE1234F",
+		fy26,
+	)
+	fmt.Printf("Exempt: Exceeded=%t TDS=%s Net=%s\n", exempt.ThresholdExceeded, exempt.TDSAmount, exempt.NetPayable)
+
+	// Crossing ₹50,000 threshold triggers aggregate catch-up on ₹60,000
+	crossing, _ := fintechin.CalculateTDSWithThreshold(
+		fintechin.NewMoneyFromRupees(25000),
+		fintechin.NewMoneyFromRupees(35000),
+		fintechin.TDSSection194JProfessional,
+		"ABCDE1234F",
+		fy26,
+	)
+	fmt.Printf("Crossing (%s): Base=%s TDS=%s Net=%s\n",
+		crossing.StatutoryCode, crossing.TaxableBase, crossing.TDSAmount, crossing.NetPayable)
+
+	// Section 194Q computes 0.1% strictly on excess above ₹50,00,000
+	q, _ := fintechin.CalculateTDSWithThreshold(
+		fintechin.NewMoneyFromRupees(1500000),
+		fintechin.NewMoneyFromRupees(4000000),
+		fintechin.TDSSection194QPurchase,
+		"ABCDE1234F",
+		fy26,
+	)
+	fmt.Printf("194Q (%s): Base=%s TDS=%s Net=%s\n", q.StatutoryCode, q.TaxableBase, q.TDSAmount, q.NetPayable)
+
+	// Output:
+	// Exempt: Exceeded=false TDS=0.00 Net=35000.00
+	// Crossing (393(1)-1027): Base=60000.00 TDS=6000.00 Net=19000.00
+	// 194Q (393(1)-1031): Base=500000.00 TDS=500.00 Net=1499500.00
+}
+
 func ExampleRedactText() {
 	transcript := "PAN BNZPM2501F, Aadhaar 9999 4105 7058, Mobile +91 98765-43210, UPI rohan@okhdfcbank, OTP is 482910."
 

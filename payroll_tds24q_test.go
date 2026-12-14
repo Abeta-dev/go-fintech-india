@@ -398,4 +398,15 @@ func TestCalculateTDS24Q(t *testing.T) {
 	if belowExemptNoPAN.Section206AAApplied || belowExemptNoPAN.AnnualTax.Paise() != 0 {
 		t.Fatalf("below basic exemption limit should have zero TDS even without PAN: %+v", belowExemptNoPAN)
 	}
+
+	// Overflow-free bps arithmetic on very large one-time income (no int64 wrap-around)
+	hugeIncome := CalculateTDS24Q(TDS24QInput{
+		OneTimeBonus: NewMoney(100_000_000_000_000_000), // ₹1,000,000 Cr
+		Regime:       TaxRegimeOld,
+		Age:          AgeBelow60,
+		PAN:          "ABCDE1234F",
+	})
+	if hugeIncome.SlabTax.Paise() <= 0 || hugeIncome.Surcharge.Paise() <= 0 || hugeIncome.HealthEducationCess.Paise() <= 0 || hugeIncome.AnnualTax.Paise() <= 0 {
+		t.Fatalf("extreme income TDS24Q overflowed: %+v", hugeIncome)
+	}
 }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="go-fintech-india v0.8.0 — Zero-dependency Go library for Indian financial systems &amp; AI PII airlocks: exact int64 paise Money math, GST tax-split (CGST + SGST vs IGST), Statutory TDS calculator (Section 206AA), EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance, Tally Prime XML, bulk unstructured-text Indian PII scanner &amp; redactor (ScanText, RedactText), UIDAI Aadhaar Verhoeff D5, GSTIN Mod-36, Income Tax PAN, RBI IFSC/MICR, NPCI UPI Intent URIs, Razorpay/Cashfree/PhonePe webhooks, and MCA Schedule III aging.">
+  <meta name="description" content="go-fintech-india v0.8.0 — Zero-dependency Go library for Indian financial systems &amp; AI PII airlocks: exact int64 paise Money math, GST tax-split (CGST + SGST vs IGST), Statutory TDS &amp; FY-aware thresholds (194R, Finance Act 2025, ITA 2025 Sec 393(1), Section 206AA/397(2)), EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance, Tally Prime XML, bulk unstructured-text Indian PII scanner &amp; redactor (ScanText, RedactText), UIDAI Aadhaar Verhoeff D5, GSTIN Mod-36, Income Tax PAN, RBI IFSC/MICR, NPCI UPI Intent URIs, Razorpay/Cashfree/PhonePe webhooks, and MCA Schedule III aging.">
   <meta name="theme-color" content="#0b0f17">
   <title>go-fintech-india · v0.8.0 Documentation — Indian Fintech &amp; Statutory Primitives for Go</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -650,7 +650,7 @@
             <strong>Dependencies:</strong> <span>0 external (Pure Go stdlib)</span>
           </div>
           <div class="status-pill" role="listitem">
-            <strong>Exported API:</strong> <span>310 verified symbols (23 domain files)</span>
+            <strong>Exported API:</strong> <span>318 verified symbols (23 domain files)</span>
           </div>
         </div>
 
@@ -684,9 +684,9 @@
                 <td>Stores currency as <code>int64</code> paise (1 INR = 100 paise). Hare-Niemeyer proportional allocation guarantees sum of parts equals total with zero remainder loss.</td>
               </tr>
               <tr>
-                <td><strong>GST Tax-Split &amp; Statutory TDS</strong></td>
-                <td><code>CalculateGST</code>, <code>CalculateGSTByState</code>, <code>CalculateTDS</code>, <code>TDSRateBps</code></td>
-                <td>Deterministic intra-state (<code>CGST + SGST</code> with zero paise drift) vs inter-state (<code>IGST</code>) tax splits and statutory TDS sections (<code>194C</code>, <code>194J</code>, <code>194H</code>, <code>194I</code>, <code>194Q</code>, <code>194O</code>) with Section 206AA <code>20%</code> non-PAN escalation.</td>
+                <td><strong>GST Tax-Split &amp; FY-Aware Statutory TDS</strong></td>
+                <td><code>CalculateGST</code>, <code>CalculateGSTByState</code>, <code>CalculateTDS</code>, <code>CalculateTDSWithThreshold</code>, <code>TDSThreshold</code>, <code>TDSSection194RBenefit</code></td>
+                <td>Deterministic intra-state (<code>CGST + SGST</code> with zero paise drift) vs inter-state (<code>IGST</code>) tax splits and statutory TDS sections (<code>194C</code>, <code>194J</code>, <code>194H</code>, <code>194I</code>, <code>194R</code>, <code>194Q</code>, <code>194O</code>) with Finance Act 2025 / Income Tax Act 2025 Section <code>393(1)</code> thresholds and Section 206AA / 397(2) escalation (<code>20%</code> general, <code>5%</code> for <code>194O</code>/<code>194Q</code>).</td>
               </tr>
               <tr>
                 <td><strong>Lakhs/Crores &amp; Legal Words</strong></td>
@@ -959,12 +959,12 @@ func main() {
               <tr>
                 <td><code>go-fintech-india</code></td>
                 <td><code>skills/go-fintech-india/SKILL.md</code></td>
-                <td>Umbrella router for all 310 exported symbols across 23 domain files, zero-dependency rules, and verification gates.</td>
+                <td>Umbrella router for all 318 exported symbols across 23 domain files, zero-dependency rules, and verification gates.</td>
               </tr>
               <tr>
                 <td><code>go-fintech-india-money-tax</code></td>
                 <td><code>skills/go-fintech-india-money-tax/SKILL.md</code></td>
-                <td>Exact <code>int64</code> paise <code>Money</code>, <code>Split</code>, <code>Allocate</code>, <code>CalculateGST</code>, <code>CalculateTDS</code>, <code>FormatINR</code>, <code>InWords</code>, <code>FinancialYear</code>, <code>AgingReport</code>, <code>CalculateEPFWithOptions</code>, <code>CalculateESICWithOptions</code>, <code>CalculateTDS24Q</code>, <code>CalculateGratuity</code>, <code>StatutoryChallanDueDate</code>, <code>CalculateTDS201Interest</code>, and <code>WriteTallyVouchersXML</code>.</td>
+                <td>Exact <code>int64</code> paise <code>Money</code>, <code>Split</code>, <code>Allocate</code>, <code>CalculateGST</code>, <code>CalculateTDS</code>, <code>CalculateTDSWithThreshold</code>, <code>TDSThreshold</code>, <code>FormatINR</code>, <code>InWords</code>, <code>FinancialYear</code>, <code>AgingReport</code>, <code>CalculateEPFWithOptions</code>, <code>CalculateESICWithOptions</code>, <code>CalculateTDS24Q</code>, <code>CalculateGratuity</code>, <code>StatutoryChallanDueDate</code>, <code>CalculateTDS201Interest</code>, and <code>WriteTallyVouchersXML</code>.</td>
               </tr>
               <tr>
                 <td><code>go-fintech-india-kyc-statutory</code></td>

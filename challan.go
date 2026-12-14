@@ -104,6 +104,12 @@ func CalculateTDS201Interest(taxAmount Money, deductionDate, dueDate, paymentDat
 	}
 
 	months = (pay.Year()-ded.Year())*12 + int(pay.Month()-ded.Month()) + 1
-	interestPaise := (taxPaise*TDS201LateDepositMonthlyRateBps*int64(months) + 5000) / 10000
+	const denom int64 = 10_000
+	q1, r1 := taxPaise/denom, taxPaise%denom
+	prod1 := r1 * TDS201LateDepositMonthlyRateBps
+	q2 := q1*TDS201LateDepositMonthlyRateBps + prod1/denom
+	r2 := prod1 % denom
+	m := int64(months)
+	interestPaise := q2*m + (r2*m+denom/2)/denom
 	return months, NewMoney(interestPaise)
 }

@@ -223,6 +223,15 @@ func TestCalculateTDS201Interest(t *testing.T) {
 			wantMonths:    1,
 			wantPaise:     500,
 		},
+		{
+			name:          "large multi-year late deposit overflow-free",
+			tax:           NewMoney(100_000_000_000_000_000), // ₹1,000,000 Cr
+			deductionDate: time.Date(2025, time.April, 30, 0, 0, 0, 0, time.UTC),
+			dueDate:       time.Date(2025, time.May, 7, 0, 0, 0, 0, time.UTC),
+			paymentDate:   time.Date(2026, time.March, 15, 0, 0, 0, 0, time.UTC),
+			wantMonths:    12,
+			wantPaise:     18_000_000_000_000_000, // 12 * 1.5% = 18%
+		},
 	}
 
 	for _, tc := range tests {

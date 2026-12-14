@@ -38,7 +38,7 @@ Under the Employees' State Insurance Act, 1948 and ESI (General) Regulations, 19
 | **Employee Contribution** | `0.75%` of monthly gross wages | Rounded **up** to next higher whole rupee (Reg 31A) |
 | **Employer Contribution** | `3.25%` of monthly gross wages | Rounded **up** to next higher whole rupee (Reg 31A) |
 
-`WriteESICCSV` streams and `RenderESICCSV` returns an RFC 4180 CSV containing ESIC-eligible rows with CWE-1236 CSV formula injection sanitization across all string cells.
+`WriteESICCSV` streams and `RenderESICCSV` returns an RFC 4180 CSV containing ESIC-eligible rows with CWE-1236 CSV formula injection sanitization (stripping leading Unicode whitespace, control characters, and invisible format runes) across all string cells.
 
 ## Salary TDS Form 24Q (`CalculateTDS24Q`, `CalculateMonthlyTDS24Q`, `WriteTDS24QCSV`, `RenderTDS24QCSV`)
 
@@ -61,7 +61,7 @@ Section 192 salary TDS estimator across both **New Tax Regime** (`TaxRegimeNew`,
 Computes exact integer-paise gratuity `(MonthlyBasicPlusDA * 15 * CountedYears + 13) / 26`:
 
 - **Section 2A(2)**: `4 years + 240 days` (6-day week) or `4 years + 190 days` (`FiveDayWorkWeek: true`) deemed 5 years continuous service.
-- **Section 4(2)**: Service remainder strictly exceeding 6 months rounds up to the next year.
+- **Section 4(2)**: Service remainder strictly exceeding 6 months rounds up to the next year using month-end-clamped calendar arithmetic (preventing Mar 31 / Aug 31 / Feb 29 date rollover).
 - **Section 4(1) Proviso**: `DeathOrDisablement: true` waives the minimum service requirement.
 - **Code on Social Security, 2020**: `FixedTerm: true` vests after 1 completed year.
 - **Statutory Ceiling**: Defaults to `GratuityCeilingPaise` (`₹20,00,000`) with optional `Ceiling` override.

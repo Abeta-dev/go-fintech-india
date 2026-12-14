@@ -130,6 +130,23 @@ func isValidTallyVoucherType(vt TallyVoucherType) bool {
 	}
 }
 
+const tallySumBase int64 = 1 << 30
+
+func isInvalidXML10Char(r rune) bool {
+	return (r < 0x20 && r != '\t' && r != '\n' && r != '\r') ||
+		r == 0x7f || r == '\ufffe' || r == '\uffff'
+}
+
+func sanitizeTallyXMLText(s string) string {
+	cleaned := strings.Map(func(r rune) rune {
+		if isInvalidXML10Char(r) {
+			return -1
+		}
+		return r
+	}, s)
+	return strings.TrimSpace(cleaned)
+}
+
 func buildTallyVoucherXML(v TallyVoucher) (tallyVoucherXML, error) {
 	if !isValidTallyVoucherType(v.VoucherType) {
 		return tallyVoucherXML{}, ErrUnsupportedTallyVoucher
@@ -142,11 +159,12 @@ func buildTallyVoucherXML(v TallyVoucher) (tallyVoucherXML, error) {
 	}
 
 	var (
-		sumPaise   int64
+		sumHi      int64
+		sumLo      int64
 		xmlEntries = make([]tallyLedgerEntryXML, 0, len(v.Entries))
 	)
 	for _, entry := range v.Entries {
-		ledger := strings.TrimSpace(entry.LedgerName)
+		ledger := sanitizeTallyXMLText(entry.LedgerName)
 		if ledger == "" {
 			return tallyVoucherXML{}, ErrEmptyTallyLedgerName
 		}
@@ -154,7 +172,10 @@ func buildTallyVoucherXML(v TallyVoucher) (tallyVoucherXML, error) {
 		if amountPaise == 0 {
 			return tallyVoucherXML{}, ErrInvalidTallyEntryAmount
 		}
-		sumPaise += amountPaise
+		sumHi += amountPaise / tallySumBase
+		sumLo += amountPaise % tallySumBase
+		sumHi += sumLo / tallySumBase
+		sumLo %= tallySumBase
 
 		deemedPositive := "No"
 		if amountPaise < 0 {
@@ -167,7 +188,11 @@ func buildTallyVoucherXML(v TallyVoucher) (tallyVoucherXML, error) {
 		})
 	}
 
-	if sumPaise < -1 || sumPaise > 1 {
+	if sumHi < -1 || sumHi > 1 {
+		return tallyVoucherXML{}, ErrUnbalancedTallyVoucher
+	}
+	totalPaise := sumHi*tallySumBase + sumLo
+	if totalPaise < -1 || totalPaise > 1 {
 		return tallyVoucherXML{}, ErrUnbalancedTallyVoucher
 	}
 
@@ -176,14 +201,14 @@ func buildTallyVoucherXML(v TallyVoucher) (tallyVoucherXML, error) {
 		Action:        "Create",
 		Date:          v.Date.Format("20060102"),
 		VoucherType:   string(v.VoucherType),
-		VoucherNumber: strings.TrimSpace(v.VoucherNumber),
-		Narration:     strings.TrimSpace(v.Narration),
+		VoucherNumber: sanitizeTallyXMLText(v.VoucherNumber),
+		Narration:     sanitizeTallyXMLText(v.Narration),
 		Entries:       xmlEntries,
 	}, nil
 }
 
 func buildTallyEnvelope(companyName string, vouchers []TallyVoucher) (tallyEnvelope, error) {
-	company := strings.TrimSpace(companyName)
+	company := sanitizeTallyXMLText(companyName)
 	if company == "" {
 		return tallyEnvelope{}, ErrEmptyTallyCompanyName
 	}

@@ -78,11 +78,11 @@
         "."
       ],
       "rules": [
-        "100.0% statement coverage across Money, INR currency formatting, Amount-in-Words, GST tax-split, Statutory TDS calculator, Indian FY calendar, and MCA Schedule III Aging",
-        "Strict int64 paise representation for Money (zero float64/float32 currency arithmetic or struct fields)",
+        "100.0% statement coverage across Money, INR currency formatting, Amount-in-Words, GST tax-split, Statutory TDS & FY thresholds, Indian FY calendar, MCA Schedule III Aging, EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance, and Tally Prime XML",
+        "Strict int64 paise representation for Money (zero float64/float32 currency arithmetic or struct fields) with overflow-proof arithmetic",
         "Penny-exact Split and Allocate using Hare-Niemeyer largest remainder distribution (sum of parts always equals original Money) and zero-drift intra-state CGST + SGST == TotalTax",
         "Zero-allocation hot-path formatting for AppendINR and AppendINRSymbol with Indian 3-2-2 Lakh/Crore digit grouping",
-        "Statutory Indian Financial Year (April 1 - March 31) quarter boundaries, Advance Tax schedules (15%/45%/75%/100%), TDS Section 206AA 20% non-PAN escalation, and MCA Schedule III aging buckets"
+        "Statutory Indian Financial Year (April 1 - March 31) quarter boundaries, Advance Tax schedules (15%/45%/75%/100%), FY-aware TDS thresholds (194C-194R, Finance Act 2025, ITA 2025 Section 393(1), Section 206AA/397(2) 20% general & 5% for 194O/194Q), CWE-1236 CSV & XML 1.0 sanitization, and MCA Schedule III aging buckets"
       ]
     },
     {

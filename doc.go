@@ -8,9 +8,12 @@
 //   - Money & Currency: Remainder-safe integer paise financial arithmetic, proportional
 //     allocation algorithms, Lakhs & Crores formatting (e.g. ₹12,34,567.89), and legal
 //     words representation for cheque printing per Indian banking conventions.
-//   - Statutory Taxation & Accounting: Indian Financial Year (April 1 to March 31)
-//     lifecycle, quarterly advance tax installment schedules (Section 208/211),
-//     and MCA Schedule III trade receivables aging bucketing.
+//   - Statutory Taxation & Accounting: Deterministic GST tax-split (CGST + SGST vs IGST),
+//     statutory TDS withholding across Sections 194C/194J/194H/194I/194R/194Q/194O with
+//     Finance Act 2025 & Income Tax Act 2025 Section 393(1) FY thresholds and Section 206AA
+//     / Section 397(2) escalation, Indian Financial Year (April 1 to March 31) lifecycle,
+//     quarterly advance tax installment schedules (Section 208/211), and MCA Schedule III
+//     trade receivables aging bucketing.
 //   - Identity Verification (UIDAI & Income Tax): Official Verhoeff D5 checksum
 //     validation and statutory masking (XXXX-XXXX-1234) for Aadhaar numbers,
 //     plus entity type classification (Individual, Company, Firm, Trust, etc.)

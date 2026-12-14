@@ -300,3 +300,54 @@ func FuzzRedactText(f *testing.F) {
 		_, _ = RedactText(text, WithRedactionMode(RedactHash), WithRedactionSalt("fuzz"))
 	})
 }
+
+// FuzzCalculateTDS fuzzes CalculateTDS and CalculateTDSWithThreshold across extreme int64 paise
+// boundaries, FY years, and PAN strings, asserting zero panics, zero silent int64 overflow,
+// non-negative TDS amounts, and exact accounting conservation (NetPayable + TDSAmount == GrossAmount).
+func FuzzCalculateTDS(f *testing.F) {
+	sections := []TDSSection{
+		TDSSection194CIndividual,
+		TDSSection194COther,
+		TDSSection194JTechnical,
+		TDSSection194JProfessional,
+		TDSSection194HCommission,
+		TDSSection194IPlant,
+		TDSSection194ILandBuilding,
+		TDSSection194RBenefit,
+		TDSSection194QPurchase,
+		TDSSection194OECommerce,
+		TDSSection("UNKNOWN"),
+	}
+
+	f.Add(int64(0), int64(0), 2026, "ABCPE1234F", 0)
+	f.Add(int64(math.MaxInt64), int64(0), 2026, "", 3)
+	f.Add(int64(math.MaxInt64), int64(1), 2026, "ABCCE1234F", 9)
+	f.Add(int64(math.MinInt64), int64(0), 2025, "ABCDE1234F", 7)
+	f.Add(int64(5500000), int64(55000000), 2025, "ABCPE1234F", 6)
+	f.Add(int64(150000000), int64(400000000), 2026, "", 8)
+	f.Add(int64(100000), int64(0), 0, "ABCPE1234F", 7)
+
+	f.Fuzz(func(t *testing.T, grossPaise, priorPaise int64, fyYear int, pan string, secIdx int) {
+		sec := sections[int(uint(secIdx)%uint(len(sections)))]
+		gross := NewMoney(grossPaise)
+		prior := NewMoney(priorPaise)
+
+		if res, err := CalculateTDS(gross, sec, pan); err == nil {
+			if res.TDSAmount.Paise() < 0 {
+				t.Fatalf("CalculateTDS returned negative TDS %d for gross=%d", res.TDSAmount.Paise(), grossPaise)
+			}
+			if res.NetPayable.Add(res.TDSAmount) != gross {
+				t.Fatalf("CalculateTDS accounting violation: net=%d + tds=%d != gross=%d", res.NetPayable.Paise(), res.TDSAmount.Paise(), grossPaise)
+			}
+		}
+
+		if res, err := CalculateTDSWithThreshold(gross, prior, sec, pan, FinancialYear{Year: fyYear}); err == nil {
+			if res.TDSAmount.Paise() < 0 || res.CumulativeAmount.Paise() < 0 {
+				t.Fatalf("CalculateTDSWithThreshold negative output: tds=%d cum=%d", res.TDSAmount.Paise(), res.CumulativeAmount.Paise())
+			}
+			if res.NetPayable.Add(res.TDSAmount) != gross {
+				t.Fatalf("CalculateTDSWithThreshold accounting violation: net=%d + tds=%d != gross=%d", res.NetPayable.Paise(), res.TDSAmount.Paise(), grossPaise)
+			}
+		}
+	})
+}
