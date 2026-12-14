@@ -14,7 +14,7 @@ flowchart LR
     V --> Pos["2. Place of Supply\nStateCode(seller) == StateCode(buyer)?"]
     Pos -->|Same State| Intra["3a. SupplyIntraState\nCalculateGST -> CGST + SGST\n(half + remainder, zero drift)"]
     Pos -->|Different State| Inter["3b. SupplyInterState\nCalculateGST -> IGST"]
-    Intra --> TDS["4. CalculateTDS\n(Section rate bps or\n20% Sec 206AA if PAN invalid)"]
+    Intra --> TDS["4. CalculateTDS / CalculateTDSWithThreshold\n(FY thresholds, ITA 2025 Sec 393(1) codes,\nSec 206AA/397(2) 20% or 5% for 194O/194Q)"]
     Inter --> TDS
     TDS --> Format["5. FormatINR / AppendINR\n+ InWords (legal invoice text)"]
 ```
@@ -22,7 +22,8 @@ flowchart LR
 ### Flow Invariants
 - `CalculateGST` validates both 15-character GSTINs first, then delegates to `CalculateGSTByState`.
 - Intra-state odd-paisa GST totals split deterministically so `CGST + SGST == TotalTax` without rounding drift.
-- `CalculateTDS` inspects `deducteePAN` via `ValidatePAN`: an empty or invalid PAN automatically escalates the deduction rate to `Section206AARateBps` (`2000` bps / `20.0%`) and sets `Applied206AA = true`.
+- `CalculateTDS` and `CalculateTDSWithThreshold` inspect `deducteePAN` via `ValidatePAN` (and `EntityType` for Section `194O(2)` Individual/HUF ₹5,00,000 eligibility): an empty or invalid PAN automatically escalates withholding to `Section206AA194OQRateBps` (`500` bps / `5.0%`) for `194O`/`194Q` and `Section206AARateBps` (`2000` bps / `20.0%`) for all other sections (`194C`/`194J`/`194H`/`194I`/`194R`), setting `Section206AAApplied = true`.
+- `TDSThreshold(section, fy)` and `CalculateTDSWithThreshold(gross, priorFYTotal, section, pan, fy)` resolve Pre-FA 2025 (`< 2025`), Finance Act 2025 (`2025`: `194J` ₹50,000, `194H` ₹20,000, `194I` ₹50,000/month with no annual catch-up), and Income Tax Act 2025 (`>= 2026`) Section `393(1)` payment codes in `0 allocs/op` with overflow-proof `int64` arithmetic.
 
 ---
 

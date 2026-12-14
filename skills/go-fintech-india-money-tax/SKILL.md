@@ -1,6 +1,6 @@
 ---
 name: go-fintech-india-money-tax
-description: Exact integer-paise Money arithmetic, GST tax-split (CGST + SGST vs IGST), statutory TDS section calculator (with Section 206AA), Indian Lakh/Crore formatting, Rupee amount-in-words, Indian Financial Year (FY) & Advance Tax calendars, AR/AP invoice aging, EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance, and Tally Prime XML vouchers using github.com/abeta-dev/go-fintech-india (v0.8.0).
+description: Exact integer-paise Money arithmetic, GST tax-split (CGST + SGST vs IGST), FY-aware statutory TDS calculator (194C-194R, Finance Act 2025, ITA 2025 Section 393(1), Section 206AA/397(2)), Indian Lakh/Crore formatting, Rupee amount-in-words, Indian Financial Year (FY) & Advance Tax calendars, AR/AP invoice aging, EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance, and Tally Prime XML vouchers using github.com/abeta-dev/go-fintech-india (v0.8.0).
 ---
 
 # `go-fintech-india-money-tax` Subskill (`v0.8.0`)
@@ -43,12 +43,24 @@ gst, err := fintech.CalculateGST(
 // Or by 2-digit state codes directly:
 byState, err := fintech.CalculateGSTByState(fintech.NewMoneyFromRupees(10000), fintech.GSTSlab18, "29", "29")
 
-// 2. Statutory TDS Deduction (194C, 194J, 194H, 194I, 194Q, 194O + Section 206AA 20% non-PAN escalation)
+// 2. Statutory TDS Deduction & FY-Aware Thresholds (194C-194R, Finance Act 2025, ITA 2025 Sec 393(1), Sec 206AA/397(2))
 tds, err := fintech.CalculateTDS(
 	fintech.NewMoneyFromRupees(50000),
-	fintech.TDSSection194JProfessional, // 1000 bps (10%), or 2000 bps (20%) if PAN is missing/invalid
+	fintech.TDSSection194JProfessional, // 1000 bps (10%), or 2000 bps (20%) if PAN invalid (500 bps / 5% for 194O/194Q)
 	"ABCDE1234F",
 )
+// FY-aware threshold evaluation (194J ₹50k FY25+, 194I ₹50k/mo FY25+, 194R ₹20k, 194Q excess-only >₹50L, 194O Ind/HUF ₹5L):
+fy26 := fintech.FinancialYear{Year: 2026}
+rule, err := fintech.TDSThreshold(fintech.TDSSection194RBenefit, fy26) // Code: "393(1)-1033"
+withThreshold, err := fintech.CalculateTDSWithThreshold(
+	fintech.NewMoneyFromRupees(25000),
+	fintech.NewMoney(0),
+	fintech.TDSSection194RBenefit,
+	"ABCDE1234F",
+	fy26,
+)
+_ = rule
+_ = withThreshold
 ```
 
 ## 2. Indian Numbering System (`12,34,567.89`) & Amount in Words (`currency.go`, `words.go`)

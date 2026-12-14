@@ -60,5 +60,6 @@ Instead, please report vulnerabilities through one of the following confidential
 - **Zero External Dependencies**:
   - The entire library relies exclusively on the Go standard library (`math`, `crypto`, `database/sql`, `encoding/json`, `encoding/csv`, `encoding/xml`, `time`, `regexp`, `strings`).
   - Zero transitive dependencies eliminate the risk of upstream dependency hijacking, typosquatting, and unvetted third-party code execution.
-- **CWE-1236 CSV Formula Injection Defense**:
-  - `WriteESICCSV`, `RenderESICCSV`, `WriteTDS24QCSV`, and `RenderTDS24QCSV` sanitize string cells by stripping leading whitespace and invisible/control characters (`\x00`–`\x20`, `\u00a0`, `\u200b`, `\ufeff`) before checking formula trigger prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`, `\n`, `|`, `%`), allowing only pure finite numbers without leading control characters.
+- **CWE-1236 CSV Formula Injection & XML 1.0 Control-Char Defense**:
+  - `WriteESICCSV`, `RenderESICCSV`, `WriteTDS24QCSV`, and `RenderTDS24QCSV` sanitize string cells by stripping all leading Unicode whitespace (`unicode.IsSpace`), control characters (`unicode.IsControl`), and invisible format runes (`unicode.Cf`, e.g. `\u200b`, `\u200c`, `\u2060`, `\ufeff`) before checking formula trigger prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`, `\n`, `|`, `%`), allowing only pure finite numbers without leading control characters.
+  - `WriteTallyVouchersXML` and `RenderTallyVouchersXML` strip invalid XML 1.0 control characters (`\x00`–`\x08`, `\x0b`, `\x0c`, `\x0e`–`\x1f`, `\x7f`, `\ufffe`, `\uffff`) and enforce overflow-proof double-entry balance checks across the full `int64` range.

@@ -3,6 +3,7 @@
 package fintechin
 
 import (
+	"math"
 	"testing"
 	"time"
 )
@@ -263,6 +264,84 @@ func TestCalculateGratuity(t *testing.T) {
 			wantUncapped:  300_000_000,
 			wantPayable:   250_000_000,
 			wantCeiling:   250_000_000,
+			wantCapped:    true,
+		},
+		{
+			name: "month-end DOJ Mar 31 -> Sep 30 is exact 5y 6m 0d (no roundup)",
+			in: GratuityInput{
+				DateOfJoining:      time.Date(2020, time.March, 31, 0, 0, 0, 0, time.UTC),
+				AsOf:               time.Date(2025, time.September, 30, 0, 0, 0, 0, time.UTC),
+				MonthlyBasicPlusDA: NewMoneyFromRupees(52_000),
+			},
+			wantEligible:  true,
+			wantCompleted: 5,
+			wantCounted:   5,
+			wantUncapped:  15_000_000,
+			wantPayable:   15_000_000,
+			wantCeiling:   GratuityCeilingPaise,
+			wantRemMonths: 6,
+			wantRemDays:   0,
+		},
+		{
+			name: "month-end DOJ Mar 31 -> Oct 1 is 5y 6m 1d (rounds up to 6y)",
+			in: GratuityInput{
+				DateOfJoining:      time.Date(2020, time.March, 31, 0, 0, 0, 0, time.UTC),
+				AsOf:               time.Date(2025, time.October, 1, 0, 0, 0, 0, time.UTC),
+				MonthlyBasicPlusDA: NewMoneyFromRupees(52_000),
+			},
+			wantEligible:  true,
+			wantCompleted: 5,
+			wantCounted:   6,
+			wantUncapped:  18_000_000,
+			wantPayable:   18_000_000,
+			wantCeiling:   GratuityCeilingPaise,
+			wantRemMonths: 6,
+			wantRemDays:   1,
+		},
+		{
+			name: "month-end DOJ Aug 31 -> Mar 1 is 5y 6m 1d (rounds up to 6y)",
+			in: GratuityInput{
+				DateOfJoining:      time.Date(2020, time.August, 31, 0, 0, 0, 0, time.UTC),
+				AsOf:               time.Date(2026, time.March, 1, 0, 0, 0, 0, time.UTC),
+				MonthlyBasicPlusDA: NewMoneyFromRupees(52_000),
+			},
+			wantEligible:  true,
+			wantCompleted: 5,
+			wantCounted:   6,
+			wantUncapped:  18_000_000,
+			wantPayable:   18_000_000,
+			wantCeiling:   GratuityCeilingPaise,
+			wantRemMonths: 6,
+			wantRemDays:   1,
+		},
+		{
+			name: "leap-day DOJ Feb 29 -> Feb 28 next year fixed-term vests at 1y",
+			in: GratuityInput{
+				DateOfJoining:      time.Date(2020, time.February, 29, 0, 0, 0, 0, time.UTC),
+				AsOf:               time.Date(2021, time.February, 28, 0, 0, 0, 0, time.UTC),
+				MonthlyBasicPlusDA: NewMoneyFromRupees(26_000),
+				FixedTerm:          true,
+			},
+			wantEligible:  true,
+			wantCompleted: 1,
+			wantCounted:   1,
+			wantUncapped:  1_500_000,
+			wantPayable:   1_500_000,
+			wantCeiling:   GratuityCeilingPaise,
+		},
+		{
+			name: "extreme salary saturates uncapped gratuity safely and caps at statutory ceiling",
+			in: GratuityInput{
+				DateOfJoining:      time.Date(2005, time.April, 1, 0, 0, 0, 0, time.UTC),
+				AsOf:               time.Date(2025, time.April, 1, 0, 0, 0, 0, time.UTC),
+				MonthlyBasicPlusDA: NewMoney(math.MaxInt64),
+			},
+			wantEligible:  true,
+			wantCompleted: 20,
+			wantCounted:   20,
+			wantUncapped:  math.MaxInt64,
+			wantPayable:   GratuityCeilingPaise,
+			wantCeiling:   GratuityCeilingPaise,
 			wantCapped:    true,
 		},
 	}

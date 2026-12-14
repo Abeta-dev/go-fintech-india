@@ -8,6 +8,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 const (
@@ -107,18 +108,36 @@ type PayrollStatutoryRow struct {
 }
 
 func roundToNearestRupeePaise(paise int64) int64 {
-	return ((paise + 50) / 100) * 100
+	if paise <= 0 {
+		return 0
+	}
+	q, r := paise/100, paise%100
+	if r >= 50 {
+		q++
+	}
+	return q * 100
 }
 
 func ceilToNextRupeePaise(paise int64) int64 {
 	if paise <= 0 {
 		return 0
 	}
-	return ((paise + 99) / 100) * 100
+	q, r := paise/100, paise%100
+	if r > 0 {
+		q++
+	}
+	return q * 100
+}
+
+// mulDivBpsCeil computes ceil(amount * rateBps / 10000) in exact signed int64
+// arithmetic without overflowing for any amount in [0, math.MaxInt64] and rateBps in [0, 10000].
+func mulDivBpsCeil(amount, rateBps int64) int64 {
+	q, r := amount/10_000, amount%10_000
+	return q*rateBps + (r*rateBps+9_999)/10_000
 }
 
 func isCSVLeadingControlOrSpace(r rune) bool {
-	return (r >= 0x00 && r <= 0x20) || r == '\u00a0' || r == '\u200b' || r == '\ufeff'
+	return unicode.IsSpace(r) || unicode.IsControl(r) || unicode.Is(unicode.Cf, r)
 }
 
 func isCSVFormulaTrigger(b byte) bool {
@@ -165,9 +184,10 @@ func isPureFiniteNumber(s string) bool {
 }
 
 // sanitizeCSVCell neutralizes CWE-1236 CSV formula injection by stripping leading
-// whitespace/control characters (\x00-\x20, \u00a0, \u200b, \ufeff) before checking
-// spreadsheet formula triggers (=, +, -, @, \t, \r, \n, |, %). Pure finite numbers
-// (^-?\d+(?:\.\d+)?$) without leading control characters are preserved unquoted.
+// Unicode whitespace, control characters, and invisible format runes (unicode.IsSpace,
+// unicode.IsControl, unicode.Cf) before checking spreadsheet formula triggers
+// (=, +, -, @, \t, \r, \n, |, %). Pure finite numbers (^-?\d+(?:\.\d+)?$) without
+// leading whitespace/control characters are preserved unquoted.
 func sanitizeCSVCell(s string) string {
 	if s == "" {
 		return ""
@@ -202,8 +222,8 @@ func CalculateEPFWithOptions(wages EPFWagesInput, opts EPFOptions) EPFBreakdown 
 		epfWagesPaise = EPFWageCeilingPaise
 	}
 
-	employeeEPFPaise := roundToNearestRupeePaise((epfWagesPaise*epfEmployeeRateBps + 5000) / 10000)
-	totalEmployerPaise := roundToNearestRupeePaise((epfWagesPaise*epfEmployerTotalRateBps + 5000) / 10000)
+	employeeEPFPaise := roundToNearestRupeePaise(mulDivBpsHalfUp(epfWagesPaise, epfEmployeeRateBps))
+	totalEmployerPaise := roundToNearestRupeePaise(mulDivBpsHalfUp(epfWagesPaise, epfEmployerTotalRateBps))
 
 	var (
 		epsWagesPaise    int64
@@ -211,7 +231,7 @@ func CalculateEPFWithOptions(wages EPFWagesInput, opts EPFOptions) EPFBreakdown 
 	)
 	if !opts.ExcludeEPSPost2014High || !aboveCeiling {
 		epsWagesPaise = min(epfWagesPaise, EPFWageCeilingPaise)
-		employerEPSPaise = min(roundToNearestRupeePaise((epsWagesPaise*epsEmployerRateBps+5000)/10000), EPSMonthlyCapPaise)
+		employerEPSPaise = min(roundToNearestRupeePaise(mulDivBpsHalfUp(epsWagesPaise, epsEmployerRateBps)), EPSMonthlyCapPaise)
 	}
 	employerEPFDiffPaise := totalEmployerPaise - employerEPSPaise
 
@@ -221,8 +241,8 @@ func CalculateEPFWithOptions(wages EPFWagesInput, opts EPFOptions) EPFBreakdown 
 	)
 	if opts.IncludeEDLIAndAdmin {
 		edliWagesPaise := min(epfWagesPaise, EPFWageCeilingPaise)
-		employerEDLIPaise = roundToNearestRupeePaise((edliWagesPaise*EPFEDLIRateBps + 5000) / 10000)
-		employerAdminPaise = roundToNearestRupeePaise((epfWagesPaise*EPFAdminChargeRateBps + 5000) / 10000)
+		employerEDLIPaise = roundToNearestRupeePaise(mulDivBpsHalfUp(edliWagesPaise, EPFEDLIRateBps))
+		employerAdminPaise = roundToNearestRupeePaise(mulDivBpsHalfUp(epfWagesPaise, EPFAdminChargeRateBps))
 	}
 
 	totalEmployerCostPaise := totalEmployerPaise + employerEDLIPaise + employerAdminPaise
@@ -269,8 +289,8 @@ func CalculateESICWithOptions(grossSalary Money, opts ESICOptions) ESICBreakdown
 		}
 	}
 
-	employeePaise := ceilToNextRupeePaise((grossPaise*esicEmployeeRateBps + 9999) / 10000)
-	employerPaise := ceilToNextRupeePaise((grossPaise*esicEmployerRateBps + 9999) / 10000)
+	employeePaise := ceilToNextRupeePaise(mulDivBpsCeil(grossPaise, esicEmployeeRateBps))
+	employerPaise := ceilToNextRupeePaise(mulDivBpsCeil(grossPaise, esicEmployerRateBps))
 
 	return ESICBreakdown{
 		GrossSalary:          grossSalary,
@@ -289,8 +309,13 @@ func CalculateESIC(grossSalary Money) ESICBreakdown {
 }
 
 func sanitizeECRField(s string) string {
-	cleaned := strings.ReplaceAll(s, epfECRDelimiter, " ")
-	cleaned = strings.NewReplacer("\r", " ", "\n", " ").Replace(cleaned)
+	cleaned := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, s)
+	cleaned = strings.ReplaceAll(cleaned, epfECRDelimiter, " ")
 	return strings.TrimSpace(cleaned)
 }
 

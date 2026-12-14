@@ -11,7 +11,7 @@ This deterministic AST index maps every production package, internal/external de
 | **Module** | `github.com/abeta-dev/go-fintech-india` (`v0.8.0`) |
 | **Indexed Go Packages** | `1` (`1` Depth-0 internal leaf packages) |
 | **Domain Source Files** | `23` |
-| **Exported AST Symbols** | `310` (types, interfaces, structs, functions, methods, consts, vars) |
+| **Exported AST Symbols** | `318` (types, interfaces, structs, functions, methods, consts, vars) |
 | **Distinct External Packages Imported** | `0` |
 | **Local Semantic Graph (Optional)** | `graphify-out/GRAPH_REPORT.md` & `graphify-out/graph.json` (gitignored local cache) |
 
@@ -21,7 +21,7 @@ Zero third-party imports across the root package (`100%` Go standard library; ve
 
 | Package | DAG Depth | Internal Imports | External Imports | Stdlib Imports | Exported Symbols |
 | :--- | :---: | :--- | :--- | :---: | :---: |
-| `.` | 0 | _none_ | _stdlib only_ | 24 | 310 |
+| `.` | 0 | _none_ | _stdlib only_ | 24 | 318 |
 
 ## 3. Exported Symbol Coordinates (`file:line`)
 
@@ -125,10 +125,10 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
-| `GratuityCeilingPaise` | const | `gratuity.go:9` |
-| `GratuityInput` | struct | `gratuity.go:19` |
-| `GratuityBreakdown` | struct | `gratuity.go:30` |
-| `CalculateGratuity` | func | `gratuity.go:49` |
+| `GratuityCeilingPaise` | const | `gratuity.go:12` |
+| `GratuityInput` | struct | `gratuity.go:22` |
+| `GratuityBreakdown` | struct | `gratuity.go:33` |
+| `CalculateGratuity` | func | `gratuity.go:76` |
 
 ### `gst_tax.go` (14 symbols)
 
@@ -280,25 +280,25 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
-| `EPFWageCeilingPaise` | const | `payroll_epf_esic.go:15` |
-| `EPSMonthlyCapPaise` | const | `payroll_epf_esic.go:17` |
-| `ESICWageCeilingPaise` | const | `payroll_epf_esic.go:19` |
-| `ESICPwDWageCeilingPaise` | const | `payroll_epf_esic.go:21` |
-| `EPFEDLIRateBps` | const | `payroll_epf_esic.go:23` |
-| `EPFAdminChargeRateBps` | const | `payroll_epf_esic.go:25` |
-| `EPFWagesInput` | struct | `payroll_epf_esic.go:39` |
-| `EPFOptions` | struct | `payroll_epf_esic.go:48` |
-| `EPFBreakdown` | struct | `payroll_epf_esic.go:62` |
-| `ESICOptions` | struct | `payroll_epf_esic.go:78` |
-| `ESICBreakdown` | struct | `payroll_epf_esic.go:89` |
-| `PayrollStatutoryRow` | struct | `payroll_epf_esic.go:99` |
-| `CalculateEPFWithOptions` | func | `payroll_epf_esic.go:191` |
-| `CalculateEPF` | func | `payroll_epf_esic.go:249` |
-| `CalculateESICWithOptions` | func | `payroll_epf_esic.go:256` |
-| `CalculateESIC` | func | `payroll_epf_esic.go:287` |
-| `RenderEPFECR` | func | `payroll_epf_esic.go:299` |
-| `WriteESICCSV` | func | `payroll_epf_esic.go:336` |
-| `RenderESICCSV` | func | `payroll_epf_esic.go:369` |
+| `EPFWageCeilingPaise` | const | `payroll_epf_esic.go:16` |
+| `EPSMonthlyCapPaise` | const | `payroll_epf_esic.go:18` |
+| `ESICWageCeilingPaise` | const | `payroll_epf_esic.go:20` |
+| `ESICPwDWageCeilingPaise` | const | `payroll_epf_esic.go:22` |
+| `EPFEDLIRateBps` | const | `payroll_epf_esic.go:24` |
+| `EPFAdminChargeRateBps` | const | `payroll_epf_esic.go:26` |
+| `EPFWagesInput` | struct | `payroll_epf_esic.go:40` |
+| `EPFOptions` | struct | `payroll_epf_esic.go:49` |
+| `EPFBreakdown` | struct | `payroll_epf_esic.go:63` |
+| `ESICOptions` | struct | `payroll_epf_esic.go:79` |
+| `ESICBreakdown` | struct | `payroll_epf_esic.go:90` |
+| `PayrollStatutoryRow` | struct | `payroll_epf_esic.go:100` |
+| `CalculateEPFWithOptions` | func | `payroll_epf_esic.go:211` |
+| `CalculateEPF` | func | `payroll_epf_esic.go:269` |
+| `CalculateESICWithOptions` | func | `payroll_epf_esic.go:276` |
+| `CalculateESIC` | func | `payroll_epf_esic.go:307` |
+| `RenderEPFECR` | func | `payroll_epf_esic.go:324` |
+| `WriteESICCSV` | func | `payroll_epf_esic.go:361` |
+| `RenderESICCSV` | func | `payroll_epf_esic.go:394` |
 
 ### `payroll_tds24q.go` (20 symbols)
 
@@ -389,29 +389,37 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `ErrUnbalancedTallyVoucher` | var | `tally_xml.go:50` |
 | `TallyLedgerEntry` | struct | `tally_xml.go:56` |
 | `TallyVoucher` | struct | `tally_xml.go:62` |
-| `WriteTallyVouchersXML` | func | `tally_xml.go:223` |
-| `RenderTallyVouchersXML` | func | `tally_xml.go:244` |
+| `WriteTallyVouchersXML` | func | `tally_xml.go:248` |
+| `RenderTallyVouchersXML` | func | `tally_xml.go:269` |
 
-### `tds.go` (16 symbols)
+### `tds.go` (24 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
-| `TDSSection` | type | `tds.go:6` |
-| `TDSSection194CIndividual` | const | `tds.go:10` |
-| `TDSSection194COther` | const | `tds.go:12` |
-| `TDSSection194JTechnical` | const | `tds.go:14` |
-| `TDSSection194JProfessional` | const | `tds.go:16` |
-| `TDSSection194HCommission` | const | `tds.go:18` |
-| `TDSSection194IPlant` | const | `tds.go:20` |
-| `TDSSection194ILandBuilding` | const | `tds.go:22` |
-| `TDSSection194QPurchase` | const | `tds.go:24` |
-| `TDSSection194OECommerce` | const | `tds.go:26` |
-| `Section206AARateBps` | const | `tds.go:31` |
-| `ErrUnsupportedTDSSection` | var | `tds.go:35` |
-| `ErrNegativeTDSAmount` | var | `tds.go:37` |
-| `TDSBreakdown` | struct | `tds.go:41` |
-| `TDSRateBps` | func | `tds.go:52` |
-| `CalculateTDS` | func | `tds.go:69` |
+| `TDSSection` | type | `tds.go:9` |
+| `TDSSection194CIndividual` | const | `tds.go:13` |
+| `TDSSection194COther` | const | `tds.go:15` |
+| `TDSSection194JTechnical` | const | `tds.go:17` |
+| `TDSSection194JProfessional` | const | `tds.go:19` |
+| `TDSSection194HCommission` | const | `tds.go:21` |
+| `TDSSection194IPlant` | const | `tds.go:23` |
+| `TDSSection194ILandBuilding` | const | `tds.go:25` |
+| `TDSSection194QPurchase` | const | `tds.go:27` |
+| `TDSSection194OECommerce` | const | `tds.go:29` |
+| `TDSSection194RBenefit` | const | `tds.go:31` |
+| `Section206AARateBps` | const | `tds.go:38` |
+| `Section206AA194OQRateBps` | const | `tds.go:43` |
+| `ErrUnsupportedTDSSection` | var | `tds.go:48` |
+| `ErrNegativeTDSAmount` | var | `tds.go:50` |
+| `ErrTDSAmountOverflow` | var | `tds.go:52` |
+| `ErrInvalidFinancialYear` | var | `tds.go:54` |
+| `TDSBreakdown` | struct | `tds.go:58` |
+| `TDSThresholdRule` | struct | `tds.go:71` |
+| `TDSThresholdBreakdown` | struct | `tds.go:80` |
+| `TDSRateBps` | func | `tds.go:243` |
+| `TDSThreshold` | func | `tds.go:267` |
+| `CalculateTDS` | func | `tds.go:284` |
+| `CalculateTDSWithThreshold` | func | `tds.go:352` |
 
 ### `upi.go` (13 symbols)
 

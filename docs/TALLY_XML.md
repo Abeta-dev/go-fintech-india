@@ -18,8 +18,8 @@ Zero-dependency Tally Prime XML import voucher generator (`WriteTallyVouchersXML
 Following Tally Prime's XML import specification (`ALLLEDGERENTRIES.LIST`):
 - **Debit (`Dr`)**: Negative `Amount` (`Money`, `ISDEEMEDPOSITIVE="Yes"`).
 - **Credit (`Cr`)**: Positive `Amount` (`Money`, `ISDEEMEDPOSITIVE="No"`).
-- **Double-Entry Balance**: Each voucher must contain at least two non-zero entries whose `Amount` paise values sum to `0` within `₹0.01` (`ErrUnbalancedTallyVoucher`).
-- **XML Safety**: Company names, ledger names, voucher numbers, and narrations are marshaled via Go's `encoding/xml` to prevent XML injection.
+- **Double-Entry Balance**: Each voucher must contain at least two non-zero entries whose `Amount` paise values sum to `0` within `₹0.01` (`ErrUnbalancedTallyVoucher`), validated with overflow-proof split-base arithmetic across the full `int64` range.
+- **XML Safety**: Invalid XML 1.0 control characters (`\x00`–`\x08`, `\x0b`, `\x0c`, `\x0e`–`\x1f`, `\x7f`, `\ufffe`, `\uffff`) are stripped before empty-field checks and company names, ledger names, voucher numbers, and narrations are marshaled via Go's `encoding/xml` to prevent XML injection and `U+FFFD` corruption.
 
 ## Example
 

@@ -363,6 +363,32 @@ func TestCalculateESICWithOptions(t *testing.T) {
 	if !activePeriod.Eligible || activePeriod.EmployeeContribution.Paise() != 22_500 || activePeriod.EmployerContribution.Paise() != 97_500 {
 		t.Fatalf("ActiveContributionPeriod ₹30,000 ESIC = %+v, want Eligible=true Emp=22500 Er=97500", activePeriod)
 	}
+
+	// Overflow-free arithmetic under ActiveContributionPeriod for extreme int64 gross salary
+	hugeESIC := CalculateESICWithOptions(NewMoney(1_000_000_000_000_000_000), ESICOptions{ActiveContributionPeriod: true})
+	if !hugeESIC.Eligible || hugeESIC.EmployeeContribution.Paise() != 7_500_000_000_000_000 || hugeESIC.EmployerContribution.Paise() != 32_500_000_000_000_000 {
+		t.Fatalf("extreme ActiveContributionPeriod ESIC overflowed: %+v", hugeESIC)
+	}
+
+	// Overflow-free roundToNearestRupeePaise on <= 0 and extreme EPF wages
+	if got := roundToNearestRupeePaise(0); got != 0 {
+		t.Fatalf("roundToNearestRupeePaise(0) = %d, want 0", got)
+	}
+	if got := roundToNearestRupeePaise(-50); got != 0 {
+		t.Fatalf("roundToNearestRupeePaise(-50) = %d, want 0", got)
+	}
+	hugeEPF := CalculateEPFWithOptions(
+		EPFWagesInput{BasicPlusDA: NewMoney(1_000_000_000_000_000_000)},
+		EPFOptions{IncludeEDLIAndAdmin: true},
+	)
+	if hugeEPF.EmployeeEPF.Paise() != 120_000_000_000_000_000 || hugeEPF.EmployerAdminCharges.Paise() != 5_000_000_000_000_000 {
+		t.Fatalf("extreme EPF overflowed: %+v", hugeEPF)
+	}
+
+	// Control character sanitization in ECR fields
+	if got := sanitizeECRField("Priya\x00\t#\x00~#Nair"); got != "Priya  # ~#Nair" {
+		t.Fatalf("sanitizeECRField control char handling = %q", got)
+	}
 }
 
 func TestSanitizeCSVCellAndESICCSVFormulaInjection(t *testing.T) {
@@ -400,6 +426,16 @@ func TestSanitizeCSVCellAndESICCSVFormulaInjection(t *testing.T) {
 		{"\t-123.45", "'\t-123.45"},
 		{" -123.45", "' -123.45"},
 		{"123abc", "123abc"},
+		// Regression tests: Unicode whitespace & invisible format runes (CWE-1236 bypass hardening)
+		{"\u3000=CMD|' /C calc'!A0", "'\u3000=CMD|' /C calc'!A0"},
+		{"\u0085=1+1", "'\u0085=1+1"},
+		{"\u2000+SUM(A1:A2)", "'\u2000+SUM(A1:A2)"},
+		{"\u2028@SUM(A1)", "'\u2028@SUM(A1)"},
+		{"\u200c=1+1", "'\u200c=1+1"},
+		{"\u2060-SUM(A1:A2)", "'\u2060-SUM(A1:A2)"},
+		{"\x7f=1+1", "'\x7f=1+1"},
+		{"\u3000-123.45", "'\u3000-123.45"},
+		{"\u200b", ""},
 	}
 
 	for _, tc := range cases {
