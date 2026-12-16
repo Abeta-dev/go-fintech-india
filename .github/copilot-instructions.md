@@ -1,6 +1,6 @@
 # GitHub Copilot Instructions — `go-fintech-india`
 
-Repository: `github.com/abeta-dev/go-fintech-india` (`v0.9.0`, `Go 1.26.0`, `package fintechin`, `23` domain files, `318` exported symbols, `0` external dependencies, `100.0%` statement coverage).
+Repository: `github.com/abeta-dev/go-fintech-india` (`v0.10.0`, `Go 1.26.0`, `package fintechin`, `26` domain files, `371` exported symbols, `0` external dependencies, `100.0%` statement coverage).
 
 ## Mandatory 6-Step Grounding Order
 
@@ -10,7 +10,7 @@ Before generating, modifying, or reviewing any code or documentation, read in th
 2. `docs/ARCHITECTURE.md` (and `docs/VERSIONING.md`) — domain boundaries, integer paise invariants, and `N + 2` deprecation contract.
 3. `docs/FLOWS.md` — GST/TDS (incl. Section 194R & FY/ITA 2025 thresholds), bulk Indian PII airlock, offline IFSC resolution, UPI/webhook HMAC, FY/aging, EPF/ESIC/24Q/gratuity/challan payroll, and Tally XML flows.
 4. `skills/<domain>/SKILL.md` — load the narrowest matching domain subskill from `AGENTS.md`.
-5. `docs/CODEGRAPH.md` & `llms.txt` — exact AST `file:line` exported symbol coordinates across all 23 domain files (`318` symbols) and canonical LLM discovery index (must remain byte-for-byte identical to `docs/llms.txt`).
+5. `docs/CODEGRAPH.md` & `llms.txt` — exact AST `file:line` exported symbol coordinates across all 26 domain files (`371` symbols) and canonical LLM discovery index (must remain byte-for-byte identical to `docs/llms.txt`).
 6. Target `.go` source and `*_test.go` files — read only for targeted verification before editing.
 
 ## Non-Negotiable Domain & Engineering Invariants

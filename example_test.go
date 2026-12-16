@@ -485,3 +485,84 @@ func ExampleStateCodeFromAbbrev() {
 	// Output:
 	// MH=27 TS=36 LA=38
 }
+
+func ExampleResolveTaxReference() {
+	pre := time.Date(2026, time.March, 31, 0, 0, 0, 0, time.UTC)
+	post := time.Date(2026, time.April, 1, 0, 0, 0, 0, time.UTC)
+
+	ref1961, _ := fintechin.ResolveTaxReference(fintechin.TaxRefTDS194C, pre)
+	ref2025, _ := fintechin.ResolveTaxReference(fintechin.TaxRefTDS194C, post)
+	form2025, _ := fintechin.ResolveTaxReference(fintechin.TaxRefForm26Q, post)
+
+	fmt.Printf("Pre-2026: %s -> %s\n", ref1961.Act, ref1961.DualLabel)
+	fmt.Printf("Post-2026: %s -> %s\n", ref2025.Act, ref2025.DualLabel)
+	fmt.Printf("Form 26Q Post-2026: %s\n", form2025.DualLabel)
+
+	// Output:
+	// Pre-2026: ITA_1961 -> Section 194C
+	// Post-2026: ITA_2025 -> Section 393 (194C of the 1961 Act)
+	// Form 26Q Post-2026: Form 140 (Form 26Q)
+}
+
+func ExampleEvaluateDonation80G() {
+	date2026 := time.Date(2026, time.May, 15, 0, 0, 0, 0, time.UTC)
+
+	upiRes, _ := fintechin.EvaluateDonation80G(fintechin.Donation80GInput{
+		Amount:       fintechin.NewMoneyFromRupees(10_000),
+		Mode:         fintechin.DonationModeUPI,
+		DonationDate: date2026,
+		DonorPAN:     "ABCPE1234F",
+	})
+	cashRes, _ := fintechin.EvaluateDonation80G(fintechin.Donation80GInput{
+		Amount:       fintechin.NewMoneyFromRupees(2_500),
+		Mode:         fintechin.DonationModeCash,
+		DonationDate: date2026,
+	})
+
+	fmt.Printf("UPI: Eligible=%t Deduction=%s Section=%q Cert=%s Stmt=%s\n",
+		upiRes.Eligible, upiRes.DeductionAmount, upiRes.SectionLabel, upiRes.CertificateForm, upiRes.StatementForm)
+	fmt.Printf("Cash: Eligible=%t CashCapExceeded=%t Deduction=%s\n",
+		cashRes.Eligible, cashRes.CashCapExceeded, cashRes.DeductionAmount)
+
+	// Output:
+	// UPI: Eligible=true Deduction=5000.00 Section="Section 133 (80G of the 1961 Act)" Cert=Form 114 Stmt=Form 113
+	// Cash: Eligible=false CashCapExceeded=true Deduction=0.00
+}
+
+func ExampleCalculateCashRunway() {
+	report, _ := fintechin.CalculateCashRunway(fintechin.CashRunwayInput{
+		LiquidCash:             fintechin.NewMoneyFromRupees(6_00_000),
+		MonthlyRecurringInflow: fintechin.NewMoneyFromRupees(1_00_000),
+		MonthlyFixedOutflow:    fintechin.NewMoneyFromRupees(2_00_000),
+		MonthlyVariableOutflow: fintechin.NewMoneyFromRupees(1_00_000),
+		AsOfDate:               time.Date(2026, time.May, 1, 0, 0, 0, 0, time.UTC),
+	})
+
+	fmt.Printf("Burn=%s Runway=%.2fm (%dd) Depletion=%s\n",
+		report.MonthlyNetBurn, report.RunwayMonths(), report.RunwayDays, report.DepletionDate.Format("2006-01-02"))
+
+	// Output:
+	// Burn=200000.00 Runway=3.00m (90d) Depletion=2026-07-30
+}
+
+func ExampleProjectCashflow() {
+	rows, _ := fintechin.ProjectCashflow(fintechin.CashflowScenarioInput{
+		BaseFY:                fintechin.FinancialYear{Year: 2025},
+		BaseRevenue:           fintechin.NewMoneyFromRupees(10_00_000),
+		BaseFixedCost:         fintechin.NewMoneyFromRupees(6_00_000),
+		BaseVariableCost:      fintechin.NewMoneyFromRupees(2_00_000),
+		RevenueGrowthBps:      1000,
+		FixedCostGrowthBps:    500,
+		VariableCostGrowthBps: 1000,
+		HorizonYears:          2,
+	})
+
+	for _, r := range rows {
+		fmt.Printf("%s: Rev=%s Cost=%s Surplus=%s FixedRatio=%dbps\n",
+			r.FY.Label(), r.ProjectedRevenue, r.ProjectedTotalCost, r.ProjectedSurplus, r.FixedCostRatioBps)
+	}
+
+	// Output:
+	// FY 2026-27: Rev=1100000.00 Cost=850000.00 Surplus=250000.00 FixedRatio=7412bps
+	// FY 2027-28: Rev=1210000.00 Cost=903500.00 Surplus=306500.00 FixedRatio=7322bps
+}

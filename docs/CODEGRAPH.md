@@ -1,17 +1,17 @@
-# CodeGraph & Exported Symbol Index — `go-fintech-india` (v0.9.0)
+# CodeGraph & Exported Symbol Index — `go-fintech-india` (v0.10.0)
 
 > **Step 5 of the Mandatory Grounding Order** (`AGENTS.md` -> `docs/ARCHITECTURE.md` -> `docs/FLOWS.md` -> `skills/*/SKILL.md` -> **`docs/CODEGRAPH.md`** -> targeted source reads only for verification).
 
-This deterministic AST index maps every production package, internal/external dependency edge, and exported symbol with exact `file:line` coordinates for `github.com/abeta-dev/go-fintech-india` (`v0.9.0`, Go `1.26.0`). Use it to jump directly to verified targets instead of scanning entire source trees.
+This deterministic AST index maps every production package, internal/external dependency edge, and exported symbol with exact `file:line` coordinates for `github.com/abeta-dev/go-fintech-india` (`v0.10.0`, Go `1.26.0`). Use it to jump directly to verified targets instead of scanning entire source trees.
 
 ## 1. Graph Summary
 
 | Metric | Measured Value |
 | :--- | :--- |
-| **Module** | `github.com/abeta-dev/go-fintech-india` (`v0.9.0`) |
+| **Module** | `github.com/abeta-dev/go-fintech-india` (`v0.10.0`) |
 | **Indexed Go Packages** | `1` (`1` Depth-0 internal leaf packages) |
-| **Domain Source Files** | `23` |
-| **Exported AST Symbols** | `318` (types, interfaces, structs, functions, methods, consts, vars) |
+| **Domain Source Files** | `26` |
+| **Exported AST Symbols** | `371` (types, interfaces, structs, functions, methods, consts, vars) |
 | **Distinct External Packages Imported** | `0` |
 | **Local Semantic Graph (Optional)** | `graphify-out/GRAPH_REPORT.md` & `graphify-out/graph.json` (gitignored local cache) |
 
@@ -21,7 +21,7 @@ Zero third-party imports across the root package (`100%` Go standard library; ve
 
 | Package | DAG Depth | Internal Imports | External Imports | Stdlib Imports | Exported Symbols |
 | :--- | :---: | :--- | :--- | :---: | :---: |
-| `.` | 0 | _none_ | _stdlib only_ | 24 | 318 |
+| `.` | 0 | _none_ | _stdlib only_ | 24 | 371 |
 
 ## 3. Exported Symbol Coordinates (`file:line`)
 
@@ -101,6 +101,29 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `AppendINRSymbol` | func | `currency.go:73` |
 | `FormatINRSymbol` | func | `currency.go:129` |
 | `ParseINR` | func | `currency.go:138` |
+
+### `donation80g.go` (18 symbols)
+
+| Symbol | Kind | Coordinate |
+| :--- | :--- | :--- |
+| `CashDonation80GLimit` | var | `donation80g.go:21` |
+| `DonationPaymentMode` | type | `donation80g.go:24` |
+| `DonationModeCash` | const | `donation80g.go:28` |
+| `DonationModeUPI` | const | `donation80g.go:30` |
+| `DonationModeNEFT` | const | `donation80g.go:32` |
+| `DonationModeRTGS` | const | `donation80g.go:34` |
+| `DonationModeIMPS` | const | `donation80g.go:36` |
+| `DonationModeCheque` | const | `donation80g.go:38` |
+| `DonationModeDD` | const | `donation80g.go:40` |
+| `DonationModeCard` | const | `donation80g.go:42` |
+| `DonationModeBankTransfer` | const | `donation80g.go:44` |
+| `Donation80GInput` | struct | `donation80g.go:49` |
+| `Donation80GResult` | struct | `donation80g.go:60` |
+| `ErrInvalidDonationAmount` | var | `donation80g.go:73` |
+| `ErrInvalidDonationMode` | var | `donation80g.go:75` |
+| `ErrInvalidDeductionRate` | var | `donation80g.go:77` |
+| `IsCashDonationOver80GCap` | func | `donation80g.go:100` |
+| `EvaluateDonation80G` | func | `donation80g.go:117` |
 
 ### `fy.go` (14 symbols)
 
@@ -367,6 +390,21 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `ScanText` | func | `pii.go:211` |
 | `RedactText` | func | `pii.go:265` |
 
+### `runway.go` (10 symbols)
+
+| Symbol | Kind | Coordinate |
+| :--- | :--- | :--- |
+| `CashRunwayInput` | struct | `runway.go:22` |
+| `CashRunwayReport` | struct | `runway.go:34` |
+| `CashRunwayReport.RunwayMonths` | method | `runway.go:46` |
+| `CashflowScenarioInput` | struct | `runway.go:52` |
+| `CashflowYearProjection` | struct | `runway.go:65` |
+| `ErrInvalidRunwayInput` | var | `runway.go:78` |
+| `ErrInvalidHorizon` | var | `runway.go:80` |
+| `ErrProjectionOverflow` | var | `runway.go:82` |
+| `CalculateCashRunway` | func | `runway.go:135` |
+| `ProjectCashflow` | func | `runway.go:191` |
+
 ### `tally_xml.go` (20 symbols)
 
 | Symbol | Kind | Coordinate |
@@ -391,6 +429,36 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `TallyVoucher` | struct | `tally_xml.go:62` |
 | `WriteTallyVouchersXML` | func | `tally_xml.go:248` |
 | `RenderTallyVouchersXML` | func | `tally_xml.go:269` |
+
+### `taxref.go` (25 symbols)
+
+| Symbol | Kind | Coordinate |
+| :--- | :--- | :--- |
+| `TaxActVersion` | type | `taxref.go:11` |
+| `TaxAct1961` | const | `taxref.go:15` |
+| `TaxAct2025` | const | `taxref.go:17` |
+| `IncomeTaxAct2025EffectiveDate` | var | `taxref.go:29` |
+| `TaxRefKey` | type | `taxref.go:33` |
+| `TaxRefTDS192` | const | `taxref.go:37` |
+| `TaxRefTDS194C` | const | `taxref.go:39` |
+| `TaxRefTDS194H` | const | `taxref.go:41` |
+| `TaxRefTDS194I` | const | `taxref.go:43` |
+| `TaxRefTDS194J` | const | `taxref.go:45` |
+| `TaxRefTDS194O` | const | `taxref.go:47` |
+| `TaxRefTDS194Q` | const | `taxref.go:49` |
+| `TaxRefTDS194R` | const | `taxref.go:51` |
+| `TaxRefSection80G` | const | `taxref.go:53` |
+| `TaxRefSection11` | const | `taxref.go:55` |
+| `TaxRefSection12AB` | const | `taxref.go:57` |
+| `TaxRefForm24Q` | const | `taxref.go:59` |
+| `TaxRefForm26Q` | const | `taxref.go:61` |
+| `TaxRefForm10BD` | const | `taxref.go:63` |
+| `TaxRefForm10BE` | const | `taxref.go:65` |
+| `TaxReference` | struct | `taxref.go:70` |
+| `ErrUnknownTaxRefKey` | var | `taxref.go:84` |
+| `ActiveTaxAct` | func | `taxref.go:289` |
+| `ResolveTaxReference` | func | `taxref.go:303` |
+| `ListTaxReferences` | func | `taxref.go:335` |
 
 ### `tds.go` (24 symbols)
 

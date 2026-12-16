@@ -1,9 +1,9 @@
 ---
 name: go-fintech-india-money-tax
-description: Exact integer-paise Money arithmetic, GST tax-split (CGST + SGST vs IGST), FY-aware statutory TDS calculator (194C-194R, Finance Act 2025, ITA 2025 Section 393(1), Section 206AA/397(2)), Indian Lakh/Crore formatting, Rupee amount-in-words, Indian Financial Year (FY) & Advance Tax calendars, AR/AP invoice aging, EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance, and Tally Prime XML vouchers using github.com/abeta-dev/go-fintech-india (v0.9.0).
+description: Exact integer-paise Money arithmetic, GST tax-split (CGST + SGST vs IGST), FY-aware statutory TDS calculator (194C-194R, Finance Act 2025, ITA 2025 Section 393(1), Section 206AA/397(2)), ITA 1961/2025 statutory section & form concordance, Section 80G/133 cash donation ceiling validator, exact-paise cash runway & multi-FY cashflow projections, Indian Lakh/Crore formatting, Rupee amount-in-words, Indian Financial Year (FY) & Advance Tax calendars, AR/AP invoice aging, EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance, and Tally Prime XML vouchers using github.com/abeta-dev/go-fintech-india (v0.10.0).
 ---
 
-# `go-fintech-india-money-tax` Subskill (`v0.9.0`)
+# `go-fintech-india-money-tax` Subskill (`v0.10.0`)
 
 Import: `fintech "github.com/abeta-dev/go-fintech-india"`
 
@@ -100,3 +100,9 @@ bucketTotal := report.BucketAmount(fintech.Bucket31To60)
 - **Form 24Q Salary TDS**: `fintech.CalculateTDS24Q(in)` (New & Old regimes, age brackets, non-annualized one-time bonuses, surcharge + exact marginal relief, YTD projection, Section 206AA 20% floor), `fintech.CalculateMonthlyTDS24Q(monthlyGrossMoney)`, and CWE-1236 hardened `fintech.WriteTDS24QCSV(dst, rows)` / `fintech.RenderTDS24QCSV(rows)`.
 - **Statutory Gratuity & Challan Interest**: `fintech.CalculateGratuity(in)` (`(basicDA*15*countedYears + 13) / 26`, s.2A(2) 240/190d, s.4(2) >6m rounding, death/disablement waiver, 1-year fixed-term vesting), `fintech.StatutoryChallanDueDate(kind, year, month)`, `fintech.CalculateSimpleAnnualInterest(principal, annualRateBps, daysLate)`, and `fintech.CalculateTDS201Interest(tax, deductionDate, dueDate, paymentDate)`.
 - **Tally Prime XML**: `fintech.WriteTallyVouchersXML(dst, companyName, vouchers)` / `fintech.RenderTallyVouchersXML(companyName, vouchers)` enforcing exact double-entry debit/credit balance in integer `Money` paise across `Receipt`, `Payment`, `Journal`, `Contra`, `Sales`, `Purchase`, `Credit Note`, and `Debit Note`.
+
+## 6. ITA 1961 ↔ ITA 2025 Concordance, Section 80G/133 Donations & Cash Runway (`taxref.go`, `donation80g.go`, `runway.go`)
+
+- **Statutory Concordance (`taxref.go`, `0 allocs/op`)**: Use `fintech.ActiveTaxAct(asOf)`, `fintech.ResolveTaxReference(key, asOf)`, and `fintech.ListTaxReferences()` to resolve 15 direct-tax sections and forms across the 1 April 2026 transition (`TaxAct1961` vs `TaxAct2025`, e.g., `Section 393 (194C of the 1961 Act)`, `Section 133 (80G of the 1961 Act)`, `Form 140 (Form 26Q)`, `Form 114 (Form 10BE)`).
+- **Section 80G / Section 133 Donation Cap (`donation80g.go`, `0 allocs/op`)**: Use `fintech.IsCashDonationOver80GCap(mode, amount)` and `fintech.EvaluateDonation80G(in)` to enforce the `CashDonation80GLimit` (₹2,000.00 / `200,000` paise) statutory cash ceiling, validate optional donor PAN via `ValidatePAN`, compute overflow-safe 50%/100% deductions, and resolve date-aware certificate/statement form labels (`Form 10BE` vs `Form 114`, `Form 10BD` vs `Form 113`).
+- **Treasury Cash Runway & Cashflow Projections (`runway.go`)**: Use `fintech.CalculateCashRunway(in)` (exact `int64` paise burn, `RunwayMonthsHundredths` + `RunwayMonths()`, 30-day banking-month `RunwayDays`, UTC `DepletionDate`, `SelfSustaining`) and `fintech.ProjectCashflow(in)` (1–10 year Indian `FinancialYear` revenue/cost/surplus/fixed-cost-ratio bps compounding with overflow guards).

@@ -351,3 +351,49 @@ func FuzzCalculateTDS(f *testing.F) {
 		}
 	})
 }
+
+// FuzzCalculateCashRunwayAndProjection fuzzes CalculateCashRunway and ProjectCashflow across
+// extreme int64 paise boundaries and growth rates, asserting zero panics, zero silent int64
+// overflows, and exact accounting conservation across projected financial years.
+func FuzzCalculateCashRunwayAndProjection(f *testing.F) {
+	f.Add(int64(60_000_000), int64(10_000_000), int64(20_000_000), int64(10_000_000), int64(1000), int64(500), int64(1000), 3)
+	f.Add(int64(math.MaxInt64), int64(0), int64(1), int64(0), int64(5000), int64(0), int64(0), 10)
+	f.Add(int64(0), int64(0), int64(math.MaxInt64), int64(1), int64(-10_000), int64(-10_000), int64(-10_000), 1)
+	f.Add(int64(-1), int64(100), int64(100), int64(100), int64(math.MaxInt64), int64(0), int64(0), 5)
+
+	f.Fuzz(func(t *testing.T, cash, inflow, fixed, variable, revG, fixG, varG int64, horizon int) {
+		if rep, err := CalculateCashRunway(CashRunwayInput{
+			LiquidCash:             NewMoney(cash),
+			MonthlyRecurringInflow: NewMoney(inflow),
+			MonthlyFixedOutflow:    NewMoney(fixed),
+			MonthlyVariableOutflow: NewMoney(variable),
+		}); err == nil {
+			if rep.MonthlyGrossOutflow.IsNegative() || rep.MonthlyNetBurn.IsNegative() || rep.RunwayDays < 0 || rep.RunwayMonthsHundredths < 0 {
+				t.Fatalf("negative runway output: %+v", rep)
+			}
+		}
+
+		if rows, err := ProjectCashflow(CashflowScenarioInput{
+			BaseFY:                FinancialYear{Year: 2026},
+			BaseRevenue:           NewMoney(cash),
+			BaseFixedCost:         NewMoney(fixed),
+			BaseVariableCost:      NewMoney(variable),
+			RevenueGrowthBps:      revG,
+			FixedCostGrowthBps:    fixG,
+			VariableCostGrowthBps: varG,
+			HorizonYears:          horizon,
+		}); err == nil {
+			for _, r := range rows {
+				if r.ProjectedTotalCost != r.ProjectedFixedCost.Add(r.ProjectedVariableCost) {
+					t.Fatalf("total cost mismatch: %+v", r)
+				}
+				if r.ProjectedSurplus != r.ProjectedRevenue.Sub(r.ProjectedTotalCost) {
+					t.Fatalf("surplus mismatch: %+v", r)
+				}
+				if r.FixedCostRatioBps < 0 || r.FixedCostRatioBps > 10_000 {
+					t.Fatalf("FixedCostRatioBps out of bounds: %d", r.FixedCostRatioBps)
+				}
+			}
+		}
+	})
+}

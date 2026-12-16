@@ -68,6 +68,12 @@
 /challan_test.go            @umesh0492
 /tally_xml.go               @umesh0492
 /tally_xml_test.go          @umesh0492
+/taxref.go                  @umesh0492
+/taxref_test.go             @umesh0492
+/donation80g.go             @umesh0492
+/donation80g_test.go        @umesh0492
+/runway.go                  @umesh0492
+/runway_test.go             @umesh0492
 
 # ------------------------------------------------------------------------------
 # 3. @go-fintech-india-payments-upi-agent
