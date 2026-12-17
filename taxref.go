@@ -24,9 +24,14 @@ const (
 	itaEffectiveDay      = 1
 )
 
+var (
+	ita1961EffectiveDate = time.Date(ita1961EffectiveYear, itaEffectiveMonth, itaEffectiveDay, 0, 0, 0, 0, time.UTC)
+	ita2025EffectiveDate = time.Date(ita2025EffectiveYear, itaEffectiveMonth, itaEffectiveDay, 0, 0, 0, 0, time.UTC)
+)
+
 // IncomeTaxAct2025EffectiveDate is the statutory commencement date (1 April 2026 UTC, FY 2026-27)
 // of the Income-tax Act, 2025 and the Income-tax Rules, 2026.
-var IncomeTaxAct2025EffectiveDate = time.Date(ita2025EffectiveYear, itaEffectiveMonth, itaEffectiveDay, 0, 0, 0, 0, time.UTC)
+var IncomeTaxAct2025EffectiveDate = ita2025EffectiveDate
 
 // TaxRefKey uniquely identifies a statutory direct-tax section or compliance form
 // mapped between the Income-tax Act, 1961 and the Income-tax Act, 2025.
@@ -284,12 +289,14 @@ func lookupTaxRefSpec(key TaxRefKey) (taxRefSpec, bool) {
 	}
 }
 
+func utcDateOnly(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+}
+
 // ActiveTaxAct returns TaxAct2025 when the calendar date of asOf (in its timezone, e.g. IST or UTC)
 // is on or after 1 April 2026 (FY 2026-27 onwards), and TaxAct1961 for all earlier dates.
 func ActiveTaxAct(asOf time.Time) TaxActVersion {
-	normalized := time.Date(asOf.Year(), asOf.Month(), asOf.Day(), 0, 0, 0, 0, time.UTC)
-	cutoff := time.Date(ita2025EffectiveYear, itaEffectiveMonth, itaEffectiveDay, 0, 0, 0, 0, time.UTC)
-	if !normalized.Before(cutoff) {
+	if !utcDateOnly(asOf).Before(ita2025EffectiveDate) {
 		return TaxAct2025
 	}
 	return TaxAct1961
@@ -307,12 +314,12 @@ func ResolveTaxReference(key TaxRefKey, asOf time.Time) (TaxReference, error) {
 	}
 
 	act := ActiveTaxAct(asOf)
-	effectiveFrom := time.Date(ita1961EffectiveYear, itaEffectiveMonth, itaEffectiveDay, 0, 0, 0, 0, time.UTC)
+	effectiveFrom := ita1961EffectiveDate
 	activeLabel := spec.label1961
 	dualLabel := spec.label1961
 
 	if act == TaxAct2025 {
-		effectiveFrom = time.Date(ita2025EffectiveYear, itaEffectiveMonth, itaEffectiveDay, 0, 0, 0, 0, time.UTC)
+		effectiveFrom = ita2025EffectiveDate
 		activeLabel = spec.label2025
 		dualLabel = spec.dual2025
 	}

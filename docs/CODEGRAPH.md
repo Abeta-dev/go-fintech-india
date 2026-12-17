@@ -405,7 +405,7 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `ErrInvalidHorizon` | var | `runway.go:81` |
 | `ErrProjectionOverflow` | var | `runway.go:83` |
 | `CalculateCashRunway` | func | `runway.go:137` |
-| `ProjectCashflow` | func | `runway.go:195` |
+| `ProjectCashflow` | func | `runway.go:194` |
 
 ### `tally_xml.go` (20 symbols)
 
@@ -439,28 +439,28 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `TaxActVersion` | type | `taxref.go:11` |
 | `TaxAct1961` | const | `taxref.go:15` |
 | `TaxAct2025` | const | `taxref.go:17` |
-| `IncomeTaxAct2025EffectiveDate` | var | `taxref.go:29` |
-| `TaxRefKey` | type | `taxref.go:33` |
-| `TaxRefTDS192` | const | `taxref.go:37` |
-| `TaxRefTDS194C` | const | `taxref.go:39` |
-| `TaxRefTDS194H` | const | `taxref.go:41` |
-| `TaxRefTDS194I` | const | `taxref.go:43` |
-| `TaxRefTDS194J` | const | `taxref.go:45` |
-| `TaxRefTDS194O` | const | `taxref.go:47` |
-| `TaxRefTDS194Q` | const | `taxref.go:49` |
-| `TaxRefTDS194R` | const | `taxref.go:51` |
-| `TaxRefSection80G` | const | `taxref.go:53` |
-| `TaxRefSection11` | const | `taxref.go:55` |
-| `TaxRefSection12AB` | const | `taxref.go:57` |
-| `TaxRefForm24Q` | const | `taxref.go:59` |
-| `TaxRefForm26Q` | const | `taxref.go:61` |
-| `TaxRefForm10BD` | const | `taxref.go:63` |
-| `TaxRefForm10BE` | const | `taxref.go:65` |
-| `TaxReference` | struct | `taxref.go:70` |
-| `ErrUnknownTaxRefKey` | var | `taxref.go:84` |
-| `ActiveTaxAct` | func | `taxref.go:289` |
-| `ResolveTaxReference` | func | `taxref.go:303` |
-| `ListTaxReferences` | func | `taxref.go:335` |
+| `IncomeTaxAct2025EffectiveDate` | var | `taxref.go:34` |
+| `TaxRefKey` | type | `taxref.go:38` |
+| `TaxRefTDS192` | const | `taxref.go:42` |
+| `TaxRefTDS194C` | const | `taxref.go:44` |
+| `TaxRefTDS194H` | const | `taxref.go:46` |
+| `TaxRefTDS194I` | const | `taxref.go:48` |
+| `TaxRefTDS194J` | const | `taxref.go:50` |
+| `TaxRefTDS194O` | const | `taxref.go:52` |
+| `TaxRefTDS194Q` | const | `taxref.go:54` |
+| `TaxRefTDS194R` | const | `taxref.go:56` |
+| `TaxRefSection80G` | const | `taxref.go:58` |
+| `TaxRefSection11` | const | `taxref.go:60` |
+| `TaxRefSection12AB` | const | `taxref.go:62` |
+| `TaxRefForm24Q` | const | `taxref.go:64` |
+| `TaxRefForm26Q` | const | `taxref.go:66` |
+| `TaxRefForm10BD` | const | `taxref.go:68` |
+| `TaxRefForm10BE` | const | `taxref.go:70` |
+| `TaxReference` | struct | `taxref.go:75` |
+| `ErrUnknownTaxRefKey` | var | `taxref.go:89` |
+| `ActiveTaxAct` | func | `taxref.go:298` |
+| `ResolveTaxReference` | func | `taxref.go:310` |
+| `ListTaxReferences` | func | `taxref.go:342` |
 
 ### `tds.go` (24 symbols)
 

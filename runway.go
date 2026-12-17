@@ -179,8 +179,7 @@ func CalculateCashRunway(in CashRunwayInput) (CashRunwayReport, error) {
 	}
 
 	if !in.AsOfDate.IsZero() {
-		baseDate := time.Date(in.AsOfDate.Year(), in.AsOfDate.Month(), in.AsOfDate.Day(), 0, 0, 0, 0, time.UTC)
-		dep := baseDate.AddDate(0, 0, report.RunwayDays)
+		dep := utcDateOnly(in.AsOfDate).AddDate(0, 0, report.RunwayDays)
 		if dep.Year() >= 0 && dep.Year() <= runwayMaxRFC3339Year {
 			report.DepletionDate = &dep
 		}
