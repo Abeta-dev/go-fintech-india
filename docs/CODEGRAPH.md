@@ -490,11 +490,11 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `TDSBreakdown` | struct | `tds.go:64` |
 | `TDSThresholdRule` | struct | `tds.go:77` |
 | `TDSThresholdBreakdown` | struct | `tds.go:86` |
-| `CalculateBaseTDS` | func | `tds.go:256` |
-| `TDSRateBps` | func | `tds.go:269` |
-| `TDSThreshold` | func | `tds.go:295` |
-| `CalculateTDS` | func | `tds.go:312` |
-| `CalculateTDSWithThreshold` | func | `tds.go:380` |
+| `CalculateBaseTDS` | func | `tds.go:247` |
+| `TDSRateBps` | func | `tds.go:260` |
+| `TDSThreshold` | func | `tds.go:286` |
+| `CalculateTDS` | func | `tds.go:303` |
+| `CalculateTDSWithThreshold` | func | `tds.go:371` |
 
 ### `upi.go` (13 symbols)
 

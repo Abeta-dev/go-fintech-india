@@ -132,107 +132,98 @@ func (s tdsSectionSpec) thresholdRule(fy FinancialYear) TDSThresholdRule {
 	}
 }
 
+var tdsSectionSpecs = map[TDSSection]tdsSectionSpec{
+	TDSSection194CIndividual: {
+		rateBps:             100,
+		noPANRateBps:        Section206AARateBps,
+		singlePreFA2025:     30000,
+		annualPreFA2025:     100000,
+		singleFA2025:        30000,
+		annualFA2025:        100000,
+		legacyStatutoryCode: "194C",
+		ita2025Code:         "393(1)-1023",
+	},
+	TDSSection194COther: {
+		rateBps:             200,
+		noPANRateBps:        Section206AARateBps,
+		singlePreFA2025:     30000,
+		annualPreFA2025:     100000,
+		singleFA2025:        30000,
+		annualFA2025:        100000,
+		legacyStatutoryCode: "194C",
+		ita2025Code:         "393(1)-1024",
+	},
+	TDSSection194JTechnical: {
+		rateBps:             200,
+		noPANRateBps:        Section206AARateBps,
+		annualPreFA2025:     30000,
+		annualFA2025:        50000,
+		legacyStatutoryCode: "194J(a)",
+		ita2025Code:         "393(1)-1026",
+	},
+	TDSSection194JProfessional: {
+		rateBps:             1000,
+		noPANRateBps:        Section206AARateBps,
+		annualPreFA2025:     30000,
+		annualFA2025:        50000,
+		legacyStatutoryCode: "194J(b)",
+		ita2025Code:         "393(1)-1027",
+	},
+	TDSSection194HCommission: {
+		rateBps:             200,
+		noPANRateBps:        Section206AARateBps,
+		annualPreFA2025:     15000,
+		annualFA2025:        20000,
+		legacyStatutoryCode: "194H",
+		ita2025Code:         "393(1)-1006",
+	},
+	TDSSection194IPlant: {
+		rateBps:             200,
+		noPANRateBps:        Section206AARateBps,
+		annualPreFA2025:     240000,
+		singleFA2025:        50000,
+		annualFA2025:        0,
+		legacyStatutoryCode: "194I(a)",
+		ita2025Code:         "393(1)-1008",
+	},
+	TDSSection194ILandBuilding: {
+		rateBps:             1000,
+		noPANRateBps:        Section206AARateBps,
+		annualPreFA2025:     240000,
+		singleFA2025:        50000,
+		annualFA2025:        0,
+		legacyStatutoryCode: "194I(b)",
+		ita2025Code:         "393(1)-1009",
+	},
+	TDSSection194RBenefit: {
+		rateBps:             1000,
+		noPANRateBps:        Section206AARateBps,
+		annualPreFA2025:     20000,
+		annualFA2025:        20000,
+		legacyStatutoryCode: "194R",
+		ita2025Code:         "393(1)-1033",
+	},
+	TDSSection194QPurchase: {
+		rateBps:             10,
+		noPANRateBps:        Section206AA194OQRateBps,
+		annualPreFA2025:     5000000,
+		annualFA2025:        5000000,
+		legacyStatutoryCode: "194Q",
+		ita2025Code:         "393(1)-1031",
+	},
+	TDSSection194OECommerce: {
+		rateBps:             10,
+		noPANRateBps:        Section206AA194OQRateBps,
+		annualPreFA2025:     500000,
+		annualFA2025:        500000,
+		legacyStatutoryCode: "194O",
+		ita2025Code:         "393(1)-1035",
+	},
+}
+
 func lookupTDSSectionSpec(section TDSSection) (tdsSectionSpec, bool) {
-	switch section {
-	case TDSSection194CIndividual:
-		return tdsSectionSpec{
-			rateBps:             100,
-			noPANRateBps:        Section206AARateBps,
-			singlePreFA2025:     30000,
-			annualPreFA2025:     100000,
-			singleFA2025:        30000,
-			annualFA2025:        100000,
-			legacyStatutoryCode: "194C",
-			ita2025Code:         "393(1)-1023",
-		}, true
-	case TDSSection194COther:
-		return tdsSectionSpec{
-			rateBps:             200,
-			noPANRateBps:        Section206AARateBps,
-			singlePreFA2025:     30000,
-			annualPreFA2025:     100000,
-			singleFA2025:        30000,
-			annualFA2025:        100000,
-			legacyStatutoryCode: "194C",
-			ita2025Code:         "393(1)-1024",
-		}, true
-	case TDSSection194JTechnical:
-		return tdsSectionSpec{
-			rateBps:             200,
-			noPANRateBps:        Section206AARateBps,
-			annualPreFA2025:     30000,
-			annualFA2025:        50000,
-			legacyStatutoryCode: "194J(a)",
-			ita2025Code:         "393(1)-1026",
-		}, true
-	case TDSSection194JProfessional:
-		return tdsSectionSpec{
-			rateBps:             1000,
-			noPANRateBps:        Section206AARateBps,
-			annualPreFA2025:     30000,
-			annualFA2025:        50000,
-			legacyStatutoryCode: "194J(b)",
-			ita2025Code:         "393(1)-1027",
-		}, true
-	case TDSSection194HCommission:
-		return tdsSectionSpec{
-			rateBps:             200,
-			noPANRateBps:        Section206AARateBps,
-			annualPreFA2025:     15000,
-			annualFA2025:        20000,
-			legacyStatutoryCode: "194H",
-			ita2025Code:         "393(1)-1006",
-		}, true
-	case TDSSection194IPlant:
-		return tdsSectionSpec{
-			rateBps:             200,
-			noPANRateBps:        Section206AARateBps,
-			annualPreFA2025:     240000,
-			singleFA2025:        50000,
-			annualFA2025:        0,
-			legacyStatutoryCode: "194I(a)",
-			ita2025Code:         "393(1)-1008",
-		}, true
-	case TDSSection194ILandBuilding:
-		return tdsSectionSpec{
-			rateBps:             1000,
-			noPANRateBps:        Section206AARateBps,
-			annualPreFA2025:     240000,
-			singleFA2025:        50000,
-			annualFA2025:        0,
-			legacyStatutoryCode: "194I(b)",
-			ita2025Code:         "393(1)-1009",
-		}, true
-	case TDSSection194RBenefit:
-		return tdsSectionSpec{
-			rateBps:             1000,
-			noPANRateBps:        Section206AARateBps,
-			annualPreFA2025:     20000,
-			annualFA2025:        20000,
-			legacyStatutoryCode: "194R",
-			ita2025Code:         "393(1)-1033",
-		}, true
-	case TDSSection194QPurchase:
-		return tdsSectionSpec{
-			rateBps:             10,
-			noPANRateBps:        Section206AA194OQRateBps,
-			annualPreFA2025:     5000000,
-			annualFA2025:        5000000,
-			legacyStatutoryCode: "194Q",
-			ita2025Code:         "393(1)-1031",
-		}, true
-	case TDSSection194OECommerce:
-		return tdsSectionSpec{
-			rateBps:             10,
-			noPANRateBps:        Section206AA194OQRateBps,
-			annualPreFA2025:     500000,
-			annualFA2025:        500000,
-			legacyStatutoryCode: "194O",
-			ita2025Code:         "393(1)-1035",
-		}, true
-	default:
-		return tdsSectionSpec{}, false
-	}
+	spec, ok := tdsSectionSpecs[section]
+	return spec, ok
 }
 
 const bpsDenominator int64 = 10000
