@@ -458,9 +458,9 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `TaxRefForm10BE` | const | `taxref.go:70` |
 | `TaxReference` | struct | `taxref.go:75` |
 | `ErrUnknownTaxRefKey` | var | `taxref.go:89` |
-| `ActiveTaxAct` | func | `taxref.go:298` |
-| `ResolveTaxReference` | func | `taxref.go:310` |
-| `ListTaxReferences` | func | `taxref.go:342` |
+| `ActiveTaxAct` | func | `taxref.go:209` |
+| `ResolveTaxReference` | func | `taxref.go:221` |
+| `ListTaxReferences` | func | `taxref.go:253` |
 
 ### `tds.go` (24 symbols)
 

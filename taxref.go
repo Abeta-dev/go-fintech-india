@@ -117,176 +117,87 @@ var orderedTaxRefKeys = [...]TaxRefKey{
 	TaxRefTDS194R,
 }
 
+var taxRefSpecs = map[TaxRefKey]taxRefSpec{
+	TaxRefTDS192: {
+		section1961: "192", section2025: "392", form1961: "Form 24Q", form2025: "Form 138",
+		label1961: "Section 192", label2025: "Section 392", dual2025: "Section 392 (192 of the 1961 Act)",
+		description: "Tax deduction at source on salaries",
+	},
+	TaxRefTDS194C: {
+		section1961: "194C", section2025: "393", form1961: "Form 26Q", form2025: "Form 140",
+		label1961: "Section 194C", label2025: "Section 393", dual2025: "Section 393 (194C of the 1961 Act)",
+		description: "TDS on payments to contractors and sub-contractors",
+	},
+	TaxRefTDS194H: {
+		section1961: "194H", section2025: "393", form1961: "Form 26Q", form2025: "Form 140",
+		label1961: "Section 194H", label2025: "Section 393", dual2025: "Section 393 (194H of the 1961 Act)",
+		description: "TDS on commission or brokerage",
+	},
+	TaxRefTDS194I: {
+		section1961: "194I", section2025: "393", form1961: "Form 26Q", form2025: "Form 140",
+		label1961: "Section 194I", label2025: "Section 393", dual2025: "Section 393 (194I of the 1961 Act)",
+		description: "TDS on rent",
+	},
+	TaxRefTDS194J: {
+		section1961: "194J", section2025: "393", form1961: "Form 26Q", form2025: "Form 140",
+		label1961: "Section 194J", label2025: "Section 393", dual2025: "Section 393 (194J of the 1961 Act)",
+		description: "TDS on fees for professional or technical services",
+	},
+	TaxRefTDS194O: {
+		section1961: "194O", section2025: "393", form1961: "Form 26Q", form2025: "Form 140",
+		label1961: "Section 194O", label2025: "Section 393", dual2025: "Section 393 (194O of the 1961 Act)",
+		description: "TDS on e-commerce operator payments to participants",
+	},
+	TaxRefTDS194Q: {
+		section1961: "194Q", section2025: "393", form1961: "Form 26Q", form2025: "Form 140",
+		label1961: "Section 194Q", label2025: "Section 393", dual2025: "Section 393 (194Q of the 1961 Act)",
+		description: "TDS on purchase of goods",
+	},
+	TaxRefTDS194R: {
+		section1961: "194R", section2025: "393", form1961: "Form 26Q", form2025: "Form 140",
+		label1961: "Section 194R", label2025: "Section 393", dual2025: "Section 393 (194R of the 1961 Act)",
+		description: "TDS on benefit or perquisite arising from business or profession",
+	},
+	TaxRefSection80G: {
+		section1961: "80G", section2025: "133", form1961: "Form 10BE", form2025: "Form 114",
+		label1961: "Section 80G", label2025: "Section 133", dual2025: "Section 133 (80G of the 1961 Act)",
+		description: "Deduction in respect of donations to eligible funds and charitable institutions",
+	},
+	TaxRefSection11: {
+		section1961: "11", section2025: "334", form1961: "Form 10B", form2025: "Form 112",
+		label1961: "Section 11", label2025: "Section 334", dual2025: "Section 334 (11 of the 1961 Act)",
+		description: "Exemption of income from property held for charitable or religious purposes",
+	},
+	TaxRefSection12AB: {
+		section1961: "12AB", section2025: "332", form1961: "Form 10A/10AB", form2025: "Form 104/105",
+		label1961: "Section 12AB", label2025: "Section 332", dual2025: "Section 332 (12AB of the 1961 Act)",
+		description: "Registration of charitable trusts and registered non-profit organizations",
+	},
+	TaxRefForm24Q: {
+		section1961: "192", section2025: "392", form1961: "Form 24Q", form2025: "Form 138",
+		label1961: "Form 24Q", label2025: "Form 138", dual2025: "Form 138 (Form 24Q)",
+		description: "Quarterly statement of tax deducted at source on salaries",
+	},
+	TaxRefForm26Q: {
+		section1961: "200(3)", section2025: "397(3)", form1961: "Form 26Q", form2025: "Form 140",
+		label1961: "Form 26Q", label2025: "Form 140", dual2025: "Form 140 (Form 26Q)",
+		description: "Quarterly statement of tax deducted at source on non-salary payments",
+	},
+	TaxRefForm10BD: {
+		section1961: "80G(5)(viii)", section2025: "354", form1961: "Form 10BD", form2025: "Form 113",
+		label1961: "Form 10BD", label2025: "Form 113", dual2025: "Form 113 (Form 10BD)",
+		description: "Annual statement of donations received by eligible donee institutions",
+	},
+	TaxRefForm10BE: {
+		section1961: "80G(5)(ix)", section2025: "354", form1961: "Form 10BE", form2025: "Form 114",
+		label1961: "Form 10BE", label2025: "Form 114", dual2025: "Form 114 (Form 10BE)",
+		description: "Certificate of donation issued to donors for claiming tax deduction",
+	},
+}
+
 func lookupTaxRefSpec(key TaxRefKey) (taxRefSpec, bool) {
-	switch key {
-	case TaxRefTDS192:
-		return taxRefSpec{
-			section1961: "192",
-			section2025: "392",
-			form1961:    "Form 24Q",
-			form2025:    "Form 138",
-			label1961:   "Section 192",
-			label2025:   "Section 392",
-			dual2025:    "Section 392 (192 of the 1961 Act)",
-			description: "Tax deduction at source on salaries",
-		}, true
-	case TaxRefTDS194C:
-		return taxRefSpec{
-			section1961: "194C",
-			section2025: "393",
-			form1961:    "Form 26Q",
-			form2025:    "Form 140",
-			label1961:   "Section 194C",
-			label2025:   "Section 393",
-			dual2025:    "Section 393 (194C of the 1961 Act)",
-			description: "TDS on payments to contractors and sub-contractors",
-		}, true
-	case TaxRefTDS194H:
-		return taxRefSpec{
-			section1961: "194H",
-			section2025: "393",
-			form1961:    "Form 26Q",
-			form2025:    "Form 140",
-			label1961:   "Section 194H",
-			label2025:   "Section 393",
-			dual2025:    "Section 393 (194H of the 1961 Act)",
-			description: "TDS on commission or brokerage",
-		}, true
-	case TaxRefTDS194I:
-		return taxRefSpec{
-			section1961: "194I",
-			section2025: "393",
-			form1961:    "Form 26Q",
-			form2025:    "Form 140",
-			label1961:   "Section 194I",
-			label2025:   "Section 393",
-			dual2025:    "Section 393 (194I of the 1961 Act)",
-			description: "TDS on rent",
-		}, true
-	case TaxRefTDS194J:
-		return taxRefSpec{
-			section1961: "194J",
-			section2025: "393",
-			form1961:    "Form 26Q",
-			form2025:    "Form 140",
-			label1961:   "Section 194J",
-			label2025:   "Section 393",
-			dual2025:    "Section 393 (194J of the 1961 Act)",
-			description: "TDS on fees for professional or technical services",
-		}, true
-	case TaxRefTDS194O:
-		return taxRefSpec{
-			section1961: "194O",
-			section2025: "393",
-			form1961:    "Form 26Q",
-			form2025:    "Form 140",
-			label1961:   "Section 194O",
-			label2025:   "Section 393",
-			dual2025:    "Section 393 (194O of the 1961 Act)",
-			description: "TDS on e-commerce operator payments to participants",
-		}, true
-	case TaxRefTDS194Q:
-		return taxRefSpec{
-			section1961: "194Q",
-			section2025: "393",
-			form1961:    "Form 26Q",
-			form2025:    "Form 140",
-			label1961:   "Section 194Q",
-			label2025:   "Section 393",
-			dual2025:    "Section 393 (194Q of the 1961 Act)",
-			description: "TDS on purchase of goods",
-		}, true
-	case TaxRefTDS194R:
-		return taxRefSpec{
-			section1961: "194R",
-			section2025: "393",
-			form1961:    "Form 26Q",
-			form2025:    "Form 140",
-			label1961:   "Section 194R",
-			label2025:   "Section 393",
-			dual2025:    "Section 393 (194R of the 1961 Act)",
-			description: "TDS on benefit or perquisite arising from business or profession",
-		}, true
-	case TaxRefSection80G:
-		return taxRefSpec{
-			section1961: "80G",
-			section2025: "133",
-			form1961:    "Form 10BE",
-			form2025:    "Form 114",
-			label1961:   "Section 80G",
-			label2025:   "Section 133",
-			dual2025:    "Section 133 (80G of the 1961 Act)",
-			description: "Deduction in respect of donations to eligible funds and charitable institutions",
-		}, true
-	case TaxRefSection11:
-		return taxRefSpec{
-			section1961: "11",
-			section2025: "334",
-			form1961:    "Form 10B",
-			form2025:    "Form 112",
-			label1961:   "Section 11",
-			label2025:   "Section 334",
-			dual2025:    "Section 334 (11 of the 1961 Act)",
-			description: "Exemption of income from property held for charitable or religious purposes",
-		}, true
-	case TaxRefSection12AB:
-		return taxRefSpec{
-			section1961: "12AB",
-			section2025: "332",
-			form1961:    "Form 10A/10AB",
-			form2025:    "Form 104/105",
-			label1961:   "Section 12AB",
-			label2025:   "Section 332",
-			dual2025:    "Section 332 (12AB of the 1961 Act)",
-			description: "Registration of charitable trusts and registered non-profit organizations",
-		}, true
-	case TaxRefForm24Q:
-		return taxRefSpec{
-			section1961: "192",
-			section2025: "392",
-			form1961:    "Form 24Q",
-			form2025:    "Form 138",
-			label1961:   "Form 24Q",
-			label2025:   "Form 138",
-			dual2025:    "Form 138 (Form 24Q)",
-			description: "Quarterly statement of tax deducted at source on salaries",
-		}, true
-	case TaxRefForm26Q:
-		return taxRefSpec{
-			section1961: "200(3)",
-			section2025: "397(3)",
-			form1961:    "Form 26Q",
-			form2025:    "Form 140",
-			label1961:   "Form 26Q",
-			label2025:   "Form 140",
-			dual2025:    "Form 140 (Form 26Q)",
-			description: "Quarterly statement of tax deducted at source on non-salary payments",
-		}, true
-	case TaxRefForm10BD:
-		return taxRefSpec{
-			section1961: "80G(5)(viii)",
-			section2025: "354",
-			form1961:    "Form 10BD",
-			form2025:    "Form 113",
-			label1961:   "Form 10BD",
-			label2025:   "Form 113",
-			dual2025:    "Form 113 (Form 10BD)",
-			description: "Annual statement of donations received by eligible donee institutions",
-		}, true
-	case TaxRefForm10BE:
-		return taxRefSpec{
-			section1961: "80G(5)(ix)",
-			section2025: "354",
-			form1961:    "Form 10BE",
-			form2025:    "Form 114",
-			label1961:   "Form 10BE",
-			label2025:   "Form 114",
-			dual2025:    "Form 114 (Form 10BE)",
-			description: "Certificate of donation issued to donors for claiming tax deduction",
-		}, true
-	default:
-		return taxRefSpec{}, false
-	}
+	spec, ok := taxRefSpecs[key]
+	return spec, ok
 }
 
 func utcDateOnly(t time.Time) time.Time {
