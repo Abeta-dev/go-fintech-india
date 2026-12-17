@@ -1,8 +1,8 @@
-# End-to-End Execution Flows — `go-fintech-india` (`v0.9.0`)
+# End-to-End Execution Flows — `go-fintech-india` (`v0.10.0`)
 
 > **Step 3 of the Mandatory Grounding Order** (`AGENTS.md` -> `docs/ARCHITECTURE.md` -> **`docs/FLOWS.md`** -> `skills/*/SKILL.md` -> `docs/CODEGRAPH.md` -> targeted source reads only for verification).
 
-This document traces the six core execution flows across `github.com/abeta-dev/go-fintech-india` (`v0.9.0`, Go `1.26.0`) before reading raw source files.
+This document traces the seven core execution flows across `github.com/abeta-dev/go-fintech-india` (`v0.10.0`, Go `1.26.0`) before reading raw source files.
 
 ---
 
@@ -86,3 +86,11 @@ flowchart TD
 2. Estimate monthly Section 192 salary TDS (`CalculateTDS24Q` / `CalculateMonthlyTDS24Q`) across New and Old Tax Regimes (age brackets, non-annualized one-time bonuses, surcharge tiers with exact Surcharge Marginal Relief, YTD gross/tax projection, and Section 206AA 20% floor for missing/invalid PANs) and export CWE-1236 hardened Form 24Q CSV (`WriteTDS24QCSV` / `RenderTDS24QCSV`).
 3. Compute statutory gratuity (`CalculateGratuity` under Payment of Gratuity Act 1972 s.2A(2), s.4(2), s.4(1) proviso & Code on Social Security 2020 1-year fixed-term vesting) and statutory challan deadlines/late-deposit interest (`StatutoryChallanDueDate`, `CalculateSimpleAnnualInterest`, `CalculateTDS201Interest`).
 4. Construct balanced double-entry `TallyVoucher` ledgers (`Receipt`, `Payment`, `Journal`, `Contra`, `Sales`, `Purchase`, `Credit Note`, `Debit Note`) in exact `Money` paise and emit Tally Prime XML (`WriteTallyVouchersXML` / `RenderTallyVouchersXML`), rejecting unbalanced postings.
+
+---
+
+## 7. ITA 1961 ↔ ITA 2025 Concordance, Section 80G/133 Donations & Treasury Cash Runway Flow (`taxref.go`, `donation80g.go`, `runway.go`)
+
+1. `ActiveTaxAct(asOf)` and `ResolveTaxReference(key, asOf)` resolve any of the 15 direct-tax sections and forms (`TDS_192`..`TDS_194R`, `SECTION_80G`, `SECTION_11`, `SECTION_12AB`, `FORM_24Q`, `FORM_26Q`, `FORM_10BD`, `FORM_10BE`) in `0 allocs/op`, emitting 1961 Act labels before `2026-04-01` and Income-tax Act, 2025 / Income-tax Rules, 2026 active + dual cross-reference labels on/after `2026-04-01`.
+2. `EvaluateDonation80G(in)` validates positive `Money` amounts, supported `DonationPaymentMode`, optional `DonorPAN` via `ValidatePAN`, and 50%/100% rates (`5000`/`10000` bps), rejects cash donations strictly above `CashDonation80GLimit` (`₹2,000.00` / `200,000` paise via `IsCashDonationOver80GCap`), computes exact overflow-safe integer-paise deductions, and tags date-aware `SectionLabel`, `CertificateForm` (`Form 10BE` vs `Form 114`), and `StatementForm` (`Form 10BD` vs `Form 113`) via `ResolveTaxReference`.
+3. `CalculateCashRunway(in)` and `ProjectCashflow(in)` evaluate monthly burn, self-sustainability, exact hundredths-of-a-month runway (`RunwayMonths()`), 30-day banking-month `RunwayDays`, deterministic UTC `DepletionDate`, and 1–10 year Indian `FinancialYear` revenue/cost/surplus/fixed-cost-ratio compounding in pure signed overflow-checked `int64` paise arithmetic.
