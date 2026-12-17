@@ -1,6 +1,9 @@
 package fintechin
 
-import "errors"
+import (
+	"errors"
+	"math"
+)
 
 // SupplyType represents whether a GST supply is Intra-State (CGST + SGST) or Inter-State (IGST).
 type SupplyType string
@@ -24,8 +27,10 @@ const (
 var (
 	// ErrInvalidGSTRate indicates the GST rate in basis points is outside [0, 10000].
 	ErrInvalidGSTRate = errors.New("gst: rate in basis points must be between 0 and 10000")
-	// ErrNegativeTaxableAmount indicates the taxable amount in paise is negative.
+	// ErrNegativeTaxableAmount indicates the taxable or gross inclusive amount in paise is negative.
 	ErrNegativeTaxableAmount = errors.New("gst: taxable amount cannot be negative")
+	// ErrGSTAmountOverflow indicates that summing taxable amount and GST overflows int64 paise.
+	ErrGSTAmountOverflow = errors.New("gst: total invoice amount overflows int64 paise")
 )
 
 // GSTBreakdown holds the deterministic integer-paise GST tax split (CGST + SGST or IGST)
@@ -49,24 +54,67 @@ func IsValidGSTStateCode(code string) bool {
 	return ok
 }
 
+// CalculateGSTAmount computes the deterministic GST tax amount in exact integer paise
+// from a GST-exclusive taxable Money amount and a tax rate in basis points (e.g. GSTSlab18 = 1800)
+// without requiring seller/buyer GSTINs or state codes.
+//
+// Uses overflow-safe round-half-up arithmetic across the full [0, math.MaxInt64] paise range
+// with zero heap allocations.
+func CalculateGSTAmount(taxable Money, rateBps int64) (Money, error) {
+	if taxable.Paise() < 0 {
+		return Money{}, ErrNegativeTaxableAmount
+	}
+	if rateBps < 0 || rateBps > bpsDenominator {
+		return Money{}, ErrInvalidGSTRate
+	}
+	return NewMoney(mulDivBpsHalfUp(taxable.Paise(), rateBps)), nil
+}
+
+// CalculateTaxableFromInclusive extracts the GST-exclusive taxable value and GST tax component
+// from a GST-inclusive gross Money amount in exact integer paise per CGST Rule 35:
+//
+//	gst = round_half_up(gross * rateBps / (10000 + rateBps)), taxable = gross - gst.
+//
+// Uses overflow-safe quotient-remainder arithmetic across the full [0, math.MaxInt64] paise range,
+// executes with zero heap allocations, and guarantees exact conservation (taxable + gst == gross).
+func CalculateTaxableFromInclusive(gross Money, rateBps int64) (taxable Money, gst Money, err error) {
+	if gross.Paise() < 0 {
+		return Money{}, Money{}, ErrNegativeTaxableAmount
+	}
+	if rateBps < 0 || rateBps > bpsDenominator {
+		return Money{}, Money{}, ErrInvalidGSTRate
+	}
+
+	denom := bpsDenominator + rateBps
+	grossPaise := gross.Paise()
+	q := grossPaise / denom
+	r := grossPaise % denom
+	gstPaise := q*rateBps + (r*rateBps+denom/2)/denom
+
+	return NewMoney(grossPaise - gstPaise), NewMoney(gstPaise), nil
+}
+
 // CalculateGSTByState computes the GST tax breakdown (CGST + SGST for intra-state or IGST for inter-state)
 // from a taxable Money amount, a tax rate in basis points (e.g. GSTSlab18 = 1800 for 18%),
 // and 2-digit seller and buyer Indian GST state codes.
 //
-// Remainder paise on odd total tax amounts in intra-state supplies are assigned to SGST
-// so that CGST + SGST == TotalTax and TaxableAmount + TotalTax == TotalInvoiceAmount with zero paise drift.
+// Uses overflow-safe round-half-up arithmetic (returning ErrGSTAmountOverflow if TaxableAmount + TotalTax
+// would overflow int64 paise). Remainder paise on odd total tax amounts in intra-state supplies are
+// assigned to SGST so that CGST + SGST == TotalTax and TaxableAmount + TotalTax == TotalInvoiceAmount
+// with zero paise drift.
 func CalculateGSTByState(taxable Money, rateBps int64, sellerStateCode, buyerStateCode string) (GSTBreakdown, error) {
-	if taxable.Paise() < 0 {
-		return GSTBreakdown{}, ErrNegativeTaxableAmount
-	}
-	if rateBps < 0 || rateBps > 10000 {
-		return GSTBreakdown{}, ErrInvalidGSTRate
+	totalTax, err := CalculateGSTAmount(taxable, rateBps)
+	if err != nil {
+		return GSTBreakdown{}, err
 	}
 	if !IsValidGSTStateCode(sellerStateCode) || !IsValidGSTStateCode(buyerStateCode) {
 		return GSTBreakdown{}, ErrInvalidStateCode
 	}
 
-	totalTaxPaise := (taxable.Paise()*rateBps + 5000) / 10000
+	totalTaxPaise := totalTax.Paise()
+	if taxable.Paise() > math.MaxInt64-totalTaxPaise {
+		return GSTBreakdown{}, ErrGSTAmountOverflow
+	}
 
 	var (
 		supplyType SupplyType
@@ -93,7 +141,7 @@ func CalculateGSTByState(taxable Money, rateBps int64, sellerStateCode, buyerSta
 		CGST:               NewMoney(cgstPaise),
 		SGST:               NewMoney(sgstPaise),
 		IGST:               NewMoney(igstPaise),
-		TotalTax:           NewMoney(totalTaxPaise),
+		TotalTax:           totalTax,
 		TotalInvoiceAmount: NewMoney(taxable.Paise() + totalTaxPaise),
 	}, nil
 }

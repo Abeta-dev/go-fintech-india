@@ -10,8 +10,12 @@ type TDSSection string
 
 const (
 	// TDSSection194CIndividual is Section 194C for Individual/HUF contractors (1.00% = 100 bps).
+	// Under Income Tax Act, 2025 Section 393(1) Table Sl. No. 6(i) and Challan ITNS 281N / TRACES,
+	// this maps to payment code 393(1)-1023 (distinct from 1021, which is Section 194A interest).
 	TDSSection194CIndividual TDSSection = "194C_IND"
-	// TDSSection194COther is Section 194C for Company/Firm/other contractors (2.00% = 200 bps).
+	// TDSSection194COther is Section 194C for Company/Firm/LLP/other contractors (2.00% = 200 bps).
+	// Under Income Tax Act, 2025 Section 393(1) Table Sl. No. 6(i) and Challan ITNS 281N / TRACES,
+	// this maps to payment code 393(1)-1024 (distinct from 1021, which is Section 194A interest).
 	TDSSection194COther TDSSection = "194C_OTH"
 	// TDSSection194JTechnical is Section 194J for fees for technical services / royalty (2.00% = 200 bps).
 	TDSSection194JTechnical TDSSection = "194J_TECH"
@@ -52,6 +56,8 @@ var (
 	ErrTDSAmountOverflow = errors.New("tds: cumulative amount overflows int64 paise")
 	// ErrInvalidFinancialYear indicates the provided FinancialYear has a non-positive starting year.
 	ErrInvalidFinancialYear = errors.New("tds: financial year must be positive")
+	// ErrInvalidTDSRate indicates the TDS rate in basis points is outside [0, 10000].
+	ErrInvalidTDSRate = errors.New("tds: rate in basis points must be between 0 and 10000")
 )
 
 // TDSBreakdown holds the deterministic integer-paise TDS deduction and net payable amount.
@@ -229,12 +235,32 @@ func lookupTDSSectionSpec(section TDSSection) (tdsSectionSpec, bool) {
 	}
 }
 
+const bpsDenominator int64 = 10000
+
 // mulDivBpsHalfUp computes round_half_up(amount * rateBps / 10000) in exact signed int64
 // arithmetic without overflowing for any amount in [0, math.MaxInt64] and rateBps in [0, 10000].
 func mulDivBpsHalfUp(amount, rateBps int64) int64 {
-	q := amount / 10000
-	r := amount % 10000
-	return q*rateBps + (r*rateBps+5000)/10000
+	q := amount / bpsDenominator
+	r := amount % bpsDenominator
+	return q*rateBps + (r*rateBps+bpsDenominator/2)/bpsDenominator
+}
+
+// CalculateBaseTDS computes the deterministic TDS deduction in exact integer paise
+// from a GST-exclusive base Money amount and an explicit rate in basis points (100 bps = 1.00%),
+// without requiring a deductee PAN or statutory section lookup.
+//
+// Pair with TDSRateBps(section) for statutory base-rate estimation without Section 206AA
+// escalation, or pass a custom rate for Section 197 lower-deduction certificates.
+// Uses overflow-safe round-half-up arithmetic across the full [0, math.MaxInt64] paise range
+// with zero heap allocations.
+func CalculateBaseTDS(base Money, rateBps int64) (Money, error) {
+	if base.Paise() < 0 {
+		return Money{}, ErrNegativeTDSAmount
+	}
+	if rateBps < 0 || rateBps > bpsDenominator {
+		return Money{}, ErrInvalidTDSRate
+	}
+	return NewMoney(mulDivBpsHalfUp(base.Paise(), rateBps)), nil
 }
 
 // TDSRateBps returns the statutory base TDS rate in basis points (100 bps = 1.00%) for a TDSSection.
@@ -257,8 +283,10 @@ func TDSRateBps(section TDSSection) (int64, error) {
 //   - FY 2025-26 (fy.Year == 2025, Finance Act 2025): Updated thresholds for 194J (₹50,000/FY),
 //     194H (₹20,000/FY), and 194I (₹50,000 per month or part of a month; no annual aggregate limit).
 //   - FY 2026-27 onward (fy.Year >= 2026, Income Tax Act 2025): Unified Section 393(1) table
-//     with statutory 4-digit TRACES payment codes (e.g., 393(1)-1027 for 194J professional fees,
-//     393(1)-1033 for 194R business benefits/perquisites).
+//     with statutory 4-digit Challan ITNS 281N / TRACES payment codes (e.g., 393(1)-1023 for 194C
+//     Individual/HUF and 393(1)-1024 for 194C Others under Table Sl. No. 6(i) — distinct from 1021,
+//     which is Section 194A interest; 393(1)-1027 for 194J professional fees; 393(1)-1033 for 194R
+//     business benefits/perquisites).
 //
 // Note for Section 194O: the returned ₹5,00,000 AnnualAggregateLimit applies only to resident
 // Individual and HUF e-commerce participants who have furnished a valid PAN (Section 194O(2) /

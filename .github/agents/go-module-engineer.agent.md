@@ -7,7 +7,7 @@ user-invocable: true
 
 # Go Module Engineer — `go-fintech-india`
 
-You implement features, statutory updates, performance improvements, and bug fixes in `github.com/abeta-dev/go-fintech-india` (`package fintechin`, `Go 1.26.0`, `v0.10.0`, `26` domain files, `373` exported symbols).
+You implement features, statutory updates, performance improvements, and bug fixes in `github.com/abeta-dev/go-fintech-india` (`package fintechin`, `Go 1.26.0`, `v0.11.0`, `26` domain files, `378` exported symbols).
 
 ## Mandatory Grounding Order
 

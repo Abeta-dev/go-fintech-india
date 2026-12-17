@@ -1,9 +1,9 @@
 ---
 name: go-fintech-india-money-tax
-description: Exact integer-paise Money arithmetic, GST tax-split (CGST + SGST vs IGST), FY-aware statutory TDS calculator (194C-194R, Finance Act 2025, ITA 2025 Section 393(1), Section 206AA/397(2)), ITA 1961/2025 statutory section & form concordance, Section 80G/133 cash donation ceiling validator, exact-paise cash runway & multi-FY cashflow projections, Indian Lakh/Crore formatting, Rupee amount-in-words, Indian Financial Year (FY) & Advance Tax calendars, AR/AP invoice aging, EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance, and Tally Prime XML vouchers using github.com/abeta-dev/go-fintech-india (v0.10.0).
+description: Exact integer-paise Money arithmetic, overflow-safe GST tax-split & inclusive extraction (CalculateGSTAmount, CalculateTaxableFromInclusive, CGST + SGST vs IGST), stateless base TDS & FY-aware statutory TDS calculator (CalculateBaseTDS, 194C-194R, Finance Act 2025, ITA 2025 Section 393(1), Section 206AA/397(2)), ITA 1961/2025 statutory section & form concordance, Section 80G/133 cash donation ceiling validator, exact-paise cash runway & multi-FY cashflow projections, Indian Lakh/Crore formatting, Rupee amount-in-words, Indian Financial Year (FY) & Advance Tax calendars, AR/AP invoice aging, EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance, and Tally Prime XML vouchers using github.com/abeta-dev/go-fintech-india (v0.11.0).
 ---
 
-# `go-fintech-india-money-tax` Subskill (`v0.10.0`)
+# `go-fintech-india-money-tax` Subskill (`v0.11.0`)
 
 Import: `fintech "github.com/abeta-dev/go-fintech-india"`
 
@@ -31,19 +31,28 @@ parts, err := fintech.NewMoneyFromRupees(100).Split(3)
 alloc, err := fintech.NewMoneyFromRupees(1000).Allocate(50, 30, 20)
 ```
 
-### Deterministic GST Tax-Split (`CGST + SGST` vs `IGST`, `gst_tax.go`) & Statutory TDS (`tds.go`)
+### Overflow-Safe GST Tax-Split & Stateless Helpers (`gst_tax.go`) & Statutory / Base TDS (`tds.go`)
 ```go
-// 1. Intra-State (CGST + SGST with zero paise drift) vs Inter-State (IGST) by GSTIN or 2-digit State Code
+// 1. Stateless GST & CGST Rule 35 inclusive extraction (no synthetic state codes/GSTINs, 0 allocs/op)
+gstTax, err := fintech.CalculateGSTAmount(fintech.NewMoneyFromRupees(10000), fintech.GSTSlab18) // ₹1,800.00
+taxable, gstPart, err := fintech.CalculateTaxableFromInclusive(fintech.NewMoneyFromRupees(11800), fintech.GSTSlab18) // ₹10,000.00 + ₹1,800.00
+
+// 2. Intra-State (CGST + SGST with zero paise drift) vs Inter-State (IGST) by GSTIN or 2-digit State Code
 gst, err := fintech.CalculateGST(
 	fintech.NewMoneyFromRupees(10000),
 	fintech.GSTSlab18, // 1800 bps (18%)
 	"29AACCG0527D1Z0", // Seller: Karnataka (29)
 	"27AACCG0527D1Z4", // Buyer: Maharashtra (27) -> SupplyInterState (IGST)
 )
-// Or by 2-digit state codes directly:
+// Or by 2-digit state codes directly (returns ErrGSTAmountOverflow if TaxableAmount + TotalTax > math.MaxInt64):
 byState, err := fintech.CalculateGSTByState(fintech.NewMoneyFromRupees(10000), fintech.GSTSlab18, "29", "29")
 
-// 2. Statutory TDS Deduction & FY-Aware Thresholds (194C-194R, Finance Act 2025, ITA 2025 Sec 393(1), Sec 206AA/397(2))
+// 3. Stateless Base TDS (no synthetic PAN; composable with TDSRateBps or Section 197 LDC rates)
+rateBps, err := fintech.TDSRateBps(fintech.TDSSection194JProfessional)
+baseTDS, err := fintech.CalculateBaseTDS(fintech.NewMoneyFromRupees(50000), rateBps) // ₹5,000.00
+
+// 4. Statutory TDS Deduction & FY-Aware Thresholds (194C-194R, Finance Act 2025, ITA 2025 Sec 393(1), Sec 206AA/397(2))
+// Note: Section 194C Challan ITNS 281N / TRACES codes are 393(1)-1023 (Ind/HUF, 1%) and 393(1)-1024 (Others, 2%) — distinct from 1021 (Section 194A interest).
 tds, err := fintech.CalculateTDS(
 	fintech.NewMoneyFromRupees(50000),
 	fintech.TDSSection194JProfessional, // 1000 bps (10%), or 2000 bps (20%) if PAN invalid (500 bps / 5% for 194O/194Q)
@@ -59,7 +68,7 @@ withThreshold, err := fintech.CalculateTDSWithThreshold(
 	"ABCDE1234F",
 	fy26,
 )
-_ = rule
+_, _, _, _, _ = gstTax, taxable, gstPart, baseTDS, rule
 _ = withThreshold
 ```
 

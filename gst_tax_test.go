@@ -1,6 +1,18 @@
 package fintechin
 
-import "testing"
+import (
+	"errors"
+	"math"
+	"math/big"
+	"testing"
+)
+
+func bigRoundHalfUpDiv(num, mult, denom int64) int64 {
+	n := new(big.Int).Mul(big.NewInt(num), big.NewInt(mult))
+	n.Add(n, big.NewInt(denom/2))
+	n.Div(n, big.NewInt(denom))
+	return n.Int64()
+}
 
 func TestIsValidGSTStateCode(t *testing.T) {
 	validCodes := []string{
@@ -79,21 +91,178 @@ func TestCalculateGSTByState(t *testing.T) {
 		}
 	}
 
-	// 5. Validation failures
-	if _, err := CalculateGSTByState(NewMoney(-1), GSTSlab18, "29", "29"); err != ErrNegativeTaxableAmount {
+	// 5. Overflow safety for large amounts near math.MaxInt64 / 100 (previously overflowed int64 * rateBps)
+	largeTaxable := NewMoney(math.MaxInt64 / 100)
+	for _, slab := range []int64{GSTSlab5, GSTSlab12, GSTSlab18, GSTSlab28, 10000} {
+		wantTax := bigRoundHalfUpDiv(largeTaxable.Paise(), slab, 10000)
+
+		intraLarge, err := CalculateGSTByState(largeTaxable, slab, "29", "29")
+		if err != nil {
+			t.Fatalf("large intra slab %d unexpected error: %v", slab, err)
+		}
+		if intraLarge.TotalTax.Paise() != wantTax {
+			t.Errorf("large intra slab %d TotalTax=%d, want %d", slab, intraLarge.TotalTax.Paise(), wantTax)
+		}
+		if intraLarge.CGST.Add(intraLarge.SGST) != intraLarge.TotalTax {
+			t.Errorf("large intra slab %d CGST+SGST != TotalTax", slab)
+		}
+		if intraLarge.TotalInvoiceAmount.Paise() != largeTaxable.Paise()+wantTax {
+			t.Errorf("large intra slab %d TotalInvoiceAmount=%d, want %d", slab, intraLarge.TotalInvoiceAmount.Paise(), largeTaxable.Paise()+wantTax)
+		}
+
+		interLarge, err := CalculateGSTByState(largeTaxable, slab, "29", "27")
+		if err != nil {
+			t.Fatalf("large inter slab %d unexpected error: %v", slab, err)
+		}
+		if interLarge.IGST.Paise() != wantTax || interLarge.TotalInvoiceAmount.Paise() != largeTaxable.Paise()+wantTax {
+			t.Errorf("large inter slab %d mismatch: %+v", slab, interLarge)
+		}
+	}
+
+	// 6. math.MaxInt64 at 0% succeeds; math.MaxInt64 at positive rate fails closed with ErrGSTAmountOverflow
+	maxZero, err := CalculateGSTByState(NewMoney(math.MaxInt64), GSTSlab0, "29", "27")
+	if err != nil {
+		t.Fatalf("MaxInt64 @ 0%% unexpected error: %v", err)
+	}
+	if maxZero.TotalTax.Paise() != 0 || maxZero.TotalInvoiceAmount.Paise() != math.MaxInt64 {
+		t.Errorf("MaxInt64 @ 0%% unexpected breakdown: %+v", maxZero)
+	}
+	if _, err := CalculateGSTByState(NewMoney(math.MaxInt64), GSTSlab18, "29", "29"); !errors.Is(err, ErrGSTAmountOverflow) {
+		t.Errorf("MaxInt64 @ 18%% expected ErrGSTAmountOverflow, got %v", err)
+	}
+	if _, err := CalculateGSTByState(NewMoney(math.MaxInt64-10), GSTSlab18, "29", "27"); !errors.Is(err, ErrGSTAmountOverflow) {
+		t.Errorf("MaxInt64-10 @ 18%% expected ErrGSTAmountOverflow, got %v", err)
+	}
+
+	// 7. Validation failures
+	if _, err := CalculateGSTByState(NewMoney(-1), GSTSlab18, "29", "29"); !errors.Is(err, ErrNegativeTaxableAmount) {
 		t.Errorf("negative taxable expected ErrNegativeTaxableAmount, got %v", err)
 	}
-	if _, err := CalculateGSTByState(NewMoney(100), -1, "29", "29"); err != ErrInvalidGSTRate {
+	if _, err := CalculateGSTByState(NewMoney(100), -1, "29", "29"); !errors.Is(err, ErrInvalidGSTRate) {
 		t.Errorf("negative rate expected ErrInvalidGSTRate, got %v", err)
 	}
-	if _, err := CalculateGSTByState(NewMoney(100), 10001, "29", "29"); err != ErrInvalidGSTRate {
+	if _, err := CalculateGSTByState(NewMoney(100), 10001, "29", "29"); !errors.Is(err, ErrInvalidGSTRate) {
 		t.Errorf("rate > 10000 expected ErrInvalidGSTRate, got %v", err)
 	}
-	if _, err := CalculateGSTByState(NewMoney(100), GSTSlab18, "00", "29"); err != ErrInvalidStateCode {
+	if _, err := CalculateGSTByState(NewMoney(100), GSTSlab18, "00", "29"); !errors.Is(err, ErrInvalidStateCode) {
 		t.Errorf("invalid seller state expected ErrInvalidStateCode, got %v", err)
 	}
-	if _, err := CalculateGSTByState(NewMoney(100), GSTSlab18, "29", "98"); err != ErrInvalidStateCode {
+	if _, err := CalculateGSTByState(NewMoney(100), GSTSlab18, "29", "98"); !errors.Is(err, ErrInvalidStateCode) {
 		t.Errorf("invalid buyer state expected ErrInvalidStateCode, got %v", err)
+	}
+}
+
+func TestCalculateGSTAmount(t *testing.T) {
+	cases := []struct {
+		name    string
+		taxable Money
+		rateBps int64
+		want    int64
+	}{
+		{"zero amount @ 18%", NewMoney(0), GSTSlab18, 0},
+		{"₹1,000 @ 0%", NewMoneyFromRupees(1000), GSTSlab0, 0},
+		{"₹1,000 @ 5%", NewMoneyFromRupees(1000), GSTSlab5, 5000},
+		{"₹1,000 @ 12%", NewMoneyFromRupees(1000), GSTSlab12, 12000},
+		{"₹1,000 @ 18%", NewMoneyFromRupees(1000), GSTSlab18, 18000},
+		{"₹1,000 @ 28%", NewMoneyFromRupees(1000), GSTSlab28, 28000},
+		{"half-up rounds up (50 paise @ 1%)", NewMoney(50), 100, 1},
+		{"half-up rounds down (49 paise @ 1%)", NewMoney(49), 100, 0},
+		{"5 paise @ 18% rounds to 1 paisa", NewMoney(5), GSTSlab18, 1},
+		{"custom 3% jewellery slab (300 bps)", NewMoneyFromRupees(10000), 300, 30000},
+		{"100% rate boundary (10000 bps)", NewMoneyFromRupees(250), 10000, 25000},
+		{"large near MaxInt64/100 @ 18%", NewMoney(math.MaxInt64 / 100), GSTSlab18, bigRoundHalfUpDiv(math.MaxInt64/100, GSTSlab18, 10000)},
+		{"large near MaxInt64/100 @ 28%", NewMoney(math.MaxInt64 / 100), GSTSlab28, bigRoundHalfUpDiv(math.MaxInt64/100, GSTSlab28, 10000)},
+		{"MaxInt64 @ 18% overflow-safe", NewMoney(math.MaxInt64), GSTSlab18, bigRoundHalfUpDiv(math.MaxInt64, GSTSlab18, 10000)},
+		{"MaxInt64 @ 100% exact", NewMoney(math.MaxInt64), 10000, math.MaxInt64},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := CalculateGSTAmount(tc.taxable, tc.rateBps)
+			if err != nil {
+				t.Fatalf("CalculateGSTAmount(%d, %d) unexpected error: %v", tc.taxable.Paise(), tc.rateBps, err)
+			}
+			if got.Paise() != tc.want {
+				t.Errorf("CalculateGSTAmount(%d, %d) = %d, want %d", tc.taxable.Paise(), tc.rateBps, got.Paise(), tc.want)
+			}
+		})
+	}
+
+	if _, err := CalculateGSTAmount(NewMoney(-1), GSTSlab18); !errors.Is(err, ErrNegativeTaxableAmount) {
+		t.Errorf("negative taxable expected ErrNegativeTaxableAmount, got %v", err)
+	}
+	if _, err := CalculateGSTAmount(NewMoney(100), -1); !errors.Is(err, ErrInvalidGSTRate) {
+		t.Errorf("negative rate expected ErrInvalidGSTRate, got %v", err)
+	}
+	if _, err := CalculateGSTAmount(NewMoney(100), 10001); !errors.Is(err, ErrInvalidGSTRate) {
+		t.Errorf("rate > 10000 expected ErrInvalidGSTRate, got %v", err)
+	}
+}
+
+func TestCalculateTaxableFromInclusive(t *testing.T) {
+	cases := []struct {
+		name        string
+		gross       Money
+		rateBps     int64
+		wantTaxable int64
+		wantGST     int64
+	}{
+		{"zero gross @ 18%", NewMoney(0), GSTSlab18, 0, 0},
+		{"₹1,000 @ 0%", NewMoneyFromRupees(1000), GSTSlab0, 100000, 0},
+		{"₹105 @ 5% exact", NewMoneyFromRupees(105), GSTSlab5, 10000, 500},
+		{"₹112 @ 12% exact", NewMoneyFromRupees(112), GSTSlab12, 10000, 1200},
+		{"₹118 @ 18% exact", NewMoneyFromRupees(118), GSTSlab18, 10000, 1800},
+		{"₹128 @ 28% exact", NewMoneyFromRupees(128), GSTSlab28, 10000, 2800},
+		{"₹100 @ 18% CGST Rule 35", NewMoneyFromRupees(100), GSTSlab18, 8475, 1525},
+		{"1 paisa @ 100% exact half-up", NewMoney(1), 10000, 0, 1},
+		{"odd denominator 1 bps below half", NewMoney(5000), 1, 5000, 0},
+		{"odd denominator 1 bps above half", NewMoney(5001), 1, 5000, 1},
+		{
+			name:        "large near MaxInt64/100 @ 18%",
+			gross:       NewMoney(math.MaxInt64 / 100),
+			rateBps:     GSTSlab18,
+			wantTaxable: (math.MaxInt64 / 100) - bigRoundHalfUpDiv(math.MaxInt64/100, GSTSlab18, 10000+GSTSlab18),
+			wantGST:     bigRoundHalfUpDiv(math.MaxInt64/100, GSTSlab18, 10000+GSTSlab18),
+		},
+		{
+			name:        "MaxInt64 @ 18% overflow-safe",
+			gross:       NewMoney(math.MaxInt64),
+			rateBps:     GSTSlab18,
+			wantTaxable: math.MaxInt64 - bigRoundHalfUpDiv(math.MaxInt64, GSTSlab18, 10000+GSTSlab18),
+			wantGST:     bigRoundHalfUpDiv(math.MaxInt64, GSTSlab18, 10000+GSTSlab18),
+		},
+		{
+			name:        "MaxInt64 @ 100% overflow-safe",
+			gross:       NewMoney(math.MaxInt64),
+			rateBps:     10000,
+			wantTaxable: math.MaxInt64 - bigRoundHalfUpDiv(math.MaxInt64, 10000, 20000),
+			wantGST:     bigRoundHalfUpDiv(math.MaxInt64, 10000, 20000),
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			taxable, gst, err := CalculateTaxableFromInclusive(tc.gross, tc.rateBps)
+			if err != nil {
+				t.Fatalf("CalculateTaxableFromInclusive(%d, %d) unexpected error: %v", tc.gross.Paise(), tc.rateBps, err)
+			}
+			if taxable.Paise() != tc.wantTaxable || gst.Paise() != tc.wantGST {
+				t.Errorf("got taxable=%d gst=%d, want %d/%d", taxable.Paise(), gst.Paise(), tc.wantTaxable, tc.wantGST)
+			}
+			if taxable.Add(gst) != tc.gross {
+				t.Errorf("conservation violated: taxable(%d) + gst(%d) != gross(%d)", taxable.Paise(), gst.Paise(), tc.gross.Paise())
+			}
+		})
+	}
+
+	if _, _, err := CalculateTaxableFromInclusive(NewMoney(-1), GSTSlab18); !errors.Is(err, ErrNegativeTaxableAmount) {
+		t.Errorf("negative gross expected ErrNegativeTaxableAmount, got %v", err)
+	}
+	if _, _, err := CalculateTaxableFromInclusive(NewMoney(100), -1); !errors.Is(err, ErrInvalidGSTRate) {
+		t.Errorf("negative rate expected ErrInvalidGSTRate, got %v", err)
+	}
+	if _, _, err := CalculateTaxableFromInclusive(NewMoney(100), 10001); !errors.Is(err, ErrInvalidGSTRate) {
+		t.Errorf("rate > 10000 expected ErrInvalidGSTRate, got %v", err)
 	}
 }
 
@@ -138,6 +307,28 @@ func BenchmarkCalculateGST(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		if _, err := CalculateGST(taxable, GSTSlab18, seller, buyer); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkCalculateGSTAmount(b *testing.B) {
+	taxable := NewMoney(math.MaxInt64 / 100)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := CalculateGSTAmount(taxable, GSTSlab18); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkCalculateTaxableFromInclusive(b *testing.B) {
+	gross := NewMoneyFromRupees(118000)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, _, err := CalculateTaxableFromInclusive(gross, GSTSlab18); err != nil {
 			b.Fatal(err)
 		}
 	}

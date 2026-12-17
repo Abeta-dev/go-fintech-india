@@ -1,8 +1,8 @@
-# End-to-End Execution Flows — `go-fintech-india` (`v0.10.0`)
+# End-to-End Execution Flows — `go-fintech-india` (`v0.11.0`)
 
 > **Step 3 of the Mandatory Grounding Order** (`AGENTS.md` -> `docs/ARCHITECTURE.md` -> **`docs/FLOWS.md`** -> `skills/*/SKILL.md` -> `docs/CODEGRAPH.md` -> targeted source reads only for verification).
 
-This document traces the seven core execution flows across `github.com/abeta-dev/go-fintech-india` (`v0.10.0`, Go `1.26.0`) before reading raw source files.
+This document traces the seven core execution flows across `github.com/abeta-dev/go-fintech-india` (`v0.11.0`, Go `1.26.0`) before reading raw source files.
 
 ---
 
@@ -20,10 +20,12 @@ flowchart LR
 ```
 
 ### Flow Invariants
-- `CalculateGST` validates both 15-character GSTINs first, then delegates to `CalculateGSTByState`.
+- `CalculateGSTAmount(taxable, rateBps)` and `CalculateTaxableFromInclusive(gross, rateBps)` execute stateless GST addition and CGST Rule 35 inclusive-to-taxable extraction (`taxable + gst == gross`) in `0 allocs/op` with overflow-safe quotient-remainder `int64` arithmetic across `[0, math.MaxInt64]`, without requiring seller/buyer GSTINs or state codes.
+- `CalculateGST` validates both 15-character GSTINs first, then delegates to `CalculateGSTByState`, which reuses `CalculateGSTAmount` and fails closed with `ErrGSTAmountOverflow` if `TaxableAmount + TotalTax > math.MaxInt64`.
 - Intra-state odd-paisa GST totals split deterministically so `CGST + SGST == TotalTax` without rounding drift.
+- `CalculateBaseTDS(base, rateBps)` computes stateless half-up TDS in `0 allocs/op` across `[0, math.MaxInt64]` without requiring a deductee PAN (composable with `TDSRateBps(section)` or Section 197 lower-deduction certificate rates).
 - `CalculateTDS` and `CalculateTDSWithThreshold` inspect `deducteePAN` via `ValidatePAN` (and `EntityType` for Section `194O(2)` Individual/HUF ₹5,00,000 eligibility): an empty or invalid PAN automatically escalates withholding to `Section206AA194OQRateBps` (`500` bps / `5.0%`) for `194O`/`194Q` and `Section206AARateBps` (`2000` bps / `20.0%`) for all other sections (`194C`/`194J`/`194H`/`194I`/`194R`), setting `Section206AAApplied = true`.
-- `TDSThreshold(section, fy)` and `CalculateTDSWithThreshold(gross, priorFYTotal, section, pan, fy)` resolve Pre-FA 2025 (`< 2025`), Finance Act 2025 (`2025`: `194J` ₹50,000, `194H` ₹20,000, `194I` ₹50,000/month with no annual catch-up), and Income Tax Act 2025 (`>= 2026`) Section `393(1)` payment codes in `0 allocs/op` with overflow-proof `int64` arithmetic.
+- `TDSThreshold(section, fy)` and `CalculateTDSWithThreshold(gross, priorFYTotal, section, pan, fy)` resolve Pre-FA 2025 (`< 2025`), Finance Act 2025 (`2025`: `194J` ₹50,000, `194H` ₹20,000, `194I` ₹50,000/month with no annual catch-up), and Income Tax Act 2025 (`>= 2026`) Section `393(1)` Challan ITNS 281N / TRACES payment codes (`393(1)-1023` for `194C` Individual/HUF and `393(1)-1024` for `194C` Others under Table Sl. No. 6(i) — distinct from `1021` which is Section `194A` interest) in `0 allocs/op` with overflow-proof `int64` arithmetic.
 
 ---
 

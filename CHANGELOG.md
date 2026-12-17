@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-17
+
+Overflow-safe GST paise arithmetic across the full signed 64-bit range (`gst_tax.go`), stateless base-amount GST/inclusive-tax extraction and base TDS calculation primitives (`CalculateGSTAmount`, `CalculateTaxableFromInclusive`, `CalculateBaseTDS`), and verified Income-tax Act, 2025 Section `393(1)` / Challan ITNS 281N TRACES Section `194C` concordance documentation (`393(1)-1023` Individual/HUF vs `393(1)-1024` Others) — strictly in exact `int64` paise (`Money`) with `0 allocs/op` hot paths, `100.0%` statement coverage across 26 domain files (378 exported symbols), and zero external dependencies.
+
+### Added
+- `CalculateGSTAmount`, `CalculateTaxableFromInclusive`, `ErrGSTAmountOverflow`: Zero-allocation, overflow-safe stateless GST primitives in exact integer paise (`Money`): compute GST from a GST-exclusive taxable value and rate in basis points without requiring seller/buyer GSTINs or state codes (`CalculateGSTAmount`), extract GST-exclusive taxable value and tax component from a GST-inclusive gross amount per CGST Rule 35 with guaranteed conservation (`taxable + gst == gross`) (`CalculateTaxableFromInclusive`), and fail closed via `ErrGSTAmountOverflow` if `TaxableAmount + TotalTax` would exceed `math.MaxInt64` in `CalculateGSTByState` or `CalculateGST` (`gst_tax.go`).
+- `CalculateBaseTDS`, `ErrInvalidTDSRate`: Zero-allocation, overflow-safe stateless base TDS calculator in exact integer paise (`Money`) accepting a non-negative base amount and explicit rate in `[0, 10000]` basis points (composable with `TDSRateBps` for statutory base-rate estimation without fabricating a synthetic PAN, or usable with custom Section 197 lower-deduction certificate rates) (`tds.go`).
+
+### Fixed
+- `gst_tax.go`: Eliminated signed `int64` multiplication overflow in `CalculateGSTByState` (and `CalculateGST`) by replacing `(taxable.Paise()*rateBps + 5000) / 10000` with overflow-safe `mulDivBpsHalfUp` quotient-remainder arithmetic via `CalculateGSTAmount`, and added an explicit `ErrGSTAmountOverflow` guard when `taxable + totalTax` would exceed `math.MaxInt64` so large amounts near `math.MaxInt64 / 100` and above never silently wrap.
+
+### Documentation
+- Verified and documented Income-tax Act, 2025 Section `393(1)` Table Sl. No. 6(i) / Challan ITNS 281N TRACES payment code concordance for Section `194C` (`393(1)-1023` for Individual/HUF contractors at `1%` and `393(1)-1024` for Company/Firm/LLP/other contractors at `2%`, distinct from TRACES code `1021` which applies to Section `194A` interest) across `tds.go` and `taxref.go`.
+- Regenerated `docs/CODEGRAPH.md` across all 26 domain files (378 exported AST `file:line` symbol coordinates), updated `doc.go`, added runnable `ExampleCalculateGSTAmount`, `ExampleCalculateTaxableFromInclusive`, and `ExampleCalculateBaseTDS` in `example_test.go`, added `FuzzCalculateGST` (and extended `FuzzCalculateTDS`) in `fuzz_test.go`, and synchronized `AGENTS.md`, `README.md`, `SECURITY.md` (`0.11.x` Active / Current), `docs/ARCHITECTURE.md`, `docs/FLOWS.md`, `docs/VERSIONING.md`, `llms.txt`, `docs/llms.txt`, `skills/*/SKILL.md`, `.github/module-agents.json`, `.github/copilot-instructions.md`, `.github/agents/*.agent.md`, `.github/instructions/*.instructions.md`, `.github/workflows/issue-triage.yml`, `scripts/check_version.sh`, and `docs/index.html` to `v0.11.0`.
+
 ## [0.10.0] - 2026-12-16
 
 Income-tax Act, 1961 to Income-tax Act, 2025 / Income-tax Rules, 2026 statutory section and form concordance (`taxref.go`), Section 80G / Section 133 statutory cash donation ceiling & deduction eligibility validator (`donation80g.go`), and overflow-safe exact integer-paise treasury cash runway & multi-year Indian FY cashflow scenario projector (`runway.go`) — strictly in exact `int64` paise (`Money`) with `0 allocs/op` hot-path resolution, `100.0%` statement coverage across 26 domain files (373 exported symbols), and zero external dependencies.

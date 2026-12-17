@@ -332,6 +332,12 @@ func FuzzCalculateTDS(f *testing.F) {
 		gross := NewMoney(grossPaise)
 		prior := NewMoney(priorPaise)
 
+		if tds, err := CalculateBaseTDS(gross, int64(fyYear)); err == nil {
+			if tds.Paise() < 0 || tds.Paise() > grossPaise {
+				t.Fatalf("CalculateBaseTDS out of range: tds=%d gross=%d", tds.Paise(), grossPaise)
+			}
+		}
+
 		if res, err := CalculateTDS(gross, sec, pan); err == nil {
 			if res.TDSAmount.Paise() < 0 {
 				t.Fatalf("CalculateTDS returned negative TDS %d for gross=%d", res.TDSAmount.Paise(), grossPaise)
@@ -347,6 +353,49 @@ func FuzzCalculateTDS(f *testing.F) {
 			}
 			if res.NetPayable.Add(res.TDSAmount) != gross {
 				t.Fatalf("CalculateTDSWithThreshold accounting violation: net=%d + tds=%d != gross=%d", res.NetPayable.Paise(), res.TDSAmount.Paise(), grossPaise)
+			}
+		}
+	})
+}
+
+// FuzzCalculateGST fuzzes CalculateGSTAmount, CalculateTaxableFromInclusive, and CalculateGSTByState
+// across extreme int64 paise boundaries and basis-point rates, asserting zero panics, zero silent
+// int64 overflow, non-negative tax values, and exact accounting conservation.
+func FuzzCalculateGST(f *testing.F) {
+	f.Add(int64(0), int64(0))
+	f.Add(int64(100000), GSTSlab18)
+	f.Add(int64(118000), GSTSlab18)
+	f.Add(int64(math.MaxInt64/100), GSTSlab18)
+	f.Add(int64(math.MaxInt64/100), GSTSlab28)
+	f.Add(int64(math.MaxInt64), GSTSlab18)
+	f.Add(int64(math.MaxInt64), int64(10000))
+	f.Add(int64(-1), GSTSlab18)
+	f.Add(int64(100), int64(-1))
+	f.Add(int64(100), int64(10001))
+
+	f.Fuzz(func(t *testing.T, paise, rateBps int64) {
+		m := NewMoney(paise)
+
+		if tax, err := CalculateGSTAmount(m, rateBps); err == nil {
+			if tax.Paise() < 0 || tax.Paise() > paise {
+				t.Fatalf("CalculateGSTAmount out of bounds: tax=%d taxable=%d rate=%d", tax.Paise(), paise, rateBps)
+			}
+		}
+
+		if taxable, gst, err := CalculateTaxableFromInclusive(m, rateBps); err == nil {
+			if taxable.Paise() < 0 || gst.Paise() < 0 || taxable.Add(gst) != m {
+				t.Fatalf("CalculateTaxableFromInclusive conservation violation: taxable=%d gst=%d gross=%d", taxable.Paise(), gst.Paise(), paise)
+			}
+		}
+
+		if br, err := CalculateGSTByState(m, rateBps, "29", "29"); err == nil {
+			if br.TotalTax.Paise() < 0 || br.TotalInvoiceAmount.Paise() < paise || br.CGST.Add(br.SGST) != br.TotalTax {
+				t.Fatalf("CalculateGSTByState intra invariant violated: %+v", br)
+			}
+		}
+		if br, err := CalculateGSTByState(m, rateBps, "29", "27"); err == nil {
+			if br.IGST != br.TotalTax || br.TotalInvoiceAmount.Paise() < paise {
+				t.Fatalf("CalculateGSTByState inter invariant violated: %+v", br)
 			}
 		}
 	})

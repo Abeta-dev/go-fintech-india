@@ -361,6 +361,31 @@ func ExampleCalculateGSTByState() {
 	// Supply=INTRA_STATE CGST=90.00 SGST=90.00 TotalTax=180.00
 }
 
+func ExampleCalculateGSTAmount() {
+	tax, _ := fintechin.CalculateGSTAmount(fintechin.NewMoneyFromRupees(10000), fintechin.GSTSlab18)
+	fmt.Printf("GST @ 18%%: %s\n", tax)
+
+	// Output:
+	// GST @ 18%: 1800.00
+}
+
+func ExampleCalculateTaxableFromInclusive() {
+	taxable, gst, _ := fintechin.CalculateTaxableFromInclusive(fintechin.NewMoneyFromRupees(11800), fintechin.GSTSlab18)
+	fmt.Printf("Taxable=%s GST=%s Gross=%s\n", taxable, gst, taxable.Add(gst))
+
+	// Output:
+	// Taxable=10000.00 GST=1800.00 Gross=11800.00
+}
+
+func ExampleCalculateBaseTDS() {
+	rateBps, _ := fintechin.TDSRateBps(fintechin.TDSSection194JProfessional)
+	tds, _ := fintechin.CalculateBaseTDS(fintechin.NewMoneyFromRupees(50000), rateBps)
+	fmt.Printf("Base TDS @ %dbps: %s\n", rateBps, tds)
+
+	// Output:
+	// Base TDS @ 1000bps: 5000.00
+}
+
 func ExampleCalculateTDS() {
 	gross := fintechin.NewMoneyFromRupees(50000) // ₹50,000.00
 

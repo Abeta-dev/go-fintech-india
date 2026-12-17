@@ -909,6 +909,95 @@ func TestCalculateTDSWithThreshold(t *testing.T) {
 	}
 }
 
+func TestCalculateBaseTDS(t *testing.T) {
+	cases := []struct {
+		name    string
+		base    Money
+		rateBps int64
+		want    int64
+	}{
+		{"zero base @ 10%", NewMoney(0), 1000, 0},
+		{"₹50,000 @ 0%", NewMoneyFromRupees(50000), 0, 0},
+		{"₹50,000 @ 1% (194C Ind/HUF)", NewMoneyFromRupees(50000), 100, 50000},
+		{"₹50,000 @ 2% (194C Other / 194J Tech)", NewMoneyFromRupees(50000), 200, 100000},
+		{"₹50,000 @ 10% (194J Prof / 194R)", NewMoneyFromRupees(50000), 1000, 500000},
+		{"₹50,000 @ 2.5% (Section 197 LDC)", NewMoneyFromRupees(50000), 250, 125000},
+		{"half-up rounds up (500 paise @ 0.1%)", NewMoney(500), 10, 1},
+		{"half-up rounds down (499 paise @ 0.1%)", NewMoney(499), 10, 0},
+		{"100% rate boundary (10000 bps)", NewMoneyFromRupees(1000), 10000, 100000},
+		{"large near MaxInt64/100 @ 10%", NewMoney(math.MaxInt64 / 100), 1000, bigRoundHalfUpDiv(math.MaxInt64/100, 1000, 10000)},
+		{"MaxInt64 @ 20% overflow-safe", NewMoney(math.MaxInt64), Section206AARateBps, 1844674407370955161},
+		{"MaxInt64 @ 100% exact", NewMoney(math.MaxInt64), 10000, math.MaxInt64},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := CalculateBaseTDS(tc.base, tc.rateBps)
+			if err != nil {
+				t.Fatalf("CalculateBaseTDS(%d, %d) unexpected error: %v", tc.base.Paise(), tc.rateBps, err)
+			}
+			if got.Paise() != tc.want {
+				t.Errorf("CalculateBaseTDS(%d, %d) = %d, want %d", tc.base.Paise(), tc.rateBps, got.Paise(), tc.want)
+			}
+		})
+	}
+
+	// Verify composition with TDSRateBps matches CalculateTDS with a valid PAN across every statutory section.
+	validPAN := "ABCDE1234F"
+	sample := NewMoneyFromRupees(123456)
+	sections := []TDSSection{
+		TDSSection194CIndividual,
+		TDSSection194COther,
+		TDSSection194JTechnical,
+		TDSSection194JProfessional,
+		TDSSection194HCommission,
+		TDSSection194IPlant,
+		TDSSection194ILandBuilding,
+		TDSSection194RBenefit,
+		TDSSection194QPurchase,
+		TDSSection194OECommerce,
+	}
+	for _, sec := range sections {
+		rate, err := TDSRateBps(sec)
+		if err != nil {
+			t.Fatalf("TDSRateBps(%q) error: %v", sec, err)
+		}
+		baseTDS, err := CalculateBaseTDS(sample, rate)
+		if err != nil {
+			t.Fatalf("CalculateBaseTDS(%q) error: %v", sec, err)
+		}
+		fullTDS, err := CalculateTDS(sample, sec, validPAN)
+		if err != nil {
+			t.Fatalf("CalculateTDS(%q) error: %v", sec, err)
+		}
+		if baseTDS != fullTDS.TDSAmount {
+			t.Errorf("section %q mismatch: CalculateBaseTDS=%s != CalculateTDS=%s", sec, baseTDS, fullTDS.TDSAmount)
+		}
+	}
+
+	// Validation errors
+	if _, err := CalculateBaseTDS(NewMoney(-1), 1000); !errors.Is(err, ErrNegativeTDSAmount) {
+		t.Errorf("negative base expected ErrNegativeTDSAmount, got %v", err)
+	}
+	if _, err := CalculateBaseTDS(NewMoney(100), -1); !errors.Is(err, ErrInvalidTDSRate) {
+		t.Errorf("negative rate expected ErrInvalidTDSRate, got %v", err)
+	}
+	if _, err := CalculateBaseTDS(NewMoney(100), 10001); !errors.Is(err, ErrInvalidTDSRate) {
+		t.Errorf("rate > 10000 expected ErrInvalidTDSRate, got %v", err)
+	}
+}
+
+func BenchmarkCalculateBaseTDS(b *testing.B) {
+	base := NewMoneyFromRupees(100000)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := CalculateBaseTDS(base, 1000); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
 func BenchmarkCalculateTDS(b *testing.B) {
 	gross := NewMoneyFromRupees(100000)
 	pan := "ABCDE1234F"
