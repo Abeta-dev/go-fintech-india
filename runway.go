@@ -11,6 +11,7 @@ import (
 const (
 	runwayDaysPerMonth      int64 = 30
 	runwayMonthsScale       int64 = 100
+	runwayMaxRFC3339Year          = 9999
 	cashflowBpsDenominator  int64 = 10_000
 	cashflowMinGrowthBps    int64 = -cashflowBpsDenominator
 	cashflowMaxGrowthBps    int64 = math.MaxInt64 - cashflowBpsDenominator
@@ -131,7 +132,8 @@ func mulDivHalfUpSigned(num, mult, denom int64) (int64, bool) {
 
 // CalculateCashRunway computes exact integer-paise monthly gross outflow, monthly net burn,
 // self-sustainability status, runway duration (months and 30-day banking-month days), and
-// deterministic UTC calendar DepletionDate.
+// deterministic UTC calendar DepletionDate (left nil when AsOfDate is zero or when the
+// projected depletion date exceeds RFC 3339 calendar bounds [0000, 9999]).
 func CalculateCashRunway(in CashRunwayInput) (CashRunwayReport, error) {
 	liquid := in.LiquidCash.Paise()
 	inflow := in.MonthlyRecurringInflow.Paise()
@@ -179,7 +181,9 @@ func CalculateCashRunway(in CashRunwayInput) (CashRunwayReport, error) {
 	if !in.AsOfDate.IsZero() {
 		baseDate := time.Date(in.AsOfDate.Year(), in.AsOfDate.Month(), in.AsOfDate.Day(), 0, 0, 0, 0, time.UTC)
 		dep := baseDate.AddDate(0, 0, report.RunwayDays)
-		report.DepletionDate = &dep
+		if dep.Year() >= 0 && dep.Year() <= runwayMaxRFC3339Year {
+			report.DepletionDate = &dep
+		}
 	}
 
 	return report, nil

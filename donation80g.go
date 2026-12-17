@@ -73,6 +73,10 @@ var (
 	ErrInvalidDonationAmount = errors.New("donation80g: donation amount must be positive")
 	// ErrInvalidDonationMode indicates the provided DonationPaymentMode is unrecognized.
 	ErrInvalidDonationMode = errors.New("donation80g: unsupported donation payment mode")
+	// ErrInvalidDonationDate indicates the donation date is missing (zero time.Time).
+	ErrInvalidDonationDate = errors.New("donation80g: donation date is required")
+	// ErrInvalidDoneeURN indicates DoneeURN does not match the 16-character Form 10AC/10AD URN format (10-char PAN + 6 uppercase alphanumerics).
+	ErrInvalidDoneeURN = errors.New("donation80g: invalid donee URN format")
 	// ErrInvalidDeductionRate indicates DeductionRateBps is not 0 (default 5000 bps), 5000 bps, or 10000 bps.
 	ErrInvalidDeductionRate = errors.New("donation80g: deduction rate must be 0, 5000, or 10000 bps")
 )
@@ -94,6 +98,22 @@ func isValidDonationPaymentMode(mode DonationPaymentMode) bool {
 	}
 }
 
+func validateDoneeURN(urn string) error {
+	if len(urn) != 16 {
+		return ErrInvalidDoneeURN
+	}
+	if err := ValidatePAN(urn[:10]); err != nil {
+		return ErrInvalidDoneeURN
+	}
+	for i := 10; i < 16; i++ {
+		c := urn[i]
+		if (c < 'A' || c > 'Z') && (c < '0' || c > '9') {
+			return ErrInvalidDoneeURN
+		}
+	}
+	return nil
+}
+
 // IsCashDonationOver80GCap reports whether a donation exceeds the statutory ₹2,000.00 cash ceiling
 // under Section 80G(5D) of the Income-tax Act, 1961 and Section 133 of the Income-tax Act, 2025.
 // Cash donations of exactly ₹2,000.00 (200,000 paise) remain within the statutory limit.
@@ -108,8 +128,10 @@ func IsCashDonationOver80GCap(mode DonationPaymentMode, amount Money) bool {
 // Validation and calculation rules:
 //   - Amount must be strictly positive (ErrInvalidDonationAmount).
 //   - Mode must be a supported DonationPaymentMode (ErrInvalidDonationMode).
+//   - DonationDate must be non-zero (ErrInvalidDonationDate) so Income-tax Act, 1961 vs. 2025 routing is deterministic.
 //   - DeductionRateBps defaults to 5000 bps (50%) when 0 and accepts only 5000 or 10000 bps (ErrInvalidDeductionRate).
 //   - If DonorPAN is non-blank, it is validated via ValidatePAN.
+//   - If DoneeURN is non-blank, it is validated as a 16-character Form 10AC/10AD URN (10-char PAN + 6 uppercase alphanumerics, ErrInvalidDoneeURN).
 //   - Cash donations strictly above ₹2,000.00 return Eligible=false, CashCapExceeded=true, DeductionAmount=0.
 //   - Eligible deductions are computed in exact overflow-safe integer paise, with date-aware
 //     SectionLabel, CertificateForm (Form 10BE vs Form 114), and StatementForm (Form 10BD vs Form 113)
@@ -120,6 +142,9 @@ func EvaluateDonation80G(in Donation80GInput) (Donation80GResult, error) {
 	}
 	if !isValidDonationPaymentMode(in.Mode) {
 		return Donation80GResult{}, ErrInvalidDonationMode
+	}
+	if in.DonationDate.IsZero() {
+		return Donation80GResult{}, ErrInvalidDonationDate
 	}
 
 	rateBps := in.DeductionRateBps
@@ -133,6 +158,12 @@ func EvaluateDonation80G(in Donation80GInput) (Donation80GResult, error) {
 	if pan := strings.TrimSpace(in.DonorPAN); pan != "" {
 		if err := ValidatePAN(pan); err != nil {
 			return Donation80GResult{}, fmt.Errorf("donation80g: invalid donor PAN: %w", err)
+		}
+	}
+
+	if urn := strings.TrimSpace(in.DoneeURN); urn != "" {
+		if err := validateDoneeURN(urn); err != nil {
+			return Donation80GResult{}, err
 		}
 	}
 

@@ -3,6 +3,7 @@
 package fintechin
 
 import (
+	"encoding/json"
 	"errors"
 	"math"
 	"testing"
@@ -90,6 +91,26 @@ func TestCalculateCashRunway(t *testing.T) {
 		wantDep := time.Date(2026, time.May, 1, 0, 0, 0, 0, time.UTC)
 		if report.DepletionDate == nil || !report.DepletionDate.Equal(wantDep) {
 			t.Errorf("DepletionDate = %v, want %v", report.DepletionDate, wantDep)
+		}
+	})
+
+	t.Run("runway exceeding RFC 3339 year 9999 leaves DepletionDate nil for safe JSON marshaling", func(t *testing.T) {
+		report, err := CalculateCashRunway(CashRunwayInput{
+			LiquidCash:          NewMoney(100_000),
+			MonthlyFixedOutflow: NewMoney(1),
+			AsOfDate:            asOf,
+		})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if report.RunwayDays != 3_000_000 {
+			t.Errorf("RunwayDays = %d, want 3000000", report.RunwayDays)
+		}
+		if report.DepletionDate != nil {
+			t.Errorf("expected nil DepletionDate beyond year 9999, got %v", report.DepletionDate)
+		}
+		if _, err := json.Marshal(report); err != nil {
+			t.Errorf("json.Marshal(report) failed: %v", err)
 		}
 	})
 

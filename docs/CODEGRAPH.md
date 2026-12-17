@@ -11,7 +11,7 @@ This deterministic AST index maps every production package, internal/external de
 | **Module** | `github.com/abeta-dev/go-fintech-india` (`v0.10.0`) |
 | **Indexed Go Packages** | `1` (`1` Depth-0 internal leaf packages) |
 | **Domain Source Files** | `26` |
-| **Exported AST Symbols** | `371` (types, interfaces, structs, functions, methods, consts, vars) |
+| **Exported AST Symbols** | `373` (types, interfaces, structs, functions, methods, consts, vars) |
 | **Distinct External Packages Imported** | `0` |
 | **Local Semantic Graph (Optional)** | `graphify-out/GRAPH_REPORT.md` & `graphify-out/graph.json` (gitignored local cache) |
 
@@ -21,7 +21,7 @@ Zero third-party imports across the root package (`100%` Go standard library; ve
 
 | Package | DAG Depth | Internal Imports | External Imports | Stdlib Imports | Exported Symbols |
 | :--- | :---: | :--- | :--- | :---: | :---: |
-| `.` | 0 | _none_ | _stdlib only_ | 24 | 371 |
+| `.` | 0 | _none_ | _stdlib only_ | 24 | 373 |
 
 ## 3. Exported Symbol Coordinates (`file:line`)
 
@@ -102,7 +102,7 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `FormatINRSymbol` | func | `currency.go:129` |
 | `ParseINR` | func | `currency.go:138` |
 
-### `donation80g.go` (18 symbols)
+### `donation80g.go` (20 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
@@ -121,9 +121,11 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `Donation80GResult` | struct | `donation80g.go:60` |
 | `ErrInvalidDonationAmount` | var | `donation80g.go:73` |
 | `ErrInvalidDonationMode` | var | `donation80g.go:75` |
-| `ErrInvalidDeductionRate` | var | `donation80g.go:77` |
-| `IsCashDonationOver80GCap` | func | `donation80g.go:100` |
-| `EvaluateDonation80G` | func | `donation80g.go:117` |
+| `ErrInvalidDonationDate` | var | `donation80g.go:77` |
+| `ErrInvalidDoneeURN` | var | `donation80g.go:79` |
+| `ErrInvalidDeductionRate` | var | `donation80g.go:81` |
+| `IsCashDonationOver80GCap` | func | `donation80g.go:120` |
+| `EvaluateDonation80G` | func | `donation80g.go:139` |
 
 ### `fy.go` (14 symbols)
 
@@ -394,16 +396,16 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
-| `CashRunwayInput` | struct | `runway.go:22` |
-| `CashRunwayReport` | struct | `runway.go:34` |
-| `CashRunwayReport.RunwayMonths` | method | `runway.go:46` |
-| `CashflowScenarioInput` | struct | `runway.go:52` |
-| `CashflowYearProjection` | struct | `runway.go:65` |
-| `ErrInvalidRunwayInput` | var | `runway.go:78` |
-| `ErrInvalidHorizon` | var | `runway.go:80` |
-| `ErrProjectionOverflow` | var | `runway.go:82` |
-| `CalculateCashRunway` | func | `runway.go:135` |
-| `ProjectCashflow` | func | `runway.go:191` |
+| `CashRunwayInput` | struct | `runway.go:23` |
+| `CashRunwayReport` | struct | `runway.go:35` |
+| `CashRunwayReport.RunwayMonths` | method | `runway.go:47` |
+| `CashflowScenarioInput` | struct | `runway.go:53` |
+| `CashflowYearProjection` | struct | `runway.go:66` |
+| `ErrInvalidRunwayInput` | var | `runway.go:79` |
+| `ErrInvalidHorizon` | var | `runway.go:81` |
+| `ErrProjectionOverflow` | var | `runway.go:83` |
+| `CalculateCashRunway` | func | `runway.go:137` |
+| `ProjectCashflow` | func | `runway.go:195` |
 
 ### `tally_xml.go` (20 symbols)
 

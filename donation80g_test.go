@@ -199,9 +199,29 @@ func TestEvaluateDonation80GErrors(t *testing.T) {
 			wantErr: ErrInvalidPANLength,
 		},
 		{
+			name:    "zero donation date",
+			in:      Donation80GInput{Amount: NewMoneyFromRupees(1000), Mode: DonationModeUPI},
+			wantErr: ErrInvalidDonationDate,
+		},
+		{
 			name:    "invalid donor PAN format",
 			in:      Donation80GInput{Amount: NewMoneyFromRupees(1000), Mode: DonationModeUPI, DonationDate: validDate, DonorPAN: "12345ABCDE"},
 			wantErr: ErrInvalidPANFormat,
+		},
+		{
+			name:    "invalid donee URN length",
+			in:      Donation80GInput{Amount: NewMoneyFromRupees(1000), Mode: DonationModeUPI, DonationDate: validDate, DoneeURN: "AAATA1234E"},
+			wantErr: ErrInvalidDoneeURN,
+		},
+		{
+			name:    "invalid donee URN PAN prefix",
+			in:      Donation80GInput{Amount: NewMoneyFromRupees(1000), Mode: DonationModeUPI, DonationDate: validDate, DoneeURN: "12345ABCDE000001"},
+			wantErr: ErrInvalidDoneeURN,
+		},
+		{
+			name:    "invalid donee URN suffix",
+			in:      Donation80GInput{Amount: NewMoneyFromRupees(1000), Mode: DonationModeUPI, DonationDate: validDate, DoneeURN: "AAATA1234Ef20214"},
+			wantErr: ErrInvalidDoneeURN,
 		},
 	}
 
