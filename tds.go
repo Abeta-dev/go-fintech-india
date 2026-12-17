@@ -228,12 +228,19 @@ func lookupTDSSectionSpec(section TDSSection) (tdsSectionSpec, bool) {
 
 const bpsDenominator int64 = 10000
 
+// mulDivHalfUp computes round_half_up(amount * num / denom) in exact signed int64
+// arithmetic without overflowing for any amount in [0, math.MaxInt64], 0 <= num <= denom,
+// and denom > 0 where (denom-1)*num + denom/2 <= math.MaxInt64.
+func mulDivHalfUp(amount, num, denom int64) int64 {
+	q := amount / denom
+	r := amount % denom
+	return q*num + (r*num+denom/2)/denom
+}
+
 // mulDivBpsHalfUp computes round_half_up(amount * rateBps / 10000) in exact signed int64
 // arithmetic without overflowing for any amount in [0, math.MaxInt64] and rateBps in [0, 10000].
 func mulDivBpsHalfUp(amount, rateBps int64) int64 {
-	q := amount / bpsDenominator
-	r := amount % bpsDenominator
-	return q*rateBps + (r*rateBps+bpsDenominator/2)/bpsDenominator
+	return mulDivHalfUp(amount, rateBps, bpsDenominator)
 }
 
 // CalculateBaseTDS computes the deterministic TDS deduction in exact integer paise

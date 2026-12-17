@@ -650,7 +650,7 @@
             <strong>Dependencies:</strong> <span>0 external (Pure Go stdlib)</span>
           </div>
           <div class="status-pill" role="listitem">
-            <strong>Exported API:</strong> <span>378 verified symbols (26 domain files)</span>
+            <strong>Exported API:</strong> <span>382 verified symbols (26 domain files)</span>
           </div>
         </div>
 
@@ -681,12 +681,12 @@
               <tr>
                 <td><strong>Exact INR Paise Math</strong></td>
                 <td><code>Money</code>, <code>NewMoney</code>, <code>Split</code>, <code>Allocate</code></td>
-                <td>Stores currency as <code>int64</code> paise (1 INR = 100 paise). Hare-Niemeyer proportional allocation guarantees sum of parts equals total with zero remainder loss.</td>
+                <td>Stores currency as <code>int64</code> paise (1 INR = 100 paise). Overflow-safe Hare-Niemeyer proportional allocation across <code>[math.MinInt64, math.MaxInt64]</code> guarantees sum of parts equals total with zero remainder loss.</td>
               </tr>
               <tr>
                 <td><strong>GST Tax-Split &amp; FY-Aware Statutory TDS</strong></td>
-                <td><code>CalculateGSTAmount</code>, <code>CalculateTaxableFromInclusive</code>, <code>CalculateGST</code>, <code>CalculateGSTByState</code>, <code>CalculateBaseTDS</code>, <code>CalculateTDS</code>, <code>CalculateTDSWithThreshold</code>, <code>TDSThreshold</code>, <code>TDSSection194RBenefit</code></td>
-                <td>Overflow-safe stateless GST &amp; CGST Rule 35 inclusive extraction, deterministic intra-state (<code>CGST + SGST</code> with zero paise drift) vs inter-state (<code>IGST</code>) tax splits, stateless base TDS, and statutory TDS sections (<code>194C</code>, <code>194J</code>, <code>194H</code>, <code>194I</code>, <code>194R</code>, <code>194Q</code>, <code>194O</code>) with Finance Act 2025 / Income Tax Act 2025 Section <code>393(1)</code> Challan ITNS 281N thresholds and Section 206AA / 397(2) escalation (<code>20%</code> general, <code>5%</code> for <code>194O</code>/<code>194Q</code>).</td>
+                <td><code>CalculateGSTAmount</code>, <code>CalculateTaxableFromInclusive</code>, <code>CalculateGSTFromInclusiveByState</code>, <code>CalculateGSTFromInclusive</code>, <code>CalculateGST</code>, <code>CalculateGSTByState</code>, <code>GSTSlab025</code>, <code>GSTSlab3</code>, <code>CalculateBaseTDS</code>, <code>CalculateTDS</code>, <code>CalculateTDSWithThreshold</code>, <code>TDSThreshold</code>, <code>TDSSection194RBenefit</code></td>
+                <td>Overflow-safe stateless GST &amp; CGST Rule 35 inclusive extraction/state-split (all 7 statutory slabs incl. <code>0.25%</code> &amp; <code>3%</code>), deterministic intra-state (<code>CGST + SGST</code> with zero ±1 paisa drift) vs inter-state (<code>IGST</code>) tax splits, stateless base TDS, and statutory TDS sections (<code>194C</code>, <code>194J</code>, <code>194H</code>, <code>194I</code>, <code>194R</code>, <code>194Q</code>, <code>194O</code>) with Finance Act 2025 / Income Tax Act 2025 Section <code>393(1)</code> Challan ITNS 281N thresholds and Section 206AA / 397(2) escalation (<code>20%</code> general, <code>5%</code> for <code>194O</code>/<code>194Q</code>).</td>
               </tr>
               <tr>
                 <td><strong>Lakhs/Crores &amp; Legal Words</strong></td>
@@ -969,12 +969,12 @@ func main() {
               <tr>
                 <td><code>go-fintech-india</code></td>
                 <td><code>skills/go-fintech-india/SKILL.md</code></td>
-                <td>Umbrella router for all 378 exported symbols across 26 domain files, zero-dependency rules, and verification gates.</td>
+                <td>Umbrella router for all 382 exported symbols across 26 domain files, zero-dependency rules, and verification gates.</td>
               </tr>
               <tr>
                 <td><code>go-fintech-india-money-tax</code></td>
                 <td><code>skills/go-fintech-india-money-tax/SKILL.md</code></td>
-                <td>Exact <code>int64</code> paise <code>Money</code>, <code>Split</code>, <code>Allocate</code>, <code>CalculateGSTAmount</code>, <code>CalculateTaxableFromInclusive</code>, <code>CalculateGST</code>, <code>CalculateBaseTDS</code>, <code>CalculateTDS</code>, <code>CalculateTDSWithThreshold</code>, <code>TDSThreshold</code>, <code>ResolveTaxReference</code>, <code>EvaluateDonation80G</code>, <code>CalculateCashRunway</code>, <code>ProjectCashflow</code>, <code>FormatINR</code>, <code>InWords</code>, <code>FinancialYear</code>, <code>AgingReport</code>, <code>CalculateEPFWithOptions</code>, <code>CalculateESICWithOptions</code>, <code>CalculateTDS24Q</code>, <code>CalculateGratuity</code>, <code>StatutoryChallanDueDate</code>, <code>CalculateTDS201Interest</code>, and <code>WriteTallyVouchersXML</code>.</td>
+                <td>Exact <code>int64</code> paise <code>Money</code>, <code>Split</code>, <code>Allocate</code>, <code>CalculateGSTAmount</code>, <code>CalculateTaxableFromInclusive</code>, <code>CalculateGSTFromInclusiveByState</code>, <code>CalculateGSTFromInclusive</code>, <code>CalculateGST</code>, <code>CalculateBaseTDS</code>, <code>CalculateTDS</code>, <code>CalculateTDSWithThreshold</code>, <code>TDSThreshold</code>, <code>ResolveTaxReference</code>, <code>EvaluateDonation80G</code>, <code>CalculateCashRunway</code>, <code>ProjectCashflow</code>, <code>FormatINR</code>, <code>InWords</code>, <code>FinancialYear</code>, <code>AgingReport</code>, <code>CalculateEPFWithOptions</code>, <code>CalculateESICWithOptions</code>, <code>CalculateTDS24Q</code>, <code>CalculateGratuity</code>, <code>StatutoryChallanDueDate</code>, <code>CalculateTDS201Interest</code>, and <code>WriteTallyVouchersXML</code>.</td>
               </tr>
               <tr>
                 <td><code>go-fintech-india-kyc-statutory</code></td>

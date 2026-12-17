@@ -79,8 +79,8 @@ func TestCalculateGSTByState(t *testing.T) {
 		t.Errorf("got TotalTax=%d TotalInvoiceAmount=%d, want 18000/118000", inter.TotalTax.Paise(), inter.TotalInvoiceAmount.Paise())
 	}
 
-	// 4. All standard slabs (0%, 5%, 12%, 18%, 28%) and 0 taxable amount
-	slabs := []int64{GSTSlab0, GSTSlab5, GSTSlab12, GSTSlab18, GSTSlab28}
+	// 4. All standard slabs (0%, 0.25%, 3%, 5%, 12%, 18%, 28%) and 0 taxable amount
+	slabs := []int64{GSTSlab0, GSTSlab025, GSTSlab3, GSTSlab5, GSTSlab12, GSTSlab18, GSTSlab28}
 	for _, slab := range slabs {
 		res, err := CalculateGSTByState(NewMoney(0), slab, "07", "07")
 		if err != nil {
@@ -161,6 +161,8 @@ func TestCalculateGSTAmount(t *testing.T) {
 	}{
 		{"zero amount @ 18%", NewMoney(0), GSTSlab18, 0},
 		{"₹1,000 @ 0%", NewMoneyFromRupees(1000), GSTSlab0, 0},
+		{"₹10,000 @ 0.25% (rough diamonds)", NewMoneyFromRupees(10000), GSTSlab025, 2500},
+		{"₹10,000 @ 3% (gold/bullion/jewellery)", NewMoneyFromRupees(10000), GSTSlab3, 30000},
 		{"₹1,000 @ 5%", NewMoneyFromRupees(1000), GSTSlab5, 5000},
 		{"₹1,000 @ 12%", NewMoneyFromRupees(1000), GSTSlab12, 12000},
 		{"₹1,000 @ 18%", NewMoneyFromRupees(1000), GSTSlab18, 18000},
@@ -168,7 +170,6 @@ func TestCalculateGSTAmount(t *testing.T) {
 		{"half-up rounds up (50 paise @ 1%)", NewMoney(50), 100, 1},
 		{"half-up rounds down (49 paise @ 1%)", NewMoney(49), 100, 0},
 		{"5 paise @ 18% rounds to 1 paisa", NewMoney(5), GSTSlab18, 1},
-		{"custom 3% jewellery slab (300 bps)", NewMoneyFromRupees(10000), 300, 30000},
 		{"100% rate boundary (10000 bps)", NewMoneyFromRupees(250), 10000, 25000},
 		{"large near MaxInt64/100 @ 18%", NewMoney(math.MaxInt64 / 100), GSTSlab18, bigRoundHalfUpDiv(math.MaxInt64/100, GSTSlab18, 10000)},
 		{"large near MaxInt64/100 @ 28%", NewMoney(math.MaxInt64 / 100), GSTSlab28, bigRoundHalfUpDiv(math.MaxInt64/100, GSTSlab28, 10000)},
@@ -209,6 +210,8 @@ func TestCalculateTaxableFromInclusive(t *testing.T) {
 	}{
 		{"zero gross @ 18%", NewMoney(0), GSTSlab18, 0, 0},
 		{"₹1,000 @ 0%", NewMoneyFromRupees(1000), GSTSlab0, 100000, 0},
+		{"₹100.25 @ 0.25% exact", NewMoney(10025), GSTSlab025, 10000, 25},
+		{"₹103 @ 3% exact", NewMoneyFromRupees(103), GSTSlab3, 10000, 300},
 		{"₹105 @ 5% exact", NewMoneyFromRupees(105), GSTSlab5, 10000, 500},
 		{"₹112 @ 12% exact", NewMoneyFromRupees(112), GSTSlab12, 10000, 1200},
 		{"₹118 @ 18% exact", NewMoneyFromRupees(118), GSTSlab18, 10000, 1800},
@@ -299,6 +302,124 @@ func TestCalculateGST(t *testing.T) {
 	}
 }
 
+func TestCalculateGSTFromInclusiveByState(t *testing.T) {
+	// 1. Intra-state even tax split (₹1,180.00 inclusive @ 18% in Karnataka "29" -> "29")
+	intra, err := CalculateGSTFromInclusiveByState(NewMoneyFromRupees(1180), GSTSlab18, "29", "29")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if intra.SupplyType != SupplyIntraState || intra.TaxableAmount.Paise() != 100000 ||
+		intra.CGST.Paise() != 9000 || intra.SGST.Paise() != 9000 || intra.IGST.Paise() != 0 ||
+		intra.TotalTax.Paise() != 18000 || intra.TotalInvoiceAmount.Paise() != 118000 {
+		t.Errorf("unexpected intra inclusive breakdown: %+v", intra)
+	}
+
+	// 2. Intra-state odd-paisa SGST split with zero ±1 paisa drift:
+	// ₹100.00 inclusive @ 18% -> Taxable=8475, TotalTax=1525 (odd) -> CGST=762, SGST=763, 8475+762+763==10000
+	oddIntra, err := CalculateGSTFromInclusiveByState(NewMoneyFromRupees(100), GSTSlab18, "27", "27")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if oddIntra.TaxableAmount.Paise() != 8475 || oddIntra.TotalTax.Paise() != 1525 ||
+		oddIntra.CGST.Paise() != 762 || oddIntra.SGST.Paise() != 763 || oddIntra.IGST.Paise() != 0 ||
+		oddIntra.TotalInvoiceAmount.Paise() != 10000 {
+		t.Errorf("odd intra inclusive split mismatch: %+v", oddIntra)
+	}
+	if oddIntra.TaxableAmount.Add(oddIntra.CGST).Add(oddIntra.SGST) != NewMoneyFromRupees(100) {
+		t.Errorf("conservation violated: Taxable + CGST + SGST != gross")
+	}
+
+	// 3. Inter-state inclusive split (₹100.00 @ 18% from "29" to "27")
+	inter, err := CalculateGSTFromInclusiveByState(NewMoneyFromRupees(100), GSTSlab18, "29", "27")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if inter.SupplyType != SupplyInterState || inter.TaxableAmount.Paise() != 8475 ||
+		inter.CGST.Paise() != 0 || inter.SGST.Paise() != 0 || inter.IGST.Paise() != 1525 ||
+		inter.TotalTax.Paise() != 1525 || inter.TotalInvoiceAmount.Paise() != 10000 {
+		t.Errorf("unexpected inter inclusive breakdown: %+v", inter)
+	}
+
+	// 4. All 7 statutory slabs + MaxInt64 overflow safety & exact conservation
+	slabs := []int64{GSTSlab0, GSTSlab025, GSTSlab3, GSTSlab5, GSTSlab12, GSTSlab18, GSTSlab28, 10000}
+	for _, slab := range slabs {
+		for _, gross := range []Money{NewMoney(0), NewMoney(1), NewMoney(99999), NewMoney(math.MaxInt64)} {
+			wantTax := bigRoundHalfUpDiv(gross.Paise(), slab, 10000+slab)
+			wantTaxable := gross.Paise() - wantTax
+
+			brIntra, err := CalculateGSTFromInclusiveByState(gross, slab, "29", "29")
+			if err != nil {
+				t.Fatalf("intra gross=%d slab=%d unexpected error: %v", gross.Paise(), slab, err)
+			}
+			if brIntra.TaxableAmount.Paise() != wantTaxable || brIntra.TotalTax.Paise() != wantTax ||
+				brIntra.CGST.Add(brIntra.SGST) != brIntra.TotalTax ||
+				brIntra.TaxableAmount.Add(brIntra.CGST).Add(brIntra.SGST) != gross ||
+				brIntra.TotalInvoiceAmount != gross {
+				t.Errorf("intra gross=%d slab=%d mismatch: %+v", gross.Paise(), slab, brIntra)
+			}
+
+			brInter, err := CalculateGSTFromInclusiveByState(gross, slab, "29", "27")
+			if err != nil {
+				t.Fatalf("inter gross=%d slab=%d unexpected error: %v", gross.Paise(), slab, err)
+			}
+			if brInter.TaxableAmount.Paise() != wantTaxable || brInter.IGST.Paise() != wantTax ||
+				brInter.TaxableAmount.Add(brInter.IGST) != gross || brInter.TotalInvoiceAmount != gross {
+				t.Errorf("inter gross=%d slab=%d mismatch: %+v", gross.Paise(), slab, brInter)
+			}
+		}
+	}
+
+	// 5. Validation error paths
+	if _, err := CalculateGSTFromInclusiveByState(NewMoney(-1), GSTSlab18, "29", "29"); !errors.Is(err, ErrNegativeTaxableAmount) {
+		t.Errorf("negative gross expected ErrNegativeTaxableAmount, got %v", err)
+	}
+	if _, err := CalculateGSTFromInclusiveByState(NewMoney(100), -1, "29", "29"); !errors.Is(err, ErrInvalidGSTRate) {
+		t.Errorf("negative rate expected ErrInvalidGSTRate, got %v", err)
+	}
+	if _, err := CalculateGSTFromInclusiveByState(NewMoney(100), 10001, "29", "29"); !errors.Is(err, ErrInvalidGSTRate) {
+		t.Errorf("rate > 10000 expected ErrInvalidGSTRate, got %v", err)
+	}
+	if _, err := CalculateGSTFromInclusiveByState(NewMoney(100), GSTSlab18, "00", "29"); !errors.Is(err, ErrInvalidStateCode) {
+		t.Errorf("invalid seller state expected ErrInvalidStateCode, got %v", err)
+	}
+	if _, err := CalculateGSTFromInclusiveByState(NewMoney(100), GSTSlab18, "29", "98"); !errors.Is(err, ErrInvalidStateCode) {
+		t.Errorf("invalid buyer state expected ErrInvalidStateCode, got %v", err)
+	}
+}
+
+func TestCalculateGSTFromInclusive(t *testing.T) {
+	kaGSTIN := "29AACCG0527D1Z0"
+	mhGSTIN := "27AACCG0527D1Z4"
+
+	// Intra-state via full GSTINs with odd-paisa SGST split
+	intra, err := CalculateGSTFromInclusive(NewMoneyFromRupees(100), GSTSlab18, kaGSTIN, kaGSTIN)
+	if err != nil {
+		t.Fatalf("CalculateGSTFromInclusive intra error: %v", err)
+	}
+	if intra.SupplyType != SupplyIntraState || intra.TaxableAmount.Paise() != 8475 ||
+		intra.CGST.Paise() != 762 || intra.SGST.Paise() != 763 || intra.TotalInvoiceAmount.Paise() != 10000 {
+		t.Errorf("unexpected intra inclusive breakdown: %+v", intra)
+	}
+
+	// Inter-state via full GSTINs using GSTSlab3 (gold/bullion 3%)
+	inter, err := CalculateGSTFromInclusive(NewMoneyFromRupees(10300), GSTSlab3, kaGSTIN, mhGSTIN)
+	if err != nil {
+		t.Fatalf("CalculateGSTFromInclusive inter error: %v", err)
+	}
+	if inter.SupplyType != SupplyInterState || inter.TaxableAmount.Paise() != 1000000 ||
+		inter.IGST.Paise() != 30000 || inter.TotalInvoiceAmount.Paise() != 1030000 {
+		t.Errorf("unexpected inter inclusive breakdown: %+v", inter)
+	}
+
+	// Invalid seller / buyer GSTINs
+	if _, err := CalculateGSTFromInclusive(NewMoneyFromRupees(100), GSTSlab18, "INVALID", mhGSTIN); !errors.Is(err, ErrInvalidGSTINLength) {
+		t.Errorf("expected ErrInvalidGSTINLength for seller, got %v", err)
+	}
+	if _, err := CalculateGSTFromInclusive(NewMoneyFromRupees(100), GSTSlab18, kaGSTIN, "27AACCG0527D1Z0"); !errors.Is(err, ErrInvalidGSTINChecksum) {
+		t.Errorf("expected ErrInvalidGSTINChecksum for buyer, got %v", err)
+	}
+}
+
 func BenchmarkCalculateGST(b *testing.B) {
 	taxable := NewMoneyFromRupees(125000)
 	seller := "29AACCG0527D1Z0"
@@ -329,6 +450,30 @@ func BenchmarkCalculateTaxableFromInclusive(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		if _, _, err := CalculateTaxableFromInclusive(gross, GSTSlab18); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkCalculateGSTFromInclusiveByState(b *testing.B) {
+	gross := NewMoneyFromRupees(118000)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := CalculateGSTFromInclusiveByState(gross, GSTSlab18, "29", "29"); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkCalculateGSTFromInclusive(b *testing.B) {
+	gross := NewMoneyFromRupees(118000)
+	seller := "29AACCG0527D1Z0"
+	buyer := "27AACCG0527D1Z4"
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := CalculateGSTFromInclusive(gross, GSTSlab18, seller, buyer); err != nil {
 			b.Fatal(err)
 		}
 	}

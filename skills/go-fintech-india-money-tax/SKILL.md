@@ -1,6 +1,6 @@
 ---
 name: go-fintech-india-money-tax
-description: Exact integer-paise Money arithmetic, overflow-safe GST tax-split & inclusive extraction (CalculateGSTAmount, CalculateTaxableFromInclusive, CGST + SGST vs IGST), stateless base TDS & FY-aware statutory TDS calculator (CalculateBaseTDS, 194C-194R, Finance Act 2025, ITA 2025 Section 393(1), Section 206AA/397(2)), ITA 1961/2025 statutory section & form concordance, Section 80G/133 cash donation ceiling validator, exact-paise cash runway & multi-FY cashflow projections, Indian Lakh/Crore formatting, Rupee amount-in-words, Indian Financial Year (FY) & Advance Tax calendars, AR/AP invoice aging, EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance, and Tally Prime XML vouchers using github.com/abeta-dev/go-fintech-india (v0.11.0).
+description: Exact integer-paise Money arithmetic, overflow-safe GST tax-split & inclusive extraction/state-split (CalculateGSTAmount, CalculateTaxableFromInclusive, CalculateGSTFromInclusiveByState, CalculateGSTFromInclusive, GSTSlab025, GSTSlab3, CGST + SGST vs IGST), stateless base TDS & FY-aware statutory TDS calculator (CalculateBaseTDS, 194C-194R, Finance Act 2025, ITA 2025 Section 393(1), Section 206AA/397(2)), ITA 1961/2025 statutory section & form concordance, Section 80G/133 cash donation ceiling validator, exact-paise cash runway & multi-FY cashflow projections, Indian Lakh/Crore formatting, Rupee amount-in-words, Indian Financial Year (FY) & Advance Tax calendars, AR/AP invoice aging, EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance, and Tally Prime XML vouchers using github.com/abeta-dev/go-fintech-india (v0.11.0).
 ---
 
 # `go-fintech-india-money-tax` Subskill (`v0.11.0`)
@@ -33,9 +33,12 @@ alloc, err := fintech.NewMoneyFromRupees(1000).Allocate(50, 30, 20)
 
 ### Overflow-Safe GST Tax-Split & Stateless Helpers (`gst_tax.go`) & Statutory / Base TDS (`tds.go`)
 ```go
-// 1. Stateless GST & CGST Rule 35 inclusive extraction (no synthetic state codes/GSTINs, 0 allocs/op)
+// 1. Stateless GST & CGST Rule 35 inclusive extraction / state-split (0 allocs/op, zero ±1 paisa drift)
+// Standard slabs include GSTSlab0 (0%), GSTSlab025 (0.25%), GSTSlab3 (3%), GSTSlab5 (5%), GSTSlab12 (12%), GSTSlab18 (18%), GSTSlab28 (28%).
 gstTax, err := fintech.CalculateGSTAmount(fintech.NewMoneyFromRupees(10000), fintech.GSTSlab18) // ₹1,800.00
 taxable, gstPart, err := fintech.CalculateTaxableFromInclusive(fintech.NewMoneyFromRupees(11800), fintech.GSTSlab18) // ₹10,000.00 + ₹1,800.00
+inclByState, err := fintech.CalculateGSTFromInclusiveByState(fintech.NewMoneyFromRupees(100), fintech.GSTSlab18, "29", "29") // Taxable ₹84.75, CGST ₹7.62, SGST ₹7.63
+inclByGSTIN, err := fintech.CalculateGSTFromInclusive(fintech.NewMoneyFromRupees(10300), fintech.GSTSlab3, "29AACCG0527D1Z0", "27AACCG0527D1Z4") // IGST ₹300.00
 
 // 2. Intra-State (CGST + SGST with zero paise drift) vs Inter-State (IGST) by GSTIN or 2-digit State Code
 gst, err := fintech.CalculateGST(
@@ -68,7 +71,7 @@ withThreshold, err := fintech.CalculateTDSWithThreshold(
 	"ABCDE1234F",
 	fy26,
 )
-_, _, _, _, _ = gstTax, taxable, gstPart, baseTDS, rule
+_, _, _, _, _, _, _ = gstTax, taxable, gstPart, inclByState, inclByGSTIN, baseTDS, rule
 _ = withThreshold
 ```
 

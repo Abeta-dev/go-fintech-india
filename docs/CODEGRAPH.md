@@ -11,7 +11,7 @@ This deterministic AST index maps every production package, internal/external de
 | **Module** | `github.com/abeta-dev/go-fintech-india` (`v0.11.0`) |
 | **Indexed Go Packages** | `1` (`1` Depth-0 internal leaf packages) |
 | **Domain Source Files** | `26` |
-| **Exported AST Symbols** | `378` (types, interfaces, structs, functions, methods, consts, vars) |
+| **Exported AST Symbols** | `382` (types, interfaces, structs, functions, methods, consts, vars) |
 | **Distinct External Packages Imported** | `0` |
 | **Local Semantic Graph (Optional)** | `graphify-out/GRAPH_REPORT.md` & `graphify-out/graph.json` (gitignored local cache) |
 
@@ -21,7 +21,7 @@ Zero third-party imports across the root package (`100%` Go standard library; ve
 
 | Package | DAG Depth | Internal Imports | External Imports | Stdlib Imports | Exported Symbols |
 | :--- | :---: | :--- | :--- | :---: | :---: |
-| `.` | 0 | _none_ | _stdlib only_ | 24 | 378 |
+| `.` | 0 | _none_ | _stdlib only_ | 26 | 382 |
 
 ## 3. Exported Symbol Coordinates (`file:line`)
 
@@ -155,7 +155,7 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `GratuityBreakdown` | struct | `gratuity.go:33` |
 | `CalculateGratuity` | func | `gratuity.go:76` |
 
-### `gst_tax.go` (17 symbols)
+### `gst_tax.go` (21 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
@@ -163,19 +163,23 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `SupplyIntraState` | const | `gst_tax.go:13` |
 | `SupplyInterState` | const | `gst_tax.go:15` |
 | `GSTSlab0` | const | `gst_tax.go:20` |
-| `GSTSlab5` | const | `gst_tax.go:21` |
-| `GSTSlab12` | const | `gst_tax.go:22` |
-| `GSTSlab18` | const | `gst_tax.go:23` |
-| `GSTSlab28` | const | `gst_tax.go:24` |
-| `ErrInvalidGSTRate` | var | `gst_tax.go:29` |
-| `ErrNegativeTaxableAmount` | var | `gst_tax.go:31` |
-| `ErrGSTAmountOverflow` | var | `gst_tax.go:33` |
-| `GSTBreakdown` | struct | `gst_tax.go:38` |
-| `IsValidGSTStateCode` | func | `gst_tax.go:52` |
-| `CalculateGSTAmount` | func | `gst_tax.go:63` |
-| `CalculateTaxableFromInclusive` | func | `gst_tax.go:80` |
-| `CalculateGSTByState` | func | `gst_tax.go:105` |
-| `CalculateGST` | func | `gst_tax.go:151` |
+| `GSTSlab025` | const | `gst_tax.go:21` |
+| `GSTSlab3` | const | `gst_tax.go:22` |
+| `GSTSlab5` | const | `gst_tax.go:23` |
+| `GSTSlab12` | const | `gst_tax.go:24` |
+| `GSTSlab18` | const | `gst_tax.go:25` |
+| `GSTSlab28` | const | `gst_tax.go:26` |
+| `ErrInvalidGSTRate` | var | `gst_tax.go:31` |
+| `ErrNegativeTaxableAmount` | var | `gst_tax.go:33` |
+| `ErrGSTAmountOverflow` | var | `gst_tax.go:35` |
+| `GSTBreakdown` | struct | `gst_tax.go:40` |
+| `IsValidGSTStateCode` | func | `gst_tax.go:54` |
+| `CalculateGSTAmount` | func | `gst_tax.go:65` |
+| `CalculateTaxableFromInclusive` | func | `gst_tax.go:82` |
+| `CalculateGSTByState` | func | `gst_tax.go:142` |
+| `CalculateGSTFromInclusiveByState` | func | `gst_tax.go:164` |
+| `CalculateGST` | func | `gst_tax.go:178` |
+| `CalculateGSTFromInclusive` | func | `gst_tax.go:188` |
 
 ### `gstin.go` (11 symbols)
 
@@ -244,30 +248,30 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
-| `Money` | struct | `money.go:15` |
-| `NewMoney` | func | `money.go:20` |
-| `NewMoneyFromRupees` | func | `money.go:25` |
-| `NewMoneyFromFloat` | func | `money.go:31` |
-| `Money.Paise` | method | `money.go:36` |
-| `Money.Rupees` | method | `money.go:41` |
-| `Money.Float64` | method | `money.go:46` |
-| `Money.IsZero` | method | `money.go:51` |
-| `Money.IsPositive` | method | `money.go:56` |
-| `Money.IsNegative` | method | `money.go:61` |
-| `Money.Abs` | method | `money.go:66` |
-| `Money.Negate` | method | `money.go:74` |
-| `Money.Add` | method | `money.go:79` |
-| `Money.Sub` | method | `money.go:84` |
-| `Money.Mul` | method | `money.go:89` |
-| `Money.Split` | method | `money.go:95` |
-| `Money.Allocate` | method | `money.go:123` |
-| `Money.String` | method | `money.go:185` |
-| `Money.Value` | method | `money.go:196` |
-| `*Money.Scan` | method | `money.go:201` |
-| `Money.MarshalJSON` | method | `money.go:240` |
-| `*Money.UnmarshalJSON` | method | `money.go:251` |
-| `Money.MarshalText` | method | `money.go:323` |
-| `*Money.UnmarshalText` | method | `money.go:328` |
+| `Money` | struct | `money.go:16` |
+| `NewMoney` | func | `money.go:21` |
+| `NewMoneyFromRupees` | func | `money.go:28` |
+| `NewMoneyFromFloat` | func | `money.go:34` |
+| `Money.Paise` | method | `money.go:39` |
+| `Money.Rupees` | method | `money.go:44` |
+| `Money.Float64` | method | `money.go:49` |
+| `Money.IsZero` | method | `money.go:54` |
+| `Money.IsPositive` | method | `money.go:59` |
+| `Money.IsNegative` | method | `money.go:64` |
+| `Money.Abs` | method | `money.go:69` |
+| `Money.Negate` | method | `money.go:77` |
+| `Money.Add` | method | `money.go:82` |
+| `Money.Sub` | method | `money.go:87` |
+| `Money.Mul` | method | `money.go:92` |
+| `Money.Split` | method | `money.go:98` |
+| `Money.Allocate` | method | `money.go:163` |
+| `Money.String` | method | `money.go:236` |
+| `Money.Value` | method | `money.go:247` |
+| `*Money.Scan` | method | `money.go:252` |
+| `Money.MarshalJSON` | method | `money.go:291` |
+| `*Money.UnmarshalJSON` | method | `money.go:302` |
+| `Money.MarshalText` | method | `money.go:374` |
+| `*Money.UnmarshalText` | method | `money.go:379` |
 
 ### `pan.go` (30 symbols)
 
@@ -490,11 +494,11 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `TDSBreakdown` | struct | `tds.go:64` |
 | `TDSThresholdRule` | struct | `tds.go:77` |
 | `TDSThresholdBreakdown` | struct | `tds.go:86` |
-| `CalculateBaseTDS` | func | `tds.go:247` |
-| `TDSRateBps` | func | `tds.go:260` |
-| `TDSThreshold` | func | `tds.go:286` |
-| `CalculateTDS` | func | `tds.go:303` |
-| `CalculateTDSWithThreshold` | func | `tds.go:371` |
+| `CalculateBaseTDS` | func | `tds.go:254` |
+| `TDSRateBps` | func | `tds.go:267` |
+| `TDSThreshold` | func | `tds.go:293` |
+| `CalculateTDS` | func | `tds.go:310` |
+| `CalculateTDSWithThreshold` | func | `tds.go:378` |
 
 ### `upi.go` (13 symbols)
 

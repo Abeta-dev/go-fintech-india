@@ -20,7 +20,8 @@ flowchart LR
 ```
 
 ### Flow Invariants
-- `CalculateGSTAmount(taxable, rateBps)` and `CalculateTaxableFromInclusive(gross, rateBps)` execute stateless GST addition and CGST Rule 35 inclusive-to-taxable extraction (`taxable + gst == gross`) in `0 allocs/op` with overflow-safe quotient-remainder `int64` arithmetic across `[0, math.MaxInt64]`, without requiring seller/buyer GSTINs or state codes.
+- `CalculateGSTAmount(taxable, rateBps)` and `CalculateTaxableFromInclusive(gross, rateBps)` execute stateless GST addition and CGST Rule 35 inclusive-to-taxable extraction (`taxable + gst == gross`) in `0 allocs/op` with overflow-safe unified `mulDivHalfUp` quotient-remainder `int64` arithmetic across `[0, math.MaxInt64]`, without requiring seller/buyer GSTINs or state codes (covering all 7 statutory slabs including `GSTSlab025` 0.25% and `GSTSlab3` 3.00%).
+- `CalculateGSTFromInclusiveByState(gross, rateBps, sellerStateCode, buyerStateCode)` and `CalculateGSTFromInclusive(gross, rateBps, sellerGSTIN, buyerGSTIN)` extract taxable value + total GST per CGST Rule 35 and split intra-state `CGST + SGST` (odd paisa to `SGST`) or inter-state `IGST` in `0 allocs/op` so `TaxableAmount + CGST + SGST == TotalInvoiceAmount == gross` with zero ±1 paisa drift.
 - `CalculateGST` validates both 15-character GSTINs first, then delegates to `CalculateGSTByState`, which reuses `CalculateGSTAmount` and fails closed with `ErrGSTAmountOverflow` if `TaxableAmount + TotalTax > math.MaxInt64`.
 - Intra-state odd-paisa GST totals split deterministically so `CGST + SGST == TotalTax` without rounding drift.
 - `CalculateBaseTDS(base, rateBps)` computes stateless half-up TDS in `0 allocs/op` across `[0, math.MaxInt64]` without requiring a deductee PAN (composable with `TDSRateBps(section)` or Section 197 lower-deduction certificate rates).

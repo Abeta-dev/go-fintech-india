@@ -17,11 +17,13 @@ const (
 
 // Standard Indian GST tax rate slabs expressed in basis points (100 bps = 1.00%).
 const (
-	GSTSlab0  int64 = 0
-	GSTSlab5  int64 = 500
-	GSTSlab12 int64 = 1200
-	GSTSlab18 int64 = 1800
-	GSTSlab28 int64 = 2800
+	GSTSlab0   int64 = 0    // 0.00% exempt / nil-rated supplies
+	GSTSlab025 int64 = 25   // 0.25% rough diamonds & precious stones
+	GSTSlab3   int64 = 300  // 3.00% gold, silver, bullion & jewellery
+	GSTSlab5   int64 = 500  // 5.00% essential goods & services
+	GSTSlab12  int64 = 1200 // 12.00% standard lower slab
+	GSTSlab18  int64 = 1800 // 18.00% standard general slab
+	GSTSlab28  int64 = 2800 // 28.00% luxury / sin goods slab
 )
 
 var (
@@ -85,37 +87,12 @@ func CalculateTaxableFromInclusive(gross Money, rateBps int64) (taxable Money, g
 		return Money{}, Money{}, ErrInvalidGSTRate
 	}
 
-	denom := bpsDenominator + rateBps
 	grossPaise := gross.Paise()
-	q := grossPaise / denom
-	r := grossPaise % denom
-	gstPaise := q*rateBps + (r*rateBps+denom/2)/denom
-
+	gstPaise := mulDivHalfUp(grossPaise, rateBps, bpsDenominator+rateBps)
 	return NewMoney(grossPaise - gstPaise), NewMoney(gstPaise), nil
 }
 
-// CalculateGSTByState computes the GST tax breakdown (CGST + SGST for intra-state or IGST for inter-state)
-// from a taxable Money amount, a tax rate in basis points (e.g. GSTSlab18 = 1800 for 18%),
-// and 2-digit seller and buyer Indian GST state codes.
-//
-// Uses overflow-safe round-half-up arithmetic (returning ErrGSTAmountOverflow if TaxableAmount + TotalTax
-// would overflow int64 paise). Remainder paise on odd total tax amounts in intra-state supplies are
-// assigned to SGST so that CGST + SGST == TotalTax and TaxableAmount + TotalTax == TotalInvoiceAmount
-// with zero paise drift.
-func CalculateGSTByState(taxable Money, rateBps int64, sellerStateCode, buyerStateCode string) (GSTBreakdown, error) {
-	totalTax, err := CalculateGSTAmount(taxable, rateBps)
-	if err != nil {
-		return GSTBreakdown{}, err
-	}
-	if !IsValidGSTStateCode(sellerStateCode) || !IsValidGSTStateCode(buyerStateCode) {
-		return GSTBreakdown{}, ErrInvalidStateCode
-	}
-
-	totalTaxPaise := totalTax.Paise()
-	if taxable.Paise() > math.MaxInt64-totalTaxPaise {
-		return GSTBreakdown{}, ErrGSTAmountOverflow
-	}
-
+func buildGSTBreakdown(taxable, totalTax, totalInvoice Money, rateBps int64, sellerStateCode, buyerStateCode string) GSTBreakdown {
 	var (
 		supplyType SupplyType
 		cgstPaise  int64
@@ -123,6 +100,7 @@ func CalculateGSTByState(taxable Money, rateBps int64, sellerStateCode, buyerSta
 		igstPaise  int64
 	)
 
+	totalTaxPaise := totalTax.Paise()
 	if sellerStateCode == buyerStateCode {
 		supplyType = SupplyIntraState
 		cgstPaise = totalTaxPaise / 2
@@ -142,18 +120,74 @@ func CalculateGSTByState(taxable Money, rateBps int64, sellerStateCode, buyerSta
 		SGST:               NewMoney(sgstPaise),
 		IGST:               NewMoney(igstPaise),
 		TotalTax:           totalTax,
-		TotalInvoiceAmount: NewMoney(taxable.Paise() + totalTaxPaise),
-	}, nil
+		TotalInvoiceAmount: totalInvoice,
+	}
+}
+
+func validateGSTINPair(sellerGSTIN, buyerGSTIN string) error {
+	if err := ValidateGSTIN(sellerGSTIN); err != nil {
+		return err
+	}
+	return ValidateGSTIN(buyerGSTIN)
+}
+
+// CalculateGSTByState computes the GST tax breakdown (CGST + SGST for intra-state or IGST for inter-state)
+// from a taxable Money amount, a tax rate in basis points (e.g. GSTSlab18 = 1800 for 18%),
+// and 2-digit seller and buyer Indian GST state codes.
+//
+// Uses overflow-safe round-half-up arithmetic (returning ErrGSTAmountOverflow if TaxableAmount + TotalTax
+// would overflow int64 paise). Remainder paise on odd total tax amounts in intra-state supplies are
+// assigned to SGST so that CGST + SGST == TotalTax and TaxableAmount + TotalTax == TotalInvoiceAmount
+// with zero paise drift.
+func CalculateGSTByState(taxable Money, rateBps int64, sellerStateCode, buyerStateCode string) (GSTBreakdown, error) {
+	totalTax, err := CalculateGSTAmount(taxable, rateBps)
+	if err != nil {
+		return GSTBreakdown{}, err
+	}
+	if !IsValidGSTStateCode(sellerStateCode) || !IsValidGSTStateCode(buyerStateCode) {
+		return GSTBreakdown{}, ErrInvalidStateCode
+	}
+	if taxable.Paise() > math.MaxInt64-totalTax.Paise() {
+		return GSTBreakdown{}, ErrGSTAmountOverflow
+	}
+	return buildGSTBreakdown(taxable, totalTax, NewMoney(taxable.Paise()+totalTax.Paise()), rateBps, sellerStateCode, buyerStateCode), nil
+}
+
+// CalculateGSTFromInclusiveByState computes the GST tax breakdown (CGST + SGST for intra-state
+// or IGST for inter-state) from a GST-inclusive gross Money amount, a tax rate in basis points
+// (e.g. GSTSlab18 = 1800 for 18%), and 2-digit seller and buyer Indian GST state codes.
+//
+// Extracts the GST-exclusive taxable value and total GST per CGST Rule 35 via
+// CalculateTaxableFromInclusive and assigns any odd intra-state tax paisa to SGST so that
+// CGST + SGST == TotalTax and TaxableAmount + TotalTax == TotalInvoiceAmount == gross with
+// zero ±1 paisa drift across the full [0, math.MaxInt64] paise range and zero heap allocations.
+func CalculateGSTFromInclusiveByState(gross Money, rateBps int64, sellerStateCode, buyerStateCode string) (GSTBreakdown, error) {
+	taxable, totalTax, err := CalculateTaxableFromInclusive(gross, rateBps)
+	if err != nil {
+		return GSTBreakdown{}, err
+	}
+	if !IsValidGSTStateCode(sellerStateCode) || !IsValidGSTStateCode(buyerStateCode) {
+		return GSTBreakdown{}, ErrInvalidStateCode
+	}
+	return buildGSTBreakdown(taxable, totalTax, gross, rateBps, sellerStateCode, buyerStateCode), nil
 }
 
 // CalculateGST validates both sellerGSTIN and buyerGSTIN (including Mod-36 checksums)
-// and computes the deterministic intra-state (CGST + SGST) or inter-state (IGST) tax breakdown.
+// and computes the deterministic intra-state (CGST + SGST) or inter-state (IGST) tax breakdown
+// from a GST-exclusive taxable Money amount.
 func CalculateGST(taxable Money, rateBps int64, sellerGSTIN, buyerGSTIN string) (GSTBreakdown, error) {
-	if err := ValidateGSTIN(sellerGSTIN); err != nil {
-		return GSTBreakdown{}, err
-	}
-	if err := ValidateGSTIN(buyerGSTIN); err != nil {
+	if err := validateGSTINPair(sellerGSTIN, buyerGSTIN); err != nil {
 		return GSTBreakdown{}, err
 	}
 	return CalculateGSTByState(taxable, rateBps, StateCode(sellerGSTIN), StateCode(buyerGSTIN))
+}
+
+// CalculateGSTFromInclusive validates both sellerGSTIN and buyerGSTIN (including Mod-36 checksums)
+// and computes the deterministic intra-state (CGST + SGST) or inter-state (IGST) tax breakdown
+// from a GST-inclusive gross Money amount per CGST Rule 35 with zero ±1 paisa drift.
+func CalculateGSTFromInclusive(gross Money, rateBps int64, sellerGSTIN, buyerGSTIN string) (GSTBreakdown, error) {
+	if err := validateGSTINPair(sellerGSTIN, buyerGSTIN); err != nil {
+		return GSTBreakdown{}, err
+	}
+	return CalculateGSTFromInclusiveByState(gross, rateBps, StateCode(sellerGSTIN), StateCode(buyerGSTIN))
 }

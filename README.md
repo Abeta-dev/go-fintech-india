@@ -32,7 +32,7 @@ Engineered with pure Go standard library primitives, zero heap allocations on ve
   - **NPCI UPI Payments**: VPA validation, PSP handle verification, and UPI Intent / QR code URI generator and parser.
   - **Bank Account & Mobile**: RBI account masking, DoT 10-digit mobile verification, and international E.164 standardization (`+91`).
 - 📅 **Statutory Accounting, GST Tax-Split & TDS Schedules**:
-  - Overflow-safe deterministic GST tax-split & stateless helpers (`CalculateGST`, `CalculateGSTByState`, `CalculateGSTAmount`, `CalculateTaxableFromInclusive` per CGST Rule 35) resolving intra-state (`CGST + SGST` with zero paise drift) vs inter-state (`IGST`) supplies across all 38 State/UT/GSTN codes (`01`–`38`, `97`, `99`).
+  - Overflow-safe deterministic GST tax-split & stateless/inclusive helpers (`CalculateGST`, `CalculateGSTByState`, `CalculateGSTAmount`, `CalculateTaxableFromInclusive`, `CalculateGSTFromInclusiveByState`, `CalculateGSTFromInclusive`, `GSTSlab025`, `GSTSlab3` per CGST Rule 35) resolving intra-state (`CGST + SGST` with zero paise drift) vs inter-state (`IGST`) supplies across all 38 State/UT/GSTN codes (`01`–`38`, `97`, `99`).
   - Statutory Income Tax TDS section, stateless base TDS, & FY-aware threshold calculator (`CalculateBaseTDS`, `CalculateTDS`, `CalculateTDSWithThreshold`, `TDSThreshold`, `TDSRateBps`) covering Sections `194C`, `194J`, `194H`, `194I`, `194R`, `194Q`, `194O` across Pre-FA 2025, Finance Act 2025 (FY 2025-26), and Income Tax Act 2025 Section `393(1)` Challan ITNS 281N payment codes (FY 2026-27+, including `393(1)-1023`/`1024` for `194C`) with automatic Section 206AA / Section 397(2) higher withholding (`20%` general, `5%` for `194O`/`194Q`) when the deductee PAN is missing or invalid.
   - Income-tax Act, 1961 ↔ Income-tax Act, 2025 / Income-tax Rules, 2026 statutory concordance (`ActiveTaxAct`, `ResolveTaxReference`, `ListTaxReferences`) with zero-allocation date-aware active labels and dual cross-reference labels (`Section 393 (194C of the 1961 Act)`, `Form 140 (Form 26Q)`, `Form 114 (Form 10BE)`).
   - Section 80G(5D) / Section 133 statutory cash donation ceiling enforcement (`CashDonation80GLimit` ₹2,000.00, `IsCashDonationOver80GCap`, `EvaluateDonation80G`) with optional donor PAN verification, exact integer-paise 50%/100% deductions, and date-aware Form 10BE/114 & Form 10BD/113 tags.
@@ -342,10 +342,12 @@ func main() {
 		gst.SupplyType, gst.CGST, gst.SGST, gst.TotalInvoiceAmount)
 	// Output: GST (INTRA_STATE): CGST=900.00, SGST=900.00, Total=11800.00
 
-	// Stateless GST & CGST Rule 35 inclusive extraction (zero state/GSTIN boilerplate, 0 allocs/op)
+	// Stateless GST & CGST Rule 35 inclusive extraction / inclusive state-split (0 allocs/op, zero ±1 paisa drift)
 	gstOnly, _ := fintechin.CalculateGSTAmount(taxable, fintechin.GSTSlab18)
 	baseVal, extractedGST, _ := fintechin.CalculateTaxableFromInclusive(fintechin.NewMoneyFromRupees(11800), fintechin.GSTSlab18)
-	fmt.Printf("Stateless GST=%s | Inclusive -> Taxable=%s GST=%s\n", gstOnly, baseVal, extractedGST)
+	inclSplit, _ := fintechin.CalculateGSTFromInclusiveByState(fintechin.NewMoneyFromRupees(100), fintechin.GSTSlab18, "29", "29")
+	fmt.Printf("Stateless GST=%s | Inclusive -> Taxable=%s GST=%s | InclSplit CGST=%s SGST=%s\n",
+		gstOnly, baseVal, extractedGST, inclSplit.CGST, inclSplit.SGST)
 
 	// 2. Stateless Base TDS & Statutory TDS Deduction (194J Professional Services @ 10% vs Section 206AA 20% without PAN)
 	rateBps, _ := fintechin.TDSRateBps(fintechin.TDSSection194JProfessional)
@@ -451,8 +453,8 @@ All algorithms are optimized for zero or minimal heap allocations. Benchmarks ru
 
 | Skill | Path | Covered Capabilities |
 | :--- | :--- | :--- |
-| **`go-fintech-india` (Umbrella)** | [`skills/go-fintech-india/SKILL.md`](skills/go-fintech-india/SKILL.md) | 378-symbol catalog router across 26 domain files, zero-dependency invariants, and truth gates |
-| **`go-fintech-india-money-tax`** | [`skills/go-fintech-india-money-tax/SKILL.md`](skills/go-fintech-india-money-tax/SKILL.md) | Exact `int64` paise `Money`, `Split`, `Allocate`, GST tax-split & stateless/inclusive helpers (`CalculateGST`, `CalculateGSTByState`, `CalculateGSTAmount`, `CalculateTaxableFromInclusive`), statutory & stateless TDS (`CalculateBaseTDS`, `CalculateTDS`, `CalculateTDSWithThreshold`, `TDSThreshold`, `TDSRateBps`, Section `194R`, ITA 2025 Section `393(1)`), ITA 1961/2025 concordance (`ResolveTaxReference`, `ActiveTaxAct`), Section 80G/133 cash donation validator (`EvaluateDonation80G`), treasury cash runway & cashflow projections (`CalculateCashRunway`, `ProjectCashflow`), Lakh/Crore `FormatINR`/`AppendINR`, `InWords`, `FinancialYear`, `AdvanceTaxDueDates`, `AgingReport`, EPF/ESIC/Form 24Q/Gratuity/Challan (`CalculateEPFWithOptions`, `CalculateESICWithOptions`, `CalculateTDS24Q`, `CalculateGratuity`, `StatutoryChallanDueDate`, `CalculateTDS201Interest`), and Tally Prime XML |
+| **`go-fintech-india` (Umbrella)** | [`skills/go-fintech-india/SKILL.md`](skills/go-fintech-india/SKILL.md) | 382-symbol catalog router across 26 domain files, zero-dependency invariants, and truth gates |
+| **`go-fintech-india-money-tax`** | [`skills/go-fintech-india-money-tax/SKILL.md`](skills/go-fintech-india-money-tax/SKILL.md) | Exact `int64` paise `Money`, `Split`, overflow-safe `Allocate`, GST tax-split & stateless/inclusive helpers (`CalculateGST`, `CalculateGSTByState`, `CalculateGSTAmount`, `CalculateTaxableFromInclusive`, `CalculateGSTFromInclusive`, `CalculateGSTFromInclusiveByState`, `GSTSlab025`, `GSTSlab3`), statutory & stateless TDS (`CalculateBaseTDS`, `CalculateTDS`, `CalculateTDSWithThreshold`, `TDSThreshold`, `TDSRateBps`, Section `194R`, ITA 2025 Section `393(1)`), ITA 1961/2025 concordance (`ResolveTaxReference`, `ActiveTaxAct`), Section 80G/133 cash donation validator (`EvaluateDonation80G`), treasury cash runway & cashflow projections (`CalculateCashRunway`, `ProjectCashflow`), Lakh/Crore `FormatINR`/`AppendINR`, `InWords`, `FinancialYear`, `AdvanceTaxDueDates`, `AgingReport`, EPF/ESIC/Form 24Q/Gratuity/Challan (`CalculateEPFWithOptions`, `CalculateESICWithOptions`, `CalculateTDS24Q`, `CalculateGratuity`, `StatutoryChallanDueDate`, `CalculateTDS201Interest`), and Tally Prime XML |
 | **`go-fintech-india-kyc-statutory`** | [`skills/go-fintech-india-kyc-statutory/SKILL.md`](skills/go-fintech-india-kyc-statutory/SKILL.md) | `ScanText`/`RedactText` bulk Indian PII airlock, `ValidateGSTIN` (mod-36) & `StateCodeFromAbbrev`, `ValidatePAN`, `ValidateAadhaar` (Verhoeff D5 & `MaskAadhaar`), `ValidateIFSC` + `NewOfflineIFSCResolver`, `ValidateMICR`, `ValidateMobile`, `ValidateBankAccount` |
 | **`go-fintech-india-payments-upi`** | [`skills/go-fintech-india-payments-upi/SKILL.md`](skills/go-fintech-india-payments-upi/SKILL.md) | `ValidateUPI`, `IsKnownPSPHandle`, `GenerateUPIURI`/`ParseUPIURI`, and constant-time Razorpay/Cashfree/PhonePe webhook verifiers |
 

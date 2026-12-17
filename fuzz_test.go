@@ -398,6 +398,50 @@ func FuzzCalculateGST(f *testing.F) {
 				t.Fatalf("CalculateGSTByState inter invariant violated: %+v", br)
 			}
 		}
+
+		if br, err := CalculateGSTFromInclusiveByState(m, rateBps, "29", "29"); err == nil {
+			if br.TotalTax.Paise() < 0 || br.TaxableAmount.Paise() < 0 || br.CGST.Add(br.SGST) != br.TotalTax || br.TaxableAmount.Add(br.TotalTax) != m || br.TotalInvoiceAmount != m {
+				t.Fatalf("CalculateGSTFromInclusiveByState intra invariant violated: %+v", br)
+			}
+		}
+		if br, err := CalculateGSTFromInclusiveByState(m, rateBps, "29", "27"); err == nil {
+			if br.IGST != br.TotalTax || br.TaxableAmount.Add(br.IGST) != m || br.TotalInvoiceAmount != m {
+				t.Fatalf("CalculateGSTFromInclusiveByState inter invariant violated: %+v", br)
+			}
+		}
+	})
+}
+
+// FuzzMoneyAllocate fuzzes Money.Allocate across extreme int64 paise boundaries (including
+// math.MinInt64 and math.MaxInt64) and arbitrary integer ratios, asserting zero panics,
+// exact paise conservation, and sign preservation.
+func FuzzMoneyAllocate(f *testing.F) {
+	f.Add(int64(100), 1, 1, 1)
+	f.Add(int64(math.MaxInt64), 50, 30, 20)
+	f.Add(int64(math.MinInt64), 1, 2, 0)
+	f.Add(int64(math.MaxInt64), 1<<60, (1<<60)+3, 0)
+	f.Add(int64(math.MinInt64), 1<<60, (1<<60)+3, 0)
+	f.Add(int64(100), math.MaxInt, 1, 0)
+	f.Add(int64(-100), -1, 2, 3)
+
+	f.Fuzz(func(t *testing.T, paise int64, r1, r2, r3 int) {
+		shares, err := NewMoney(paise).Allocate(r1, r2, r3)
+		if err != nil {
+			return
+		}
+		var sum int64
+		for _, s := range shares {
+			if paise >= 0 && s.Paise() < 0 {
+				t.Fatalf("negative share %d for non-negative paise %d", s.Paise(), paise)
+			}
+			if paise <= 0 && s.Paise() > 0 {
+				t.Fatalf("positive share %d for non-positive paise %d", s.Paise(), paise)
+			}
+			sum += s.Paise()
+		}
+		if sum != paise {
+			t.Fatalf("conservation violated: sum=%d != paise=%d for ratios=(%d,%d,%d)", sum, paise, r1, r2, r3)
+		}
 	})
 }
 
