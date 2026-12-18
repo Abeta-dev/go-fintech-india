@@ -200,7 +200,7 @@ func CalculateGSTINChecksum(first14 string) (byte, error) {
 // 1. Length must be exactly 15 characters
 // 2. First 2 characters must be a recognized GST State Code (01-38, 97, 99)
 // 3. Characters 3-12 must be a valid PAN
-// 4. Character 13 must be alphanumeric (entity registration number)
+// 4. Character 13 must be entity registration number [1-9A-Z] ('0' is disallowed by GSTN)
 // 5. Character 14 must be 'Z'
 // 6. Character 15 must match the official GSTN Mod-36 checksum
 // Zero heap allocations.
@@ -221,9 +221,9 @@ func ValidateGSTIN(s string) error {
 		return err
 	}
 
-	// 3. Entity code check (alphanumeric 0-9, A-Z)
+	// 3. Entity code check (1-9, A-Z; '0' is disallowed by GSTN)
 	c13 := s[12]
-	if (c13 < '0' || c13 > '9') && (c13 < 'A' || c13 > 'Z') {
+	if (c13 < '1' || c13 > '9') && (c13 < 'A' || c13 > 'Z') {
 		return ErrInvalidGSTINFormat
 	}
 

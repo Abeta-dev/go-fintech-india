@@ -94,6 +94,13 @@ jobs:
       - name: Run Unit & Fuzz Tests with Race Detector
         run: go test -race -v ./...
 
+      - name: Run Fuzz Targets (5000x each)
+        run: |
+          for target in $(go test -list '^Fuzz' . | grep '^Fuzz'); do
+            echo "Running fuzz target: ${target}"
+            go test -run='^$' -fuzz="^${target}$" -fuzztime=5000x .
+          done
+
   security:
     name: Supply Chain & Vulnerability Scanner
     needs: [changes]

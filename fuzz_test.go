@@ -262,13 +262,23 @@ func FuzzInWords(f *testing.F) {
 		f.Add(p)
 	}
 
-	f.Fuzz(func(_ *testing.T, paise int64) {
+	f.Fuzz(func(t *testing.T, paise int64) {
 		m := NewMoney(paise)
 		_ = InWords(m)
 		_ = NumberToIndianWords(paise)
-		_ = FormatINR(paise)
-		_ = FormatINRSymbol(paise)
-		_ = m.String()
+		inr := FormatINR(paise)
+		inrSym := FormatINRSymbol(paise)
+		str := m.String()
+		if strings.Contains(str, "--") || strings.Contains(str, ".-") {
+			t.Fatalf("Money(%d).String() produced malformed output %q", paise, str)
+		}
+		if (paise < 0) != strings.HasPrefix(str, "-") {
+			t.Fatalf("Money(%d).String() sign mismatch: %q", paise, str)
+		}
+		if strings.Contains(inr, "--") || strings.Contains(inr, ".-") ||
+			strings.Contains(inrSym, "--") || strings.Contains(inrSym, ".-") {
+			t.Fatalf("FormatINR(%d) produced malformed output: %q / %q", paise, inr, inrSym)
+		}
 		_ = m.Abs()
 		_ = m.Negate()
 	})
@@ -332,6 +342,12 @@ func FuzzCalculateTDS(f *testing.F) {
 		gross := NewMoney(grossPaise)
 		prior := NewMoney(priorPaise)
 
+		if tds, err := CalculateBaseTDS(gross, int64(fyYear)); err == nil {
+			if tds.Paise() < 0 || tds.Paise() > grossPaise {
+				t.Fatalf("CalculateBaseTDS out of range: tds=%d gross=%d", tds.Paise(), grossPaise)
+			}
+		}
+
 		if res, err := CalculateTDS(gross, sec, pan); err == nil {
 			if res.TDSAmount.Paise() < 0 {
 				t.Fatalf("CalculateTDS returned negative TDS %d for gross=%d", res.TDSAmount.Paise(), grossPaise)
@@ -345,9 +361,108 @@ func FuzzCalculateTDS(f *testing.F) {
 			if res.TDSAmount.Paise() < 0 || res.CumulativeAmount.Paise() < 0 {
 				t.Fatalf("CalculateTDSWithThreshold negative output: tds=%d cum=%d", res.TDSAmount.Paise(), res.CumulativeAmount.Paise())
 			}
+			if grossPaise == 0 && (res.ThresholdExceeded || res.Section206AAApplied || res.TDSAmount.Paise() != 0) {
+				t.Fatalf("CalculateTDSWithThreshold zero-gross false trigger: %+v", res)
+			}
 			if res.NetPayable.Add(res.TDSAmount) != gross {
 				t.Fatalf("CalculateTDSWithThreshold accounting violation: net=%d + tds=%d != gross=%d", res.NetPayable.Paise(), res.TDSAmount.Paise(), grossPaise)
 			}
+		}
+	})
+}
+
+// FuzzCalculateGST fuzzes CalculateGSTAmount, CalculateTaxableFromInclusive, and CalculateGSTByState
+// across extreme int64 paise boundaries and basis-point rates, asserting zero panics, zero silent
+// int64 overflow, non-negative tax values, and exact accounting conservation.
+func FuzzCalculateGST(f *testing.F) {
+	f.Add(int64(0), int64(0))
+	f.Add(int64(100000), GSTSlab18)
+	f.Add(int64(118000), GSTSlab18)
+	f.Add(int64(math.MaxInt64/100), GSTSlab18)
+	f.Add(int64(math.MaxInt64/100), GSTSlab28)
+	f.Add(int64(math.MaxInt64), GSTSlab18)
+	f.Add(int64(math.MaxInt64), int64(10000))
+	f.Add(int64(-1), GSTSlab18)
+	f.Add(int64(100), int64(-1))
+	f.Add(int64(100), int64(10001))
+
+	f.Fuzz(func(t *testing.T, paise, rateBps int64) {
+		m := NewMoney(paise)
+
+		if tax, err := CalculateGSTAmount(m, rateBps); err == nil {
+			if tax.Paise() < 0 || tax.Paise() > paise {
+				t.Fatalf("CalculateGSTAmount out of bounds: tax=%d taxable=%d rate=%d", tax.Paise(), paise, rateBps)
+			}
+		}
+
+		if taxable, gst, err := CalculateTaxableFromInclusive(m, rateBps); err == nil {
+			if taxable.Paise() < 0 || gst.Paise() < 0 || taxable.Add(gst) != m {
+				t.Fatalf("CalculateTaxableFromInclusive conservation violation: taxable=%d gst=%d gross=%d", taxable.Paise(), gst.Paise(), paise)
+			}
+		}
+
+		if br, err := CalculateGSTByState(m, rateBps, "29", "29"); err == nil {
+			if br.TotalTax.Paise() < 0 || br.TotalInvoiceAmount.Paise() < paise || br.CGST.Add(br.SGST) != br.TotalTax {
+				t.Fatalf("CalculateGSTByState intra invariant violated: %+v", br)
+			}
+		}
+		if br, err := CalculateGSTByState(m, rateBps, "29", "27"); err == nil {
+			if br.IGST != br.TotalTax || br.TotalInvoiceAmount.Paise() < paise {
+				t.Fatalf("CalculateGSTByState inter invariant violated: %+v", br)
+			}
+		}
+
+		if br, err := CalculateGSTFromInclusiveByState(m, rateBps, "29", "29"); err == nil {
+			if br.TotalTax.Paise() < 0 || br.TaxableAmount.Paise() < 0 || br.CGST.Add(br.SGST) != br.TotalTax || br.TaxableAmount.Add(br.TotalTax) != m || br.TotalInvoiceAmount != m {
+				t.Fatalf("CalculateGSTFromInclusiveByState intra invariant violated: %+v", br)
+			}
+		}
+		if br, err := CalculateGSTFromInclusiveByState(m, rateBps, "29", "27"); err == nil {
+			if br.IGST != br.TotalTax || br.TaxableAmount.Add(br.IGST) != m || br.TotalInvoiceAmount != m {
+				t.Fatalf("CalculateGSTFromInclusiveByState inter invariant violated: %+v", br)
+			}
+		}
+		if br, err := CalculateGSTByState(m, rateBps, "99", "99"); err == nil {
+			if br.SupplyType != SupplyInterState || br.IGST != br.TotalTax || !br.CGST.IsZero() || !br.SGST.IsZero() {
+				t.Fatalf("CalculateGSTByState Centre Jurisdiction 99->99 must be IGST: %+v", br)
+			}
+		}
+		rounded := RoundToNearestRupee(m)
+		if rounded.Paise()%100 != 0 {
+			t.Fatalf("RoundToNearestRupee(%d) = %d is not a whole rupee", paise, rounded.Paise())
+		}
+	})
+}
+
+// FuzzMoneyAllocate fuzzes Money.Allocate across extreme int64 paise boundaries (including
+// math.MinInt64 and math.MaxInt64) and arbitrary integer ratios, asserting zero panics,
+// exact paise conservation, and sign preservation.
+func FuzzMoneyAllocate(f *testing.F) {
+	f.Add(int64(100), 1, 1, 1)
+	f.Add(int64(math.MaxInt64), 50, 30, 20)
+	f.Add(int64(math.MinInt64), 1, 2, 0)
+	f.Add(int64(math.MaxInt64), 1<<60, (1<<60)+3, 0)
+	f.Add(int64(math.MinInt64), 1<<60, (1<<60)+3, 0)
+	f.Add(int64(100), math.MaxInt, 1, 0)
+	f.Add(int64(-100), -1, 2, 3)
+
+	f.Fuzz(func(t *testing.T, paise int64, r1, r2, r3 int) {
+		shares, err := NewMoney(paise).Allocate(r1, r2, r3)
+		if err != nil {
+			return
+		}
+		var sum int64
+		for _, s := range shares {
+			if paise >= 0 && s.Paise() < 0 {
+				t.Fatalf("negative share %d for non-negative paise %d", s.Paise(), paise)
+			}
+			if paise <= 0 && s.Paise() > 0 {
+				t.Fatalf("positive share %d for non-positive paise %d", s.Paise(), paise)
+			}
+			sum += s.Paise()
+		}
+		if sum != paise {
+			t.Fatalf("conservation violated: sum=%d != paise=%d for ratios=(%d,%d,%d)", sum, paise, r1, r2, r3)
 		}
 	})
 }

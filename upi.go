@@ -2,6 +2,7 @@ package fintechin
 
 import (
 	"errors"
+	"math"
 	"net/url"
 	"strconv"
 	"strings"
@@ -159,12 +160,47 @@ func IsKnownPSPHandle(handle string) bool {
 	return ok
 }
 
+// isValidUPIAmount verifies that s strictly matches positive decimal format ^\d+(\.\d{1,2})?$
+// and parses to a finite positive float64, rejecting NaN, ±Inf, scientific notation, underscores,
+// hex floats, signs, whitespace, and amounts with more than 2 decimal places.
+func isValidUPIAmount(s string) bool {
+	dotIdx := -1
+	hasNonZero := false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c == '.' {
+			if dotIdx != -1 || i == 0 || i == len(s)-1 {
+				return false
+			}
+			dotIdx = i
+			continue
+		}
+		if c < '0' || c > '9' {
+			return false
+		}
+		if c != '0' {
+			hasNonZero = true
+		}
+	}
+	if !hasNonZero {
+		return false
+	}
+	if dotIdx != -1 && len(s)-dotIdx-1 > 2 {
+		return false
+	}
+	amtVal, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsNaN(amtVal) || math.IsInf(amtVal, 0) || amtVal <= 0 {
+		return false
+	}
+	return true
+}
+
 // GenerateUPIURI constructs a compliant UPI Intent / QR URI ("upi://pay?...").
 // Enforces:
 // - Valid payee address (pa)
 // - CRLF sanitization across all fields
 // - Safe URL query escaping
-// - Valid decimal amount format if provided
+// - Strict positive decimal amount format (^\d+(\.\d{1,2})?$, finite) if provided
 // - Default currency "INR"
 func GenerateUPIURI(params UPIParams) (string, error) {
 	// CRLF injection check
@@ -185,16 +221,8 @@ func GenerateUPIURI(params UPIParams) (string, error) {
 	}
 
 	// Amount validation if present
-	if params.Amount != "" {
-		amtVal, err := strconv.ParseFloat(params.Amount, 64)
-		if err != nil || amtVal <= 0 {
-			return "", ErrInvalidUPIAmount
-		}
-		// Validate at most 2 decimal places
-		dotIdx := strings.IndexByte(params.Amount, '.')
-		if dotIdx != -1 && len(params.Amount)-dotIdx-1 > 2 {
-			return "", ErrInvalidUPIAmount
-		}
+	if params.Amount != "" && !isValidUPIAmount(params.Amount) {
+		return "", ErrInvalidUPIAmount
 	}
 
 	curr := params.Currency

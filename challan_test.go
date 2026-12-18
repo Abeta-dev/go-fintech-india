@@ -4,6 +4,8 @@ package fintechin
 
 import (
 	"errors"
+	"math"
+	"math/big"
 	"testing"
 	"time"
 )
@@ -127,6 +129,20 @@ func TestCalculateSimpleAnnualInterest(t *testing.T) {
 		{"1 year exact 12% on ₹1,00,000", NewMoneyFromRupees(100_000), EPFInterestRateAnnualBps, 365, 1_200_000},
 		{"30 days 12% on ₹1,00,000", NewMoneyFromRupees(100_000), ESICInterestRateAnnualBps, 30, 98_630},
 		{"large principal overflow-free ₹10,00,000 Cr", NewMoney(100_000_000_000_000), 1200, 365, 12_000_000_000_000},
+		{
+			name:      "MaxInt64 12% 1 day exact overflow-free",
+			principal: NewMoney(math.MaxInt64),
+			rateBps:   1200,
+			daysLate:  1,
+			wantPaise: func() int64 {
+				n := new(big.Int).Mul(big.NewInt(math.MaxInt64), big.NewInt(1200))
+				n.Add(n, big.NewInt(3_650_000/2))
+				n.Div(n, big.NewInt(3_650_000))
+				return n.Int64()
+			}(),
+		},
+		{"MaxInt64 12% 3650 days saturates to MaxInt64", NewMoney(math.MaxInt64), 1200, 3650, math.MaxInt64},
+		{"MaxInt64 extreme rateBps saturates to MaxInt64", NewMoney(math.MaxInt64), math.MaxInt64, 1, math.MaxInt64},
 	}
 
 	for _, tc := range tests {
@@ -232,6 +248,29 @@ func TestCalculateTDS201Interest(t *testing.T) {
 			wantMonths:    12,
 			wantPaise:     18_000_000_000_000_000, // 12 * 1.5% = 18%
 		},
+		{
+			name:          "MaxInt64 1 month exact overflow-free",
+			tax:           NewMoney(math.MaxInt64),
+			deductionDate: time.Date(2026, time.May, 5, 0, 0, 0, 0, time.UTC),
+			dueDate:       may07,
+			paymentDate:   time.Date(2026, time.May, 20, 0, 0, 0, 0, time.UTC),
+			wantMonths:    1,
+			wantPaise: func() int64 {
+				n := new(big.Int).Mul(big.NewInt(math.MaxInt64), big.NewInt(150))
+				n.Add(n, big.NewInt(5000))
+				n.Div(n, big.NewInt(10_000))
+				return n.Int64()
+			}(),
+		},
+		{
+			name:          "MaxInt64 100 months saturates cleanly to MaxInt64",
+			tax:           NewMoney(math.MaxInt64),
+			deductionDate: time.Date(2020, time.January, 10, 0, 0, 0, 0, time.UTC),
+			dueDate:       time.Date(2020, time.February, 7, 0, 0, 0, 0, time.UTC),
+			paymentDate:   time.Date(2028, time.April, 10, 0, 0, 0, 0, time.UTC),
+			wantMonths:    100,
+			wantPaise:     math.MaxInt64,
+		},
 	}
 
 	for _, tc := range tests {
@@ -240,6 +279,35 @@ func TestCalculateTDS201Interest(t *testing.T) {
 			if months != tc.wantMonths || interest.Paise() != tc.wantPaise {
 				t.Errorf("CalculateTDS201Interest = (%d, %d), want (%d, %d)",
 					months, interest.Paise(), tc.wantMonths, tc.wantPaise)
+			}
+		})
+	}
+}
+
+func TestCalculateTDS201InterestRule119A(t *testing.T) {
+	ded := time.Date(2026, time.May, 5, 0, 0, 0, 0, time.UTC)
+	due := time.Date(2026, time.May, 7, 0, 0, 0, 0, time.UTC)
+	pay := time.Date(2026, time.May, 20, 0, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name       string
+		tax        Money
+		wantMonths int
+		wantPaise  int64
+	}{
+		{"₹15,480 truncates to ₹15,400 -> 1.5% = ₹231", NewMoneyFromRupees(15_480), 1, 23_100},
+		{"₹333.33 truncates to ₹300 -> 1.5% = ₹4.50", NewMoney(33_333), 1, 450},
+		{"₹99.99 truncates to ₹0 -> zero interest", NewMoney(9_999), 0, 0},
+		{"zero tax -> zero interest", NewMoney(0), 0, 0},
+		{"negative tax -> zero interest", NewMoney(-50_000), 0, 0},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			months, interest := CalculateTDS201InterestRule119A(tc.tax, ded, due, pay)
+			if months != tc.wantMonths || interest.Paise() != tc.wantPaise {
+				t.Errorf("CalculateTDS201InterestRule119A(%s) = (%d, %d), want (%d, %d)",
+					tc.tax, months, interest.Paise(), tc.wantMonths, tc.wantPaise)
 			}
 		})
 	}

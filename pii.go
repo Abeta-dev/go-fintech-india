@@ -1,11 +1,12 @@
 package fintechin
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -67,7 +68,7 @@ type piiConfig struct {
 }
 
 var (
-	rePIIGSTIN   = regexp.MustCompile(`(?i)\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]`)
+	rePIIGSTIN   = regexp.MustCompile(`(?i)\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]`)
 	rePIIPAN     = regexp.MustCompile(`(?i)[A-Z]{5}\d{4}[A-Z]`)
 	rePIIIFSC    = regexp.MustCompile(`(?i)[A-Z]{4}0[A-Z0-9]{6}`)
 	rePIIAadhaar = regexp.MustCompile(`[2-9]\d{3}(?:[ -]\d{4}[ -]\d{4}|\d{8})`)
@@ -498,16 +499,14 @@ func scanOTPs(text string) []rawPIICandidate {
 }
 
 func resolveOverlappingCandidates(candidates []rawPIICandidate) []rawPIICandidate {
-	sort.Slice(candidates, func(i, j int) bool {
-		if candidates[i].start != candidates[j].start {
-			return candidates[i].start < candidates[j].start
+	slices.SortFunc(candidates, func(a, b rawPIICandidate) int {
+		if c := cmp.Compare(a.start, b.start); c != 0 {
+			return c
 		}
-		lenI := candidates[i].end - candidates[i].start
-		lenJ := candidates[j].end - candidates[j].start
-		if lenI != lenJ {
-			return lenI > lenJ
+		if c := cmp.Compare(b.end-b.start, a.end-a.start); c != 0 {
+			return c
 		}
-		return piiPrecedence(candidates[i].typ) < piiPrecedence(candidates[j].typ)
+		return cmp.Compare(piiPrecedence(a.typ), piiPrecedence(b.typ))
 	})
 
 	resolved := make([]rawPIICandidate, 0, len(candidates))

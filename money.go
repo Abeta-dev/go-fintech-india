@@ -2,12 +2,13 @@ package fintechin
 
 import (
 	"bytes"
+	"cmp"
 	"database/sql/driver"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
-	"sort"
+	"slices"
 )
 
 // Money represents a monetary amount in Indian Rupees stored as integer paise.
@@ -22,6 +23,8 @@ func NewMoney(paise int64) Money {
 }
 
 // NewMoneyFromRupees creates a new Money value from whole rupees.
+// Callers must pass rupees within [math.MinInt64/100, math.MaxInt64/100]
+// (±92,233,720,368,547,758 INR) to avoid signed int64 multiplication overflow.
 func NewMoneyFromRupees(rupees int64) Money {
 	return Money{paise: rupees * 100}
 }
@@ -63,6 +66,8 @@ func (m Money) IsNegative() bool {
 }
 
 // Abs returns the absolute value of Money.
+// Because Money stores signed int64 paise in two's complement, Abs of math.MinInt64
+// wraps to math.MinInt64 (exact positive magnitude 2^63 exceeds math.MaxInt64).
 func (m Money) Abs() Money {
 	if m.paise < 0 {
 		return Money{paise: -m.paise}
@@ -71,6 +76,8 @@ func (m Money) Abs() Money {
 }
 
 // Negate returns the negated Money value.
+// Because Money stores signed int64 paise in two's complement, Negate of math.MinInt64
+// wraps to math.MinInt64 (exact positive magnitude 2^63 exceeds math.MaxInt64).
 func (m Money) Negate() Money {
 	return Money{paise: -m.paise}
 }
@@ -118,8 +125,45 @@ func (m Money) Split(n int) ([]Money, error) {
 	return parts, nil
 }
 
+// mulDivModSigned computes (q, rem) such that a*b == q*denom + rem with 0 <= rem < denom
+// in pure signed int64 arithmetic without intermediate overflow, for 0 <= a < denom and 0 <= b <= denom.
+func mulDivModSigned(a, b, denom int64) (q, rem int64) {
+	if a == 0 || b == 0 {
+		return 0, 0
+	}
+	if a <= math.MaxInt64/b {
+		prod := a * b
+		return prod / denom, prod % denom
+	}
+	curQ, curR := int64(0), a
+	for b > 0 {
+		if b&1 != 0 {
+			q += curQ
+			if rem >= denom-curR {
+				rem -= denom - curR
+				q++
+			} else {
+				rem += curR
+			}
+		}
+		b >>= 1
+		if b > 0 {
+			curQ <<= 1
+			if curR >= denom-curR {
+				curR -= denom - curR
+				curQ++
+			} else {
+				curR += curR
+			}
+		}
+	}
+	return q, rem
+}
+
 // Allocate divides m across proportional weights (ratios) without any remainder loss.
 // Remainder paise are distributed to elements with the largest fractional parts (Hare-Niemeyer method).
+// Uses overflow-safe quotient-remainder arithmetic so allocation never overflows int64 across the full
+// [math.MinInt64, math.MaxInt64] paise range and guards against ratio sum overflow.
 func (m Money) Allocate(ratios ...int) ([]Money, error) {
 	if len(ratios) == 0 {
 		return nil, errors.New("fintechin: at least one ratio required")
@@ -130,10 +174,22 @@ func (m Money) Allocate(ratios ...int) ([]Money, error) {
 		if r < 0 {
 			return nil, errors.New("fintechin: ratio cannot be negative")
 		}
-		totalWeight += int64(r)
+		ri := int64(r)
+		if totalWeight > math.MaxInt64-ri {
+			return nil, errors.New("fintechin: sum of ratios overflows int64")
+		}
+		totalWeight += ri
 	}
-	if totalWeight <= 0 {
+	if totalWeight == 0 {
 		return nil, errors.New("fintechin: sum of ratios must be greater than zero")
+	}
+
+	q0 := m.paise / totalWeight
+	r0 := m.paise % totalWeight
+	neg := m.paise < 0
+	absR0 := r0
+	if absR0 < 0 {
+		absR0 = -absR0
 	}
 
 	n := len(ratios)
@@ -147,11 +203,13 @@ func (m Money) Allocate(ratios ...int) ([]Money, error) {
 	remainders := make([]remInfo, n)
 
 	for i, r := range ratios {
-		product := m.paise * int64(r)
-		base := product / totalWeight
-		rem := product % totalWeight
-		if rem < 0 {
-			rem = -rem
+		ri := int64(r)
+		remQ, rem := mulDivModSigned(absR0, ri, totalWeight)
+		base := q0 * ri
+		if neg {
+			base -= remQ
+		} else {
+			base += remQ
 		}
 		results[i] = Money{paise: base}
 		allocatedSum += base
@@ -160,21 +218,18 @@ func (m Money) Allocate(ratios ...int) ([]Money, error) {
 
 	leftover := m.paise - allocatedSum
 	if leftover != 0 {
-		// Sort by remainder descending, preserve order on tie
-		sort.SliceStable(remainders, func(i, j int) bool {
-			return remainders[i].rem > remainders[j].rem
+		// Sort by remainder descending, preserving original order on ties.
+		slices.SortStableFunc(remainders, func(a, b remInfo) int {
+			return cmp.Compare(b.rem, a.rem)
 		})
 
 		step := int64(1)
-		count := int(leftover)
 		if leftover < 0 {
 			step = -1
-			count = int(-leftover)
 		}
-
-		for i := 0; i < count; i++ {
-			idx := remainders[i%n].index
-			results[idx].paise += step
+		for i := 0; leftover != 0; i++ {
+			results[remainders[i].index].paise += step
+			leftover -= step
 		}
 	}
 
@@ -182,14 +237,17 @@ func (m Money) Allocate(ratios ...int) ([]Money, error) {
 }
 
 // String returns formatted INR with two decimal places (e.g. "123.45" or "-123.45").
+// Uses unsigned magnitude conversion so math.MinInt64 formats cleanly as "-92233720368547758.08".
 func (m Money) String() string {
 	sign := ""
-	p := m.paise
-	if p < 0 {
+	var u uint64
+	if m.paise < 0 {
 		sign = "-"
-		p = -p
+		u = uint64(-m.paise)
+	} else {
+		u = uint64(m.paise)
 	}
-	return fmt.Sprintf("%s%d.%02d", sign, p/100, p%100)
+	return fmt.Sprintf("%s%d.%02d", sign, u/100, u%100)
 }
 
 // Value implements database/sql/driver.Valuer, returning the integer paise.

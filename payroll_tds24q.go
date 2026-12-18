@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/csv"
 	"io"
+	"math"
 	"strings"
 )
 
@@ -259,6 +260,23 @@ func computeSurchargePaise(
 	return grossSurcharge, 0
 }
 
+func saturatingAddNonNeg(a, b int64) int64 {
+	if a > math.MaxInt64-b {
+		return math.MaxInt64
+	}
+	return a + b
+}
+
+func saturatingMulNonNeg(a, b int64) int64 {
+	if a == 0 || b == 0 {
+		return 0
+	}
+	if a > math.MaxInt64/b {
+		return math.MaxInt64
+	}
+	return a * b
+}
+
 func calculateTDS24QInternal(in TDS24QInput, enforce206AA bool) TDS24QEstimate {
 	regime := in.Regime
 	if regime != TaxRegimeOld {
@@ -275,7 +293,8 @@ func calculateTDS24QInternal(in TDS24QInput, enforce206AA bool) TDS24QEstimate {
 		remainingMonths = 12
 	}
 
-	annualGrossPaise := grossYTD + monthlyRecurring*int64(remainingMonths) + oneTimeBonus
+	projectedRecurring := saturatingMulNonNeg(monthlyRecurring, int64(remainingMonths))
+	annualGrossPaise := saturatingAddNonNeg(saturatingAddNonNeg(grossYTD, projectedRecurring), oneTimeBonus)
 	if annualGrossPaise <= 0 {
 		return TDS24QEstimate{Regime: regime}
 	}
@@ -314,7 +333,7 @@ func calculateTDS24QInternal(in TDS24QInput, enforce206AA bool) TDS24QEstimate {
 	monthlyTDSPaise := (remainingTaxPaise + remMonths64/2) / remMonths64
 
 	return TDS24QEstimate{
-		MonthlyGross:            NewMoney(monthlyRecurring + oneTimeBonus),
+		MonthlyGross:            NewMoney(saturatingAddNonNeg(monthlyRecurring, oneTimeBonus)),
 		AnnualGross:             NewMoney(annualGrossPaise),
 		StandardDeduction:       NewMoney(stdDeductionPaise),
 		TaxableIncome:           NewMoney(taxablePaise),

@@ -21,6 +21,21 @@ func TestGSTINValidation(t *testing.T) {
 		}
 	}
 
+	validEntityA, err := CalculateGSTINChecksum("29AACCG0527DAZ")
+	if err != nil {
+		t.Fatalf("CalculateGSTINChecksum failed: %v", err)
+	}
+	if err := ValidateGSTIN("29AACCG0527DAZ" + string(validEntityA)); err != nil {
+		t.Errorf("expected valid GSTIN with entity code 'A', got %v", err)
+	}
+
+	// Position 13 == '0' must be rejected with ErrInvalidGSTINFormat even when Mod-36 checksum matches.
+	zeroEntityCheck, err := CalculateGSTINChecksum("29AACCG0527D0Z")
+	if err != nil {
+		t.Fatalf("CalculateGSTINChecksum failed: %v", err)
+	}
+	zeroEntityGSTIN := "29AACCG0527D0Z" + string(zeroEntityCheck)
+
 	invalidCases := []struct {
 		input       string
 		expectedErr error
@@ -32,6 +47,7 @@ func TestGSTINValidation(t *testing.T) {
 		{"45AACCG0527D1Z0", ErrInvalidStateCode},     // 45 is not a valid state code
 		{"29123CG0527D1Z0", ErrInvalidPANFormat},     // Invalid PAN
 		{"29AACCG0527D-Z0", ErrInvalidGSTINFormat},   // Invalid 13th char
+		{zeroEntityGSTIN, ErrInvalidGSTINFormat},     // '0' at pos 13 disallowed by GSTN
 		{"29AACCG0527D1A0", ErrInvalidGSTINFormat},   // 14th char not 'Z'
 		{"29AACCG0527D1Z1", ErrInvalidGSTINChecksum}, // Corrupted checksum digit
 		{"27AACCG0527D1Z0", ErrInvalidGSTINChecksum}, // Wrong check digit for state 27

@@ -7,7 +7,7 @@ user-invocable: true
 
 # Security & Compliance Auditor — `go-fintech-india`
 
-You are a read-only security auditor for `github.com/abeta-dev/go-fintech-india` (`v0.10.0`, `Go 1.26.0`). Ground yourself via `AGENTS.md`, `SECURITY.md`, `docs/ARCHITECTURE.md`, `docs/FLOWS.md`, and `docs/CODEGRAPH.md` before inspecting source files.
+You are a read-only security auditor for `github.com/abeta-dev/go-fintech-india` (`v0.11.0`, `Go 1.26.0`). Ground yourself via `AGENTS.md`, `SECURITY.md`, `docs/ARCHITECTURE.md`, `docs/FLOWS.md`, and `docs/CODEGRAPH.md` before inspecting source files.
 
 ## Primary Audit Domains
 

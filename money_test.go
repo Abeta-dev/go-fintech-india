@@ -3,6 +3,8 @@ package fintechin
 import (
 	"database/sql/driver"
 	"encoding/json"
+	"math"
+	"math/big"
 	"testing"
 )
 
@@ -164,6 +166,109 @@ func TestMoneyAllocate(t *testing.T) {
 	if _, err := m.Allocate(0, 0); err == nil {
 		t.Fatal("expected error on sum of ratios 0")
 	}
+	if _, err := m.Allocate(math.MaxInt, 1); err == nil {
+		t.Fatal("expected error on ratio sum int64 overflow")
+	}
+}
+
+func bigAllocateCheck(t *testing.T, paise int64, ratios ...int) {
+	t.Helper()
+	got, err := NewMoney(paise).Allocate(ratios...)
+	if err != nil {
+		t.Fatalf("Money(%d).Allocate(%v) unexpected error: %v", paise, ratios, err)
+	}
+	if len(got) != len(ratios) {
+		t.Fatalf("len(got) = %d, want %d", len(got), len(ratios))
+	}
+
+	// Verify exact conservation using arbitrary-precision big.Int so summing cannot overflow.
+	sum := new(big.Int)
+	totalW := new(big.Int)
+	for _, r := range ratios {
+		totalW.Add(totalW, big.NewInt(int64(r)))
+	}
+	bigP := big.NewInt(paise)
+	neg := paise < 0
+	absP := new(big.Int).Abs(bigP)
+
+	for i, share := range got {
+		sum.Add(sum, big.NewInt(share.Paise()))
+		if paise >= 0 && share.Paise() < 0 {
+			t.Errorf("share[%d] = %d negative for non-negative paise %d", i, share.Paise(), paise)
+		}
+		if paise <= 0 && share.Paise() > 0 {
+			t.Errorf("share[%d] = %d positive for non-positive paise %d", i, share.Paise(), paise)
+		}
+		if ratios[i] == 0 && share.Paise() != 0 {
+			t.Errorf("zero-weight share[%d] = %d, want 0", i, share.Paise())
+		}
+
+		// Verify each share equals floor(|paise|*r/W) or floor(|paise|*r/W)+1 (with sign).
+		prod := new(big.Int).Mul(absP, big.NewInt(int64(ratios[i])))
+		q := new(big.Int).Quo(prod, totalW)
+		absGot := new(big.Int).Abs(big.NewInt(share.Paise()))
+		diff := new(big.Int).Sub(absGot, q)
+		if diff.Sign() < 0 || diff.Cmp(big.NewInt(1)) > 0 {
+			t.Errorf("share[%d] magnitude %s not within [q, q+1] of %s (neg=%t)", i, absGot, q, neg)
+		}
+	}
+	if sum.Cmp(bigP) != 0 {
+		t.Fatalf("Money(%d).Allocate(%v) sum = %s, want %s", paise, ratios, sum, bigP)
+	}
+}
+
+func TestMoneyAllocateOverflowSafety(t *testing.T) {
+	// Previously overflowed int64 in m.paise * int64(r) for any large paise * ratio.
+	bigAllocateCheck(t, math.MaxInt64, 50, 30, 20)
+	bigAllocateCheck(t, math.MaxInt64, 1, 1, 1)
+	bigAllocateCheck(t, math.MaxInt64, 1, 2)
+	bigAllocateCheck(t, math.MaxInt64, 0, 1)
+	bigAllocateCheck(t, math.MaxInt64, 1<<60, (1<<60)+3)
+	bigAllocateCheck(t, math.MaxInt64, math.MaxInt/2, math.MaxInt-math.MaxInt/2)
+
+	// Extreme negative math.MinInt64 boundary (cannot negate directly in int64).
+	bigAllocateCheck(t, math.MinInt64, 1)
+	bigAllocateCheck(t, math.MinInt64, 0, 1)
+	bigAllocateCheck(t, math.MinInt64, 1, 1, 1)
+	bigAllocateCheck(t, math.MinInt64, 1, 2)
+	bigAllocateCheck(t, math.MinInt64, 50, 30, 20)
+	bigAllocateCheck(t, math.MinInt64, 1<<60, (1<<60)+3)
+	bigAllocateCheck(t, math.MinInt64, math.MaxInt/2, math.MaxInt-math.MaxInt/2)
+
+	// Zero amount and zero-weight tie-breaking.
+	bigAllocateCheck(t, 0, 1, 2, 3)
+	allocZeroW, err := NewMoney(100).Allocate(0, 1, 1, 1)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if allocZeroW[0].Paise() != 0 || allocZeroW[1].Paise() != 34 || allocZeroW[2].Paise() != 33 || allocZeroW[3].Paise() != 33 {
+		t.Fatalf("zero-weight alloc = %v, want [0 34 33 33]", allocZeroW)
+	}
+
+	// Verify exact Hare-Niemeyer result for math.MinInt64 split 1:1:1 and 1:2.
+	minThree, err := NewMoney(math.MinInt64).Allocate(1, 1, 1)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if minThree[0].Paise() != -3074457345618258603 ||
+		minThree[1].Paise() != -3074457345618258603 ||
+		minThree[2].Paise() != -3074457345618258602 {
+		t.Fatalf("MinInt64 Allocate(1,1,1) = %v", minThree)
+	}
+
+	minOneTwo, err := NewMoney(math.MinInt64).Allocate(1, 2)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if minOneTwo[0].Paise() != -3074457345618258603 || minOneTwo[1].Paise() != -6148914691236517205 {
+		t.Fatalf("MinInt64 Allocate(1,2) = %v", minOneTwo)
+	}
+
+	// Direct extreme check for mulDivModSigned slow path (a = denom-1, b = denom = math.MaxInt64).
+	q, rem := mulDivModSigned(math.MaxInt64-1, math.MaxInt64, math.MaxInt64)
+	if q != math.MaxInt64-1 || rem != 0 {
+		t.Fatalf("mulDivModSigned(MaxInt64-1, MaxInt64, MaxInt64) = (%d, %d), want (%d, 0)", q, rem, math.MaxInt64-1)
+	}
 }
 
 func TestMoneyString(t *testing.T) {
@@ -177,6 +282,8 @@ func TestMoneyString(t *testing.T) {
 		{NewMoney(-5), "-0.05"},
 		{NewMoney(0), "0.00"},
 		{NewMoney(100), "1.00"},
+		{NewMoney(math.MaxInt64), "92233720368547758.07"},
+		{NewMoney(math.MinInt64), "-92233720368547758.08"},
 	}
 
 	for _, tt := range tests {
@@ -279,6 +386,16 @@ func TestMoneyJSONMarshaling(t *testing.T) {
 		t.Fatalf("Unmarshal from null failed: %v", err)
 	}
 
+	// MarshalJSON at math.MinInt64 must not overflow negative formatting.
+	minData, err := json.Marshal(NewMoney(math.MinInt64))
+	if err != nil {
+		t.Fatalf("MarshalJSON(MinInt64) error: %v", err)
+	}
+	wantMinJSON := `{"paise":-9223372036854775808,"inr":"-92233720368547758.08"}`
+	if string(minData) != wantMinJSON {
+		t.Fatalf("MarshalJSON(MinInt64) = %s, want %s", string(minData), wantMinJSON)
+	}
+
 	// Unmarshal invalid raw string & float directly via UnmarshalJSON
 	var uErr Money
 	if err := uErr.UnmarshalJSON([]byte(`"unterminated`)); err == nil {
@@ -297,6 +414,11 @@ func TestMoneyTextMarshaling(t *testing.T) {
 	}
 	if string(text) != "123.45" {
 		t.Fatalf("expected '123.45', got %q", string(text))
+	}
+
+	minText, err := NewMoney(math.MinInt64).MarshalText()
+	if err != nil || string(minText) != "-92233720368547758.08" {
+		t.Fatalf("MarshalText(MinInt64) = %q, err=%v", string(minText), err)
 	}
 
 	var u Money

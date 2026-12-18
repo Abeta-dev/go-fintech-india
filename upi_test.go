@@ -149,7 +149,24 @@ func TestGenerateUPIURICRLFInjection(t *testing.T) {
 }
 
 func TestGenerateUPIURIInvalidAmount(t *testing.T) {
-	invalidAmounts := []string{"-10.00", "0", "abc", "10.999"}
+	validAmounts := []string{"1", "100", "0.01", "0.5", "500.50", "99999.99"}
+	for _, amt := range validAmounts {
+		p := UPIParams{
+			PayeeAddress: "merchant@upi",
+			Amount:       amt,
+		}
+		if _, err := GenerateUPIURI(p); err != nil {
+			t.Errorf("GenerateUPIURI(amount=%q) unexpected error: %v", amt, err)
+		}
+	}
+
+	invalidAmounts := []string{
+		"-10.00", "0", "0.00", "abc", "10.999",
+		"NaN", "nan", "+Inf", "-Inf", "Inf", "infinity",
+		"1e99", "1e2", "1_000", "0x1p10",
+		".50", "10.", "1.2.3", "+10.00", " 10.00",
+		strings.Repeat("9", 400),
+	}
 	for _, amt := range invalidAmounts {
 		p := UPIParams{
 			PayeeAddress: "merchant@upi",

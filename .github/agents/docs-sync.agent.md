@@ -18,10 +18,10 @@ Read `AGENTS.md`, `CHANGELOG.md`, `docs/ARCHITECTURE.md`, `docs/FLOWS.md`, `docs
 1. **Byte-for-Byte `llms.txt` Parity**:
    - Keep `llms.txt` and `docs/llms.txt` 100% byte-for-byte identical (`cmp -s llms.txt docs/llms.txt`).
 2. **Version, Domain File Count & Symbol Parity**:
-   - Match the canonical release version from `CHANGELOG.md` (`v0.10.0`) across `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `llms.txt`, `docs/llms.txt`, `docs/ARCHITECTURE.md`, `docs/FLOWS.md`, `docs/CODEGRAPH.md`, `docs/VERSIONING.md`, `docs/index.html`, `skills/go-fintech-india/SKILL.md`, `.github/copilot-instructions.md`, `.github/agents/*.agent.md`, and `.github/instructions/*.instructions.md`.
-   - Keep live non-test root `.go` domain file count (`26`, excluding `doc.go`) and exported AST symbol inventory (`373`) synchronized across `docs/CODEGRAPH.md`, `docs/VERSIONING.md`, `AGENTS.md`, `llms.txt`, `docs/llms.txt`, `docs/index.html`, and `.github/CODEOWNERS`.
+   - Match the canonical release version from `CHANGELOG.md` (`v0.11.0`) across `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `llms.txt`, `docs/llms.txt`, `docs/ARCHITECTURE.md`, `docs/FLOWS.md`, `docs/CODEGRAPH.md`, `docs/VERSIONING.md`, `docs/index.html`, `skills/go-fintech-india/SKILL.md`, `.github/copilot-instructions.md`, `.github/agents/*.agent.md`, and `.github/instructions/*.instructions.md`.
+   - Keep live non-test root `.go` domain file count (`26`, excluding `doc.go`) and exported AST symbol inventory (`385`) synchronized across `docs/CODEGRAPH.md`, `docs/VERSIONING.md`, `AGENTS.md`, `llms.txt`, `docs/llms.txt`, `docs/index.html`, and `.github/CODEOWNERS`.
    - Ensure every exported Go symbol listed under `CHANGELOG.md` `### Added` exists in non-test package source files.
-   - Ensure `SECURITY.md` marks the active minor series (`0.10.x`) as `Active / Current`.
+   - Ensure `SECURITY.md` marks the active minor series (`0.11.x`) as `Active / Current`.
    - Keep companion ecosystem versions (`go-libs`, `go-app-kit`, `cloud-native-observability`) consistent across `docs/index.html`, `README.md`, `AGENTS.md`, `llms.txt`, and `docs/llms.txt`.
 3. **Repository Skills & Portal Quality**:
    - Keep YAML frontmatter (`name`, `description`) valid in all `skills/*/SKILL.md` files and routed in `AGENTS.md`.

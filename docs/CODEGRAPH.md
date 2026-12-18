@@ -1,17 +1,17 @@
-# CodeGraph & Exported Symbol Index — `go-fintech-india` (v0.10.0)
+# CodeGraph & Exported Symbol Index — `go-fintech-india` (v0.11.0)
 
 > **Step 5 of the Mandatory Grounding Order** (`AGENTS.md` -> `docs/ARCHITECTURE.md` -> `docs/FLOWS.md` -> `skills/*/SKILL.md` -> **`docs/CODEGRAPH.md`** -> targeted source reads only for verification).
 
-This deterministic AST index maps every production package, internal/external dependency edge, and exported symbol with exact `file:line` coordinates for `github.com/abeta-dev/go-fintech-india` (`v0.10.0`, Go `1.26.0`). Use it to jump directly to verified targets instead of scanning entire source trees.
+This deterministic AST index maps every production package, internal/external dependency edge, and exported symbol with exact `file:line` coordinates for `github.com/abeta-dev/go-fintech-india` (`v0.11.0`, Go `1.26.0`). Use it to jump directly to verified targets instead of scanning entire source trees.
 
 ## 1. Graph Summary
 
 | Metric | Measured Value |
 | :--- | :--- |
-| **Module** | `github.com/abeta-dev/go-fintech-india` (`v0.10.0`) |
+| **Module** | `github.com/abeta-dev/go-fintech-india` (`v0.11.0`) |
 | **Indexed Go Packages** | `1` (`1` Depth-0 internal leaf packages) |
 | **Domain Source Files** | `26` |
-| **Exported AST Symbols** | `373` (types, interfaces, structs, functions, methods, consts, vars) |
+| **Exported AST Symbols** | `385` (types, interfaces, structs, functions, methods, consts, vars) |
 | **Distinct External Packages Imported** | `0` |
 | **Local Semantic Graph (Optional)** | `graphify-out/GRAPH_REPORT.md` & `graphify-out/graph.json` (gitignored local cache) |
 
@@ -21,7 +21,7 @@ Zero third-party imports across the root package (`100%` Go standard library; ve
 
 | Package | DAG Depth | Internal Imports | External Imports | Stdlib Imports | Exported Symbols |
 | :--- | :---: | :--- | :--- | :---: | :---: |
-| `.` | 0 | _none_ | _stdlib only_ | 24 | 373 |
+| `.` | 0 | _none_ | _stdlib only_ | 26 | 385 |
 
 ## 3. Exported Symbol Coordinates (`file:line`)
 
@@ -75,22 +75,23 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `*AgingReport.Count` | method | `aging.go:135` |
 | `*AgingReport.Percentage` | method | `aging.go:140` |
 
-### `challan.go` (12 symbols)
+### `challan.go` (13 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
-| `StatutoryChallanType` | type | `challan.go:11` |
-| `ChallanTypeEPF` | const | `challan.go:15` |
-| `ChallanTypeESIC` | const | `challan.go:17` |
-| `ChallanTypeTDS192` | const | `challan.go:20` |
-| `EPFInterestRateAnnualBps` | const | `challan.go:25` |
-| `ESICInterestRateAnnualBps` | const | `challan.go:27` |
-| `TDS201LateDepositMonthlyRateBps` | const | `challan.go:30` |
-| `ErrUnsupportedChallanType` | var | `challan.go:35` |
-| `ErrInvalidWagePeriod` | var | `challan.go:37` |
-| `StatutoryChallanDueDate` | func | `challan.go:45` |
-| `CalculateSimpleAnnualInterest` | func | `challan.go:73` |
-| `CalculateTDS201Interest` | func | `challan.go:92` |
+| `StatutoryChallanType` | type | `challan.go:13` |
+| `ChallanTypeEPF` | const | `challan.go:17` |
+| `ChallanTypeESIC` | const | `challan.go:19` |
+| `ChallanTypeTDS192` | const | `challan.go:22` |
+| `EPFInterestRateAnnualBps` | const | `challan.go:27` |
+| `ESICInterestRateAnnualBps` | const | `challan.go:29` |
+| `TDS201LateDepositMonthlyRateBps` | const | `challan.go:32` |
+| `ErrUnsupportedChallanType` | var | `challan.go:37` |
+| `ErrInvalidWagePeriod` | var | `challan.go:39` |
+| `StatutoryChallanDueDate` | func | `challan.go:47` |
+| `CalculateSimpleAnnualInterest` | func | `challan.go:106` |
+| `CalculateTDS201Interest` | func | `challan.go:119` |
+| `CalculateTDS201InterestRule119A` | func | `challan.go:142` |
 
 ### `currency.go` (5 symbols)
 
@@ -100,7 +101,7 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `FormatINR` | func | `currency.go:65` |
 | `AppendINRSymbol` | func | `currency.go:73` |
 | `FormatINRSymbol` | func | `currency.go:129` |
-| `ParseINR` | func | `currency.go:138` |
+| `ParseINR` | func | `currency.go:139` |
 
 ### `donation80g.go` (20 symbols)
 
@@ -124,8 +125,8 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `ErrInvalidDonationDate` | var | `donation80g.go:77` |
 | `ErrInvalidDoneeURN` | var | `donation80g.go:79` |
 | `ErrInvalidDeductionRate` | var | `donation80g.go:81` |
-| `IsCashDonationOver80GCap` | func | `donation80g.go:120` |
-| `EvaluateDonation80G` | func | `donation80g.go:139` |
+| `IsCashDonationOver80GCap` | func | `donation80g.go:121` |
+| `EvaluateDonation80G` | func | `donation80g.go:141` |
 
 ### `fy.go` (14 symbols)
 
@@ -155,24 +156,33 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `GratuityBreakdown` | struct | `gratuity.go:33` |
 | `CalculateGratuity` | func | `gratuity.go:76` |
 
-### `gst_tax.go` (14 symbols)
+### `gst_tax.go` (23 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
-| `SupplyType` | type | `gst_tax.go:6` |
-| `SupplyIntraState` | const | `gst_tax.go:10` |
-| `SupplyInterState` | const | `gst_tax.go:12` |
-| `GSTSlab0` | const | `gst_tax.go:17` |
-| `GSTSlab5` | const | `gst_tax.go:18` |
-| `GSTSlab12` | const | `gst_tax.go:19` |
-| `GSTSlab18` | const | `gst_tax.go:20` |
-| `GSTSlab28` | const | `gst_tax.go:21` |
-| `ErrInvalidGSTRate` | var | `gst_tax.go:26` |
-| `ErrNegativeTaxableAmount` | var | `gst_tax.go:28` |
-| `GSTBreakdown` | struct | `gst_tax.go:33` |
-| `IsValidGSTStateCode` | func | `gst_tax.go:47` |
-| `CalculateGSTByState` | func | `gst_tax.go:58` |
-| `CalculateGST` | func | `gst_tax.go:103` |
+| `SupplyType` | type | `gst_tax.go:9` |
+| `SupplyIntraState` | const | `gst_tax.go:13` |
+| `SupplyInterState` | const | `gst_tax.go:15` |
+| `GSTSlab0` | const | `gst_tax.go:24` |
+| `GSTSlab025` | const | `gst_tax.go:25` |
+| `GSTSlab3` | const | `gst_tax.go:26` |
+| `GSTSlab5` | const | `gst_tax.go:27` |
+| `GSTSlab12` | const | `gst_tax.go:28` |
+| `GSTSlab18` | const | `gst_tax.go:29` |
+| `GSTSlab28` | const | `gst_tax.go:30` |
+| `GSTSlab40` | const | `gst_tax.go:31` |
+| `ErrInvalidGSTRate` | var | `gst_tax.go:38` |
+| `ErrNegativeTaxableAmount` | var | `gst_tax.go:40` |
+| `ErrGSTAmountOverflow` | var | `gst_tax.go:42` |
+| `GSTBreakdown` | struct | `gst_tax.go:47` |
+| `IsValidGSTStateCode` | func | `gst_tax.go:61` |
+| `CalculateGSTAmount` | func | `gst_tax.go:72` |
+| `CalculateTaxableFromInclusive` | func | `gst_tax.go:89` |
+| `RoundToNearestRupee` | func | `gst_tax.go:106` |
+| `CalculateGSTByState` | func | `gst_tax.go:168` |
+| `CalculateGSTFromInclusiveByState` | func | `gst_tax.go:193` |
+| `CalculateGST` | func | `gst_tax.go:207` |
+| `CalculateGSTFromInclusive` | func | `gst_tax.go:217` |
 
 ### `gstin.go` (11 symbols)
 
@@ -241,30 +251,30 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
-| `Money` | struct | `money.go:15` |
-| `NewMoney` | func | `money.go:20` |
-| `NewMoneyFromRupees` | func | `money.go:25` |
-| `NewMoneyFromFloat` | func | `money.go:31` |
-| `Money.Paise` | method | `money.go:36` |
-| `Money.Rupees` | method | `money.go:41` |
-| `Money.Float64` | method | `money.go:46` |
-| `Money.IsZero` | method | `money.go:51` |
-| `Money.IsPositive` | method | `money.go:56` |
-| `Money.IsNegative` | method | `money.go:61` |
-| `Money.Abs` | method | `money.go:66` |
-| `Money.Negate` | method | `money.go:74` |
-| `Money.Add` | method | `money.go:79` |
-| `Money.Sub` | method | `money.go:84` |
-| `Money.Mul` | method | `money.go:89` |
-| `Money.Split` | method | `money.go:95` |
-| `Money.Allocate` | method | `money.go:123` |
-| `Money.String` | method | `money.go:185` |
-| `Money.Value` | method | `money.go:196` |
-| `*Money.Scan` | method | `money.go:201` |
-| `Money.MarshalJSON` | method | `money.go:240` |
-| `*Money.UnmarshalJSON` | method | `money.go:251` |
-| `Money.MarshalText` | method | `money.go:323` |
-| `*Money.UnmarshalText` | method | `money.go:328` |
+| `Money` | struct | `money.go:16` |
+| `NewMoney` | func | `money.go:21` |
+| `NewMoneyFromRupees` | func | `money.go:28` |
+| `NewMoneyFromFloat` | func | `money.go:34` |
+| `Money.Paise` | method | `money.go:39` |
+| `Money.Rupees` | method | `money.go:44` |
+| `Money.Float64` | method | `money.go:49` |
+| `Money.IsZero` | method | `money.go:54` |
+| `Money.IsPositive` | method | `money.go:59` |
+| `Money.IsNegative` | method | `money.go:64` |
+| `Money.Abs` | method | `money.go:71` |
+| `Money.Negate` | method | `money.go:81` |
+| `Money.Add` | method | `money.go:86` |
+| `Money.Sub` | method | `money.go:91` |
+| `Money.Mul` | method | `money.go:96` |
+| `Money.Split` | method | `money.go:102` |
+| `Money.Allocate` | method | `money.go:167` |
+| `Money.String` | method | `money.go:241` |
+| `Money.Value` | method | `money.go:254` |
+| `*Money.Scan` | method | `money.go:259` |
+| `Money.MarshalJSON` | method | `money.go:298` |
+| `*Money.UnmarshalJSON` | method | `money.go:309` |
+| `Money.MarshalText` | method | `money.go:381` |
+| `*Money.UnmarshalText` | method | `money.go:386` |
 
 ### `pan.go` (30 symbols)
 
@@ -329,26 +339,26 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
-| `TaxRegime` | type | `payroll_tds24q.go:13` |
-| `TaxRegimeNew` | const | `payroll_tds24q.go:17` |
-| `TaxRegimeOld` | const | `payroll_tds24q.go:19` |
-| `AgeBracket` | type | `payroll_tds24q.go:23` |
-| `AgeBelow60` | const | `payroll_tds24q.go:27` |
-| `AgeSenior60` | const | `payroll_tds24q.go:29` |
-| `AgeSuperSenior` | const | `payroll_tds24q.go:31` |
-| `NewRegimeStandardDeductionPaise` | const | `payroll_tds24q.go:37` |
-| `NewRegimeRebate87ALimitPaise` | const | `payroll_tds24q.go:40` |
-| `OldRegimeStandardDeductionPaise` | const | `payroll_tds24q.go:43` |
-| `OldRegimeRebate87ALimitPaise` | const | `payroll_tds24q.go:46` |
-| `OldRegimeRebate87AMaxPaise` | const | `payroll_tds24q.go:49` |
-| `HealthEducationCessRateBps` | const | `payroll_tds24q.go:51` |
-| `TDS24QInput` | struct | `payroll_tds24q.go:100` |
-| `TDS24QEstimate` | struct | `payroll_tds24q.go:114` |
-| `TDS24QRow` | struct | `payroll_tds24q.go:133` |
-| `CalculateTDS24Q` | func | `payroll_tds24q.go:339` |
-| `CalculateMonthlyTDS24Q` | func | `payroll_tds24q.go:347` |
-| `WriteTDS24QCSV` | func | `payroll_tds24q.go:359` |
-| `RenderTDS24QCSV` | func | `payroll_tds24q.go:394` |
+| `TaxRegime` | type | `payroll_tds24q.go:14` |
+| `TaxRegimeNew` | const | `payroll_tds24q.go:18` |
+| `TaxRegimeOld` | const | `payroll_tds24q.go:20` |
+| `AgeBracket` | type | `payroll_tds24q.go:24` |
+| `AgeBelow60` | const | `payroll_tds24q.go:28` |
+| `AgeSenior60` | const | `payroll_tds24q.go:30` |
+| `AgeSuperSenior` | const | `payroll_tds24q.go:32` |
+| `NewRegimeStandardDeductionPaise` | const | `payroll_tds24q.go:38` |
+| `NewRegimeRebate87ALimitPaise` | const | `payroll_tds24q.go:41` |
+| `OldRegimeStandardDeductionPaise` | const | `payroll_tds24q.go:44` |
+| `OldRegimeRebate87ALimitPaise` | const | `payroll_tds24q.go:47` |
+| `OldRegimeRebate87AMaxPaise` | const | `payroll_tds24q.go:50` |
+| `HealthEducationCessRateBps` | const | `payroll_tds24q.go:52` |
+| `TDS24QInput` | struct | `payroll_tds24q.go:101` |
+| `TDS24QEstimate` | struct | `payroll_tds24q.go:115` |
+| `TDS24QRow` | struct | `payroll_tds24q.go:134` |
+| `CalculateTDS24Q` | func | `payroll_tds24q.go:358` |
+| `CalculateMonthlyTDS24Q` | func | `payroll_tds24q.go:366` |
+| `WriteTDS24QCSV` | func | `payroll_tds24q.go:378` |
+| `RenderTDS24QCSV` | func | `payroll_tds24q.go:413` |
 
 ### `phone.go` (7 symbols)
 
@@ -366,31 +376,31 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
-| `PIIType` | type | `pii.go:14` |
-| `PIITypeGSTIN` | const | `pii.go:18` |
-| `PIITypePAN` | const | `pii.go:20` |
-| `PIITypeAadhaar` | const | `pii.go:22` |
-| `PIITypeIFSC` | const | `pii.go:24` |
-| `PIITypePhone` | const | `pii.go:26` |
-| `PIITypeUPI` | const | `pii.go:28` |
-| `PIITypeOTP` | const | `pii.go:30` |
-| `RedactionMode` | type | `pii.go:34` |
-| `RedactPlaceholder` | const | `pii.go:38` |
-| `RedactMask` | const | `pii.go:41` |
-| `RedactHash` | const | `pii.go:44` |
-| `PIIMatch` | struct | `pii.go:48` |
-| `PIIOption` | type | `pii.go:57` |
-| `AllPIITypes` | func | `pii.go:120` |
-| `WithPIITypes` | func | `pii.go:133` |
-| `WithRedactionMode` | func | `pii.go:145` |
-| `WithRedactionSalt` | func | `pii.go:153` |
-| `WithAllowlist` | func | `pii.go:161` |
-| `WithDefaultTestAllowlist` | func | `pii.go:172` |
-| `WithRequireKnownIFSCBank` | func | `pii.go:177` |
-| `WithRequireKnownUPIHandle` | func | `pii.go:185` |
-| `WithCustomRedactor` | func | `pii.go:192` |
-| `ScanText` | func | `pii.go:211` |
-| `RedactText` | func | `pii.go:265` |
+| `PIIType` | type | `pii.go:15` |
+| `PIITypeGSTIN` | const | `pii.go:19` |
+| `PIITypePAN` | const | `pii.go:21` |
+| `PIITypeAadhaar` | const | `pii.go:23` |
+| `PIITypeIFSC` | const | `pii.go:25` |
+| `PIITypePhone` | const | `pii.go:27` |
+| `PIITypeUPI` | const | `pii.go:29` |
+| `PIITypeOTP` | const | `pii.go:31` |
+| `RedactionMode` | type | `pii.go:35` |
+| `RedactPlaceholder` | const | `pii.go:39` |
+| `RedactMask` | const | `pii.go:42` |
+| `RedactHash` | const | `pii.go:45` |
+| `PIIMatch` | struct | `pii.go:49` |
+| `PIIOption` | type | `pii.go:58` |
+| `AllPIITypes` | func | `pii.go:121` |
+| `WithPIITypes` | func | `pii.go:134` |
+| `WithRedactionMode` | func | `pii.go:146` |
+| `WithRedactionSalt` | func | `pii.go:154` |
+| `WithAllowlist` | func | `pii.go:162` |
+| `WithDefaultTestAllowlist` | func | `pii.go:173` |
+| `WithRequireKnownIFSCBank` | func | `pii.go:178` |
+| `WithRequireKnownUPIHandle` | func | `pii.go:186` |
+| `WithCustomRedactor` | func | `pii.go:193` |
+| `ScanText` | func | `pii.go:212` |
+| `RedactText` | func | `pii.go:266` |
 
 ### `runway.go` (10 symbols)
 
@@ -442,72 +452,74 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `IncomeTaxAct2025EffectiveDate` | var | `taxref.go:34` |
 | `TaxRefKey` | type | `taxref.go:38` |
 | `TaxRefTDS192` | const | `taxref.go:42` |
-| `TaxRefTDS194C` | const | `taxref.go:44` |
-| `TaxRefTDS194H` | const | `taxref.go:46` |
-| `TaxRefTDS194I` | const | `taxref.go:48` |
-| `TaxRefTDS194J` | const | `taxref.go:50` |
-| `TaxRefTDS194O` | const | `taxref.go:52` |
-| `TaxRefTDS194Q` | const | `taxref.go:54` |
-| `TaxRefTDS194R` | const | `taxref.go:56` |
-| `TaxRefSection80G` | const | `taxref.go:58` |
-| `TaxRefSection11` | const | `taxref.go:60` |
-| `TaxRefSection12AB` | const | `taxref.go:62` |
-| `TaxRefForm24Q` | const | `taxref.go:64` |
-| `TaxRefForm26Q` | const | `taxref.go:66` |
-| `TaxRefForm10BD` | const | `taxref.go:68` |
-| `TaxRefForm10BE` | const | `taxref.go:70` |
-| `TaxReference` | struct | `taxref.go:75` |
-| `ErrUnknownTaxRefKey` | var | `taxref.go:89` |
-| `ActiveTaxAct` | func | `taxref.go:209` |
-| `ResolveTaxReference` | func | `taxref.go:221` |
-| `ListTaxReferences` | func | `taxref.go:253` |
+| `TaxRefTDS194C` | const | `taxref.go:46` |
+| `TaxRefTDS194H` | const | `taxref.go:48` |
+| `TaxRefTDS194I` | const | `taxref.go:50` |
+| `TaxRefTDS194J` | const | `taxref.go:52` |
+| `TaxRefTDS194O` | const | `taxref.go:54` |
+| `TaxRefTDS194Q` | const | `taxref.go:56` |
+| `TaxRefTDS194R` | const | `taxref.go:58` |
+| `TaxRefSection80G` | const | `taxref.go:60` |
+| `TaxRefSection11` | const | `taxref.go:62` |
+| `TaxRefSection12AB` | const | `taxref.go:64` |
+| `TaxRefForm24Q` | const | `taxref.go:66` |
+| `TaxRefForm26Q` | const | `taxref.go:68` |
+| `TaxRefForm10BD` | const | `taxref.go:70` |
+| `TaxRefForm10BE` | const | `taxref.go:72` |
+| `TaxReference` | struct | `taxref.go:77` |
+| `ErrUnknownTaxRefKey` | var | `taxref.go:91` |
+| `ActiveTaxAct` | func | `taxref.go:211` |
+| `ResolveTaxReference` | func | `taxref.go:223` |
+| `ListTaxReferences` | func | `taxref.go:255` |
 
-### `tds.go` (24 symbols)
+### `tds.go` (26 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
 | `TDSSection` | type | `tds.go:9` |
-| `TDSSection194CIndividual` | const | `tds.go:13` |
-| `TDSSection194COther` | const | `tds.go:15` |
-| `TDSSection194JTechnical` | const | `tds.go:17` |
-| `TDSSection194JProfessional` | const | `tds.go:19` |
-| `TDSSection194HCommission` | const | `tds.go:21` |
-| `TDSSection194IPlant` | const | `tds.go:23` |
-| `TDSSection194ILandBuilding` | const | `tds.go:25` |
-| `TDSSection194QPurchase` | const | `tds.go:27` |
-| `TDSSection194OECommerce` | const | `tds.go:29` |
-| `TDSSection194RBenefit` | const | `tds.go:31` |
-| `Section206AARateBps` | const | `tds.go:38` |
-| `Section206AA194OQRateBps` | const | `tds.go:43` |
-| `ErrUnsupportedTDSSection` | var | `tds.go:48` |
-| `ErrNegativeTDSAmount` | var | `tds.go:50` |
-| `ErrTDSAmountOverflow` | var | `tds.go:52` |
-| `ErrInvalidFinancialYear` | var | `tds.go:54` |
-| `TDSBreakdown` | struct | `tds.go:58` |
-| `TDSThresholdRule` | struct | `tds.go:71` |
-| `TDSThresholdBreakdown` | struct | `tds.go:80` |
-| `TDSRateBps` | func | `tds.go:243` |
-| `TDSThreshold` | func | `tds.go:267` |
-| `CalculateTDS` | func | `tds.go:284` |
-| `CalculateTDSWithThreshold` | func | `tds.go:352` |
+| `TDSSection194CIndividual` | const | `tds.go:15` |
+| `TDSSection194COther` | const | `tds.go:19` |
+| `TDSSection194JTechnical` | const | `tds.go:21` |
+| `TDSSection194JProfessional` | const | `tds.go:23` |
+| `TDSSection194HCommission` | const | `tds.go:25` |
+| `TDSSection194IPlant` | const | `tds.go:27` |
+| `TDSSection194ILandBuilding` | const | `tds.go:29` |
+| `TDSSection194QPurchase` | const | `tds.go:31` |
+| `TDSSection194OECommerce` | const | `tds.go:33` |
+| `TDSSection194RBenefit` | const | `tds.go:35` |
+| `Section206AARateBps` | const | `tds.go:42` |
+| `Section206AA194OQRateBps` | const | `tds.go:47` |
+| `ErrUnsupportedTDSSection` | var | `tds.go:52` |
+| `ErrNegativeTDSAmount` | var | `tds.go:54` |
+| `ErrTDSAmountOverflow` | var | `tds.go:56` |
+| `ErrInvalidFinancialYear` | var | `tds.go:58` |
+| `ErrInvalidTDSRate` | var | `tds.go:60` |
+| `TDSBreakdown` | struct | `tds.go:64` |
+| `TDSThresholdRule` | struct | `tds.go:81` |
+| `TDSThresholdBreakdown` | struct | `tds.go:91` |
+| `CalculateBaseTDS` | func | `tds.go:276` |
+| `TDSRateBps` | func | `tds.go:289` |
+| `TDSThreshold` | func | `tds.go:315` |
+| `CalculateTDS` | func | `tds.go:332` |
+| `CalculateTDSWithThreshold` | func | `tds.go:418` |
 
 ### `upi.go` (13 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
-| `ErrInvalidUPIFormat` | var | `upi.go:12` |
-| `ErrInvalidUPIUsername` | var | `upi.go:14` |
-| `ErrInvalidUPIHandle` | var | `upi.go:16` |
-| `ErrInvalidUPIScheme` | var | `upi.go:18` |
-| `ErrInvalidUPIMissingPayee` | var | `upi.go:20` |
-| `ErrInvalidUPICRLF` | var | `upi.go:22` |
-| `ErrInvalidUPIAmount` | var | `upi.go:24` |
-| `UPIParams` | struct | `upi.go:72` |
-| `ValidateUPI` | func | `upi.go:89` |
-| `IsValidUPI` | func | `upi.go:151` |
-| `IsKnownPSPHandle` | func | `upi.go:156` |
-| `GenerateUPIURI` | func | `upi.go:169` |
-| `ParseUPIURI` | func | `upi.go:231` |
+| `ErrInvalidUPIFormat` | var | `upi.go:13` |
+| `ErrInvalidUPIUsername` | var | `upi.go:15` |
+| `ErrInvalidUPIHandle` | var | `upi.go:17` |
+| `ErrInvalidUPIScheme` | var | `upi.go:19` |
+| `ErrInvalidUPIMissingPayee` | var | `upi.go:21` |
+| `ErrInvalidUPICRLF` | var | `upi.go:23` |
+| `ErrInvalidUPIAmount` | var | `upi.go:25` |
+| `UPIParams` | struct | `upi.go:73` |
+| `ValidateUPI` | func | `upi.go:90` |
+| `IsValidUPI` | func | `upi.go:152` |
+| `IsKnownPSPHandle` | func | `upi.go:157` |
+| `GenerateUPIURI` | func | `upi.go:205` |
+| `ParseUPIURI` | func | `upi.go:259` |
 
 ### `webhook.go` (9 symbols)
 

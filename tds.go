@@ -10,8 +10,12 @@ type TDSSection string
 
 const (
 	// TDSSection194CIndividual is Section 194C for Individual/HUF contractors (1.00% = 100 bps).
+	// Under Income Tax Act, 2025 Section 393(1) Table Sl. No. 6(i) and Challan ITNS 281N / TRACES,
+	// this maps to payment code 393(1)-1023 (distinct from 1021, which is Section 194A interest).
 	TDSSection194CIndividual TDSSection = "194C_IND"
-	// TDSSection194COther is Section 194C for Company/Firm/other contractors (2.00% = 200 bps).
+	// TDSSection194COther is Section 194C for Company/Firm/LLP/other contractors (2.00% = 200 bps).
+	// Under Income Tax Act, 2025 Section 393(1) Table Sl. No. 6(i) and Challan ITNS 281N / TRACES,
+	// this maps to payment code 393(1)-1024 (distinct from 1021, which is Section 194A interest).
 	TDSSection194COther TDSSection = "194C_OTH"
 	// TDSSection194JTechnical is Section 194J for fees for technical services / royalty (2.00% = 200 bps).
 	TDSSection194JTechnical TDSSection = "194J_TECH"
@@ -52,6 +56,8 @@ var (
 	ErrTDSAmountOverflow = errors.New("tds: cumulative amount overflows int64 paise")
 	// ErrInvalidFinancialYear indicates the provided FinancialYear has a non-positive starting year.
 	ErrInvalidFinancialYear = errors.New("tds: financial year must be positive")
+	// ErrInvalidTDSRate indicates the TDS rate in basis points is outside [0, 10000].
+	ErrInvalidTDSRate = errors.New("tds: rate in basis points must be between 0 and 10000")
 )
 
 // TDSBreakdown holds the deterministic integer-paise TDS deduction and net payable amount.
@@ -65,24 +71,30 @@ type TDSBreakdown struct {
 	NetPayable          Money
 }
 
-// TDSThresholdRule defines the statutory single-payment (or monthly, for Section 194I w.e.f. FY 2025-26)
-// and annual aggregate TDS exemption limits along with the governing statutory code for a TDSSection
-// in an Indian FinancialYear.
+// TDSThresholdRule defines the statutory single-payment, monthly aggregate (for Section 194I
+// w.e.f. FY 2025-26), and annual aggregate TDS exemption limits along with the governing
+// statutory code for a TDSSection in an Indian FinancialYear.
+//
+// For Section 194I from FY 2025-26 onward, MonthlyAggregateLimit carries the statutory ₹50,000
+// per-month-or-part-of-a-month limit (SinglePaymentLimit mirrors ₹50,000 for backward compatibility
+// with v0.10.0 callers).
 type TDSThresholdRule struct {
-	SinglePaymentLimit   Money
-	AnnualAggregateLimit Money
-	StatutoryCode        string
+	SinglePaymentLimit    Money
+	MonthlyAggregateLimit Money
+	AnnualAggregateLimit  Money
+	StatutoryCode         string
 }
 
 // TDSThresholdBreakdown holds the deterministic integer-paise TDS calculation result
-// evaluated against statutory single-payment and annual aggregate exemption thresholds
-// for a specific Indian FinancialYear.
+// evaluated against statutory single-payment, monthly aggregate, and annual aggregate
+// exemption thresholds for a specific Indian FinancialYear.
 type TDSThresholdBreakdown struct {
 	GrossAmount         Money
 	PriorFYTotal        Money
 	CumulativeAmount    Money
 	TaxableBase         Money
 	SingleLimit         Money
+	MonthlyLimit        Money
 	AnnualLimit         Money
 	Section             TDSSection
 	StatutoryCode       string
@@ -97,20 +109,31 @@ type TDSThresholdBreakdown struct {
 
 type tdsSectionSpec struct {
 	rateBps             int64
+	preFA2024RateBps    int64 // historical base rate for fy.Year <= 2023 (pre-1 Oct 2024 Finance (No. 2) Act, 2024)
 	noPANRateBps        int64
 	singlePreFA2025     int64
 	annualPreFA2025     int64
 	singleFA2025        int64
+	monthlyFA2025       int64
 	annualFA2025        int64
 	legacyStatutoryCode string
 	ita2025Code         string
 }
 
+func (s tdsSectionSpec) baseRateBps(fy FinancialYear) int64 {
+	if s.preFA2024RateBps > 0 && fy.Year <= 2023 {
+		return s.preFA2024RateBps
+	}
+	return s.rateBps
+}
+
 func (s tdsSectionSpec) thresholdRule(fy FinancialYear) TDSThresholdRule {
 	singleRupees := s.singlePreFA2025
+	monthlyRupees := int64(0)
 	annualRupees := s.annualPreFA2025
 	if fy.Year >= 2025 {
 		singleRupees = s.singleFA2025
+		monthlyRupees = s.monthlyFA2025
 		annualRupees = s.annualFA2025
 	}
 
@@ -120,121 +143,144 @@ func (s tdsSectionSpec) thresholdRule(fy FinancialYear) TDSThresholdRule {
 	}
 
 	return TDSThresholdRule{
-		SinglePaymentLimit:   NewMoneyFromRupees(singleRupees),
-		AnnualAggregateLimit: NewMoneyFromRupees(annualRupees),
-		StatutoryCode:        code,
+		SinglePaymentLimit:    NewMoneyFromRupees(singleRupees),
+		MonthlyAggregateLimit: NewMoneyFromRupees(monthlyRupees),
+		AnnualAggregateLimit:  NewMoneyFromRupees(annualRupees),
+		StatutoryCode:         code,
 	}
 }
 
+var tdsSectionSpecs = map[TDSSection]tdsSectionSpec{
+	TDSSection194CIndividual: {
+		rateBps:             100,
+		noPANRateBps:        Section206AARateBps,
+		singlePreFA2025:     30000,
+		annualPreFA2025:     100000,
+		singleFA2025:        30000,
+		annualFA2025:        100000,
+		legacyStatutoryCode: "194C",
+		ita2025Code:         "393(1)-1023",
+	},
+	TDSSection194COther: {
+		rateBps:             200,
+		noPANRateBps:        Section206AARateBps,
+		singlePreFA2025:     30000,
+		annualPreFA2025:     100000,
+		singleFA2025:        30000,
+		annualFA2025:        100000,
+		legacyStatutoryCode: "194C",
+		ita2025Code:         "393(1)-1024",
+	},
+	TDSSection194JTechnical: {
+		rateBps:             200,
+		noPANRateBps:        Section206AARateBps,
+		annualPreFA2025:     30000,
+		annualFA2025:        50000,
+		legacyStatutoryCode: "194J(a)",
+		ita2025Code:         "393(1)-1026",
+	},
+	TDSSection194JProfessional: {
+		rateBps:             1000,
+		noPANRateBps:        Section206AARateBps,
+		annualPreFA2025:     30000,
+		annualFA2025:        50000,
+		legacyStatutoryCode: "194J(b)",
+		ita2025Code:         "393(1)-1027",
+	},
+	TDSSection194HCommission: {
+		rateBps:             200,
+		preFA2024RateBps:    500,
+		noPANRateBps:        Section206AARateBps,
+		annualPreFA2025:     15000,
+		annualFA2025:        20000,
+		legacyStatutoryCode: "194H",
+		ita2025Code:         "393(1)-1006",
+	},
+	TDSSection194IPlant: {
+		rateBps:             200,
+		noPANRateBps:        Section206AARateBps,
+		annualPreFA2025:     240000,
+		singleFA2025:        50000,
+		monthlyFA2025:       50000,
+		annualFA2025:        0,
+		legacyStatutoryCode: "194I(a)",
+		ita2025Code:         "393(1)-1008",
+	},
+	TDSSection194ILandBuilding: {
+		rateBps:             1000,
+		noPANRateBps:        Section206AARateBps,
+		annualPreFA2025:     240000,
+		singleFA2025:        50000,
+		monthlyFA2025:       50000,
+		annualFA2025:        0,
+		legacyStatutoryCode: "194I(b)",
+		ita2025Code:         "393(1)-1009",
+	},
+	TDSSection194RBenefit: {
+		rateBps:             1000,
+		noPANRateBps:        Section206AARateBps,
+		annualPreFA2025:     20000,
+		annualFA2025:        20000,
+		legacyStatutoryCode: "194R",
+		ita2025Code:         "393(1)-1033",
+	},
+	TDSSection194QPurchase: {
+		rateBps:             10,
+		noPANRateBps:        Section206AA194OQRateBps,
+		annualPreFA2025:     5000000,
+		annualFA2025:        5000000,
+		legacyStatutoryCode: "194Q",
+		ita2025Code:         "393(1)-1031",
+	},
+	TDSSection194OECommerce: {
+		rateBps:             10,
+		preFA2024RateBps:    100,
+		noPANRateBps:        Section206AA194OQRateBps,
+		annualPreFA2025:     500000,
+		annualFA2025:        500000,
+		legacyStatutoryCode: "194O",
+		ita2025Code:         "393(1)-1035",
+	},
+}
+
 func lookupTDSSectionSpec(section TDSSection) (tdsSectionSpec, bool) {
-	switch section {
-	case TDSSection194CIndividual:
-		return tdsSectionSpec{
-			rateBps:             100,
-			noPANRateBps:        Section206AARateBps,
-			singlePreFA2025:     30000,
-			annualPreFA2025:     100000,
-			singleFA2025:        30000,
-			annualFA2025:        100000,
-			legacyStatutoryCode: "194C",
-			ita2025Code:         "393(1)-1023",
-		}, true
-	case TDSSection194COther:
-		return tdsSectionSpec{
-			rateBps:             200,
-			noPANRateBps:        Section206AARateBps,
-			singlePreFA2025:     30000,
-			annualPreFA2025:     100000,
-			singleFA2025:        30000,
-			annualFA2025:        100000,
-			legacyStatutoryCode: "194C",
-			ita2025Code:         "393(1)-1024",
-		}, true
-	case TDSSection194JTechnical:
-		return tdsSectionSpec{
-			rateBps:             200,
-			noPANRateBps:        Section206AARateBps,
-			annualPreFA2025:     30000,
-			annualFA2025:        50000,
-			legacyStatutoryCode: "194J(a)",
-			ita2025Code:         "393(1)-1026",
-		}, true
-	case TDSSection194JProfessional:
-		return tdsSectionSpec{
-			rateBps:             1000,
-			noPANRateBps:        Section206AARateBps,
-			annualPreFA2025:     30000,
-			annualFA2025:        50000,
-			legacyStatutoryCode: "194J(b)",
-			ita2025Code:         "393(1)-1027",
-		}, true
-	case TDSSection194HCommission:
-		return tdsSectionSpec{
-			rateBps:             200,
-			noPANRateBps:        Section206AARateBps,
-			annualPreFA2025:     15000,
-			annualFA2025:        20000,
-			legacyStatutoryCode: "194H",
-			ita2025Code:         "393(1)-1006",
-		}, true
-	case TDSSection194IPlant:
-		return tdsSectionSpec{
-			rateBps:             200,
-			noPANRateBps:        Section206AARateBps,
-			annualPreFA2025:     240000,
-			singleFA2025:        50000,
-			annualFA2025:        0,
-			legacyStatutoryCode: "194I(a)",
-			ita2025Code:         "393(1)-1008",
-		}, true
-	case TDSSection194ILandBuilding:
-		return tdsSectionSpec{
-			rateBps:             1000,
-			noPANRateBps:        Section206AARateBps,
-			annualPreFA2025:     240000,
-			singleFA2025:        50000,
-			annualFA2025:        0,
-			legacyStatutoryCode: "194I(b)",
-			ita2025Code:         "393(1)-1009",
-		}, true
-	case TDSSection194RBenefit:
-		return tdsSectionSpec{
-			rateBps:             1000,
-			noPANRateBps:        Section206AARateBps,
-			annualPreFA2025:     20000,
-			annualFA2025:        20000,
-			legacyStatutoryCode: "194R",
-			ita2025Code:         "393(1)-1033",
-		}, true
-	case TDSSection194QPurchase:
-		return tdsSectionSpec{
-			rateBps:             10,
-			noPANRateBps:        Section206AA194OQRateBps,
-			annualPreFA2025:     5000000,
-			annualFA2025:        5000000,
-			legacyStatutoryCode: "194Q",
-			ita2025Code:         "393(1)-1031",
-		}, true
-	case TDSSection194OECommerce:
-		return tdsSectionSpec{
-			rateBps:             10,
-			noPANRateBps:        Section206AA194OQRateBps,
-			annualPreFA2025:     500000,
-			annualFA2025:        500000,
-			legacyStatutoryCode: "194O",
-			ita2025Code:         "393(1)-1035",
-		}, true
-	default:
-		return tdsSectionSpec{}, false
-	}
+	spec, ok := tdsSectionSpecs[section]
+	return spec, ok
+}
+
+const bpsDenominator int64 = 10000
+
+// mulDivHalfUp computes round_half_up(amount * num / denom) in exact signed int64
+// arithmetic without overflowing for any amount in [0, math.MaxInt64], 0 <= num <= denom,
+// and denom > 0 where (denom-1)*num + denom/2 <= math.MaxInt64.
+func mulDivHalfUp(amount, num, denom int64) int64 {
+	q := amount / denom
+	r := amount % denom
+	return q*num + (r*num+denom/2)/denom
 }
 
 // mulDivBpsHalfUp computes round_half_up(amount * rateBps / 10000) in exact signed int64
 // arithmetic without overflowing for any amount in [0, math.MaxInt64] and rateBps in [0, 10000].
 func mulDivBpsHalfUp(amount, rateBps int64) int64 {
-	q := amount / 10000
-	r := amount % 10000
-	return q*rateBps + (r*rateBps+5000)/10000
+	return mulDivHalfUp(amount, rateBps, bpsDenominator)
+}
+
+// CalculateBaseTDS computes the deterministic TDS deduction in exact integer paise
+// from a GST-exclusive base Money amount and an explicit rate in basis points (100 bps = 1.00%),
+// without requiring a deductee PAN or statutory section lookup.
+//
+// Pair with TDSRateBps(section) for statutory base-rate estimation without Section 206AA
+// escalation, or pass a custom rate for Section 197 lower-deduction certificates.
+// Uses overflow-safe round-half-up arithmetic across the full [0, math.MaxInt64] paise range
+// with zero heap allocations.
+func CalculateBaseTDS(base Money, rateBps int64) (Money, error) {
+	if base.Paise() < 0 {
+		return Money{}, ErrNegativeTDSAmount
+	}
+	if rateBps < 0 || rateBps > bpsDenominator {
+		return Money{}, ErrInvalidTDSRate
+	}
+	return NewMoney(mulDivBpsHalfUp(base.Paise(), rateBps)), nil
 }
 
 // TDSRateBps returns the statutory base TDS rate in basis points (100 bps = 1.00%) for a TDSSection.
@@ -257,8 +303,10 @@ func TDSRateBps(section TDSSection) (int64, error) {
 //   - FY 2025-26 (fy.Year == 2025, Finance Act 2025): Updated thresholds for 194J (₹50,000/FY),
 //     194H (₹20,000/FY), and 194I (₹50,000 per month or part of a month; no annual aggregate limit).
 //   - FY 2026-27 onward (fy.Year >= 2026, Income Tax Act 2025): Unified Section 393(1) table
-//     with statutory 4-digit TRACES payment codes (e.g., 393(1)-1027 for 194J professional fees,
-//     393(1)-1033 for 194R business benefits/perquisites).
+//     with statutory 4-digit Challan ITNS 281N / TRACES payment codes (e.g., 393(1)-1023 for 194C
+//     Individual/HUF and 393(1)-1024 for 194C Others under Table Sl. No. 6(i) — distinct from 1021,
+//     which is Section 194A interest; 393(1)-1027 for 194J professional fees; 393(1)-1033 for 194R
+//     business benefits/perquisites).
 //
 // Note for Section 194O: the returned ₹5,00,000 AnnualAggregateLimit applies only to resident
 // Individual and HUF e-commerce participants who have furnished a valid PAN (Section 194O(2) /
@@ -312,6 +360,17 @@ func CalculateTDS(gross Money, section TDSSection, deducteePAN string) (TDSBreak
 	}, nil
 }
 
+func resolveThresholdTaxableBase(section TDSSection, grossPaise, priorPaise, cumulativePaise, annualLimitPaise int64, annualExceeded bool) int64 {
+	switch {
+	case section == TDSSection194QPurchase:
+		return min(cumulativePaise-annualLimitPaise, grossPaise)
+	case annualExceeded && priorPaise <= annualLimitPaise:
+		return cumulativePaise
+	default:
+		return grossPaise
+	}
+}
+
 // CalculateTDSWithThreshold computes statutory Tax Deducted at Source (TDS) in exact integer paise
 // after evaluating single-payment (or monthly) and annual aggregate exemption thresholds for the
 // specified Indian FinancialYear.
@@ -321,13 +380,20 @@ func CalculateTDS(gross Money, section TDSSection, deducteePAN string) (TDSBreak
 //     23/2017 and CBDT Circular 12/2022 Q5 for Section 194R). Returns ErrNegativeTDSAmount for
 //     negative amounts, ErrInvalidFinancialYear for fy.Year <= 0, ErrUnsupportedTDSSection for
 //     unrecognized sections, and ErrTDSAmountOverflow if priorFYTotal + gross overflows int64 paise.
+//   - Zero gross payment: When gross is 0, no deduction is triggered regardless of priorFYTotal
+//     (ThresholdExceeded is false, Section206AAApplied is false, EffectiveRateBps is 0, TDSAmount is 0).
+//   - Historical rates (Finance (No. 2) Act, 2024 effective 1 October 2024): For fy.Year <= 2023
+//     (FY 2023-24 and earlier), Section 194H applies 5.00% (500 bps) and Section 194O applies
+//     1.00% (100 bps). From FY 2024-25 onward (fy.Year >= 2024), the reduced 2.00% / 0.10% rates
+//     apply; for pre-1-Oct-2024 H1 FY 2024-25 transactions, pass explicit rates to CalculateBaseTDS.
 //   - Below threshold: ThresholdExceeded is false, TaxableBase and TDSAmount are zero,
 //     EffectiveRateBps is 0, Section206AAApplied is false, and NetPayable equals gross.
 //   - Section 194Q (purchase of goods): TDS is computed strictly on the excess above ₹50,00,000
 //     (min(priorFYTotal+gross-AnnualLimit, gross)).
 //   - Section 194I (rent) from FY 2025-26 onward: Finance Act 2025 replaced the ₹2,40,000 annual
-//     threshold with ₹50,000 per month or part of a month (SinglePaymentLimit = ₹50,000,
-//     AnnualAggregateLimit = ₹0). Pass the month's rent as gross; no annual catch-up applies.
+//     threshold with ₹50,000 per month or part of a month (MonthlyAggregateLimit = ₹50,000,
+//     SinglePaymentLimit = ₹50,000 for backward compatibility, AnnualAggregateLimit = ₹0).
+//     Pass the month's aggregate rent as gross; no annual catch-up applies.
 //   - Section 194O (e-commerce): Per Section 194O(2) / Income Tax Act 2025 Section 393(1) Sl. No. 8(v),
 //     the ₹5,00,000 annual exemption applies only when deducteePAN is a valid Individual ('P') or HUF ('H')
 //     PAN. For Companies, Firms, other entity types, or missing/invalid PAN, AnnualLimit is ₹0 and TDS
@@ -377,47 +443,40 @@ func CalculateTDSWithThreshold(gross, priorFYTotal Money, section TDSSection, de
 		}
 	}
 
-	singleLimitPaise := rule.SinglePaymentLimit.Paise()
+	periodLimitPaise := max(rule.SinglePaymentLimit.Paise(), rule.MonthlyAggregateLimit.Paise())
 	annualLimitPaise := rule.AnnualAggregateLimit.Paise()
 
-	singleExceeded := singleLimitPaise > 0 && grossPaise > singleLimitPaise
-	annualExceeded := annualLimitPaise > 0 && cumulativePaise > annualLimitPaise
-	noLimitTriggered := singleLimitPaise == 0 && annualLimitPaise == 0 && grossPaise > 0
+	periodExceeded := periodLimitPaise > 0 && grossPaise > periodLimitPaise
+	annualExceeded := grossPaise > 0 && annualLimitPaise > 0 && cumulativePaise > annualLimitPaise
+	noLimitTriggered := grossPaise > 0 && periodLimitPaise == 0 && annualLimitPaise == 0
 
+	baseRate := spec.baseRateBps(fy)
 	breakdown := TDSThresholdBreakdown{
 		GrossAmount:      gross,
 		PriorFYTotal:     priorFYTotal,
 		CumulativeAmount: NewMoney(cumulativePaise),
 		SingleLimit:      rule.SinglePaymentLimit,
+		MonthlyLimit:     rule.MonthlyAggregateLimit,
 		AnnualLimit:      rule.AnnualAggregateLimit,
 		Section:          section,
 		StatutoryCode:    rule.StatutoryCode,
 		FinancialYear:    fy,
-		BaseRateBps:      spec.rateBps,
+		BaseRateBps:      baseRate,
 		NetPayable:       gross,
 	}
 
-	if !singleExceeded && !annualExceeded && !noLimitTriggered {
+	if !periodExceeded && !annualExceeded && !noLimitTriggered {
 		return breakdown, nil
 	}
 
-	effectiveRate := spec.rateBps
+	effectiveRate := baseRate
 	section206AA := false
 	if ValidatePAN(deducteePAN) != nil {
 		effectiveRate = spec.noPANRateBps
 		section206AA = true
 	}
 
-	var taxableBasePaise int64
-	switch {
-	case section == TDSSection194QPurchase:
-		taxableBasePaise = min(cumulativePaise-annualLimitPaise, grossPaise)
-	case annualExceeded && priorPaise <= annualLimitPaise:
-		taxableBasePaise = cumulativePaise
-	default:
-		taxableBasePaise = grossPaise
-	}
-
+	taxableBasePaise := resolveThresholdTaxableBase(section, grossPaise, priorPaise, cumulativePaise, annualLimitPaise, annualExceeded)
 	tdsPaise := mulDivBpsHalfUp(taxableBasePaise, effectiveRate)
 
 	breakdown.TaxableBase = NewMoney(taxableBasePaise)

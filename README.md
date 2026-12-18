@@ -1,4 +1,4 @@
-# go-fintech-india · v0.10.0
+# go-fintech-india · v0.11.0
 
 > This repository's public history begins from a single initial commit; see [CHANGELOG.md](CHANGELOG.md) for the version-by-version record of what shipped.
 
@@ -32,8 +32,8 @@ Engineered with pure Go standard library primitives, zero heap allocations on ve
   - **NPCI UPI Payments**: VPA validation, PSP handle verification, and UPI Intent / QR code URI generator and parser.
   - **Bank Account & Mobile**: RBI account masking, DoT 10-digit mobile verification, and international E.164 standardization (`+91`).
 - 📅 **Statutory Accounting, GST Tax-Split & TDS Schedules**:
-  - Deterministic GST tax-split calculator (`CalculateGST`, `CalculateGSTByState`) resolving intra-state (`CGST + SGST` with zero paise drift) vs inter-state (`IGST`) supplies across all 38 State/UT/GSTN codes (`01`–`38`, `97`, `99`).
-  - Statutory Income Tax TDS section & FY-aware threshold calculator (`CalculateTDS`, `CalculateTDSWithThreshold`, `TDSThreshold`, `TDSRateBps`) covering Sections `194C`, `194J`, `194H`, `194I`, `194R`, `194Q`, `194O` across Pre-FA 2025, Finance Act 2025 (FY 2025-26), and Income Tax Act 2025 Section `393(1)` payment codes (FY 2026-27+) with automatic Section 206AA / Section 397(2) higher withholding (`20%` general, `5%` for `194O`/`194Q`) when the deductee PAN is missing or invalid.
+  - Overflow-safe deterministic GST tax-split, stateless/inclusive helpers & CGST Section 170 rounding (`CalculateGST`, `CalculateGSTByState`, `CalculateGSTAmount`, `CalculateTaxableFromInclusive`, `CalculateGSTFromInclusiveByState`, `CalculateGSTFromInclusive`, `RoundToNearestRupee`, `GSTSlab025`, `GSTSlab3`, `GSTSlab40` per CGST Rule 35 & 56th GST Council "GST 2.0") resolving intra-state (`CGST + SGST` with zero paise drift) vs inter-state (`IGST`, including Centre Jurisdiction `"99"`) supplies across all 38 State/UT/GSTN codes (`01`–`38`, `97`, `99`).
+  - Statutory Income Tax TDS section, stateless base TDS, & FY-aware threshold calculator (`CalculateBaseTDS`, `CalculateTDS`, `CalculateTDSWithThreshold`, `TDSThreshold`, `TDSRateBps`) covering Sections `194C`, `194J`, `194H`, `194I`, `194R`, `194Q`, `194O` across Pre-FA 2025, Finance Act 2025 (FY 2025-26), and Income Tax Act 2025 Section `393(1)` Challan ITNS 281N payment codes (FY 2026-27+, including `393(1)-1023`/`1024` for `194C`) with automatic Section 206AA / Section 397(2) higher withholding (`20%` general, `5%` for `194O`/`194Q`) when the deductee PAN is missing or invalid.
   - Income-tax Act, 1961 ↔ Income-tax Act, 2025 / Income-tax Rules, 2026 statutory concordance (`ActiveTaxAct`, `ResolveTaxReference`, `ListTaxReferences`) with zero-allocation date-aware active labels and dual cross-reference labels (`Section 393 (194C of the 1961 Act)`, `Form 140 (Form 26Q)`, `Form 114 (Form 10BE)`).
   - Section 80G(5D) / Section 133 statutory cash donation ceiling enforcement (`CashDonation80GLimit` ₹2,000.00, `IsCashDonationOver80GCap`, `EvaluateDonation80G`) with optional donor PAN verification, exact integer-paise 50%/100% deductions, and date-aware Form 10BE/114 & Form 10BD/113 tags.
   - Overflow-safe exact integer-paise treasury cash runway (`CalculateCashRunway`) and 1–10 year Indian Financial Year cashflow/surplus/fixed-cost-ratio scenario projector (`ProjectCashflow`).
@@ -44,7 +44,7 @@ Engineered with pure Go standard library primitives, zero heap allocations on ve
   - EPF, EPS, EDLI & Admin (`CalculateEPF`, `CalculateEPFWithOptions` with s.2(b) wage components, optional ₹15,000 cap, 0.50% EDLI/Admin, and G.S.R. 609(E) post-2014 EPS exclusion) and `#~#`-delimited EPFO ECR export (`RenderEPFECR`).
   - ESIC eligibility (`<= ₹21,000`, `<= ₹25,000` PwD via `ESICPwDWageCeilingPaise`, active contribution period continuity), Regulation 31A whole-rupee ceiling (`CalculateESIC`, `CalculateESICWithOptions`), and CWE-1236 hardened CSV export (`WriteESICCSV`, `RenderESICCSV`).
   - Section 192 salary TDS (`CalculateTDS24Q`, `CalculateMonthlyTDS24Q`) across New & Old Tax Regimes (age brackets, non-annualized one-time bonuses, surcharge tiers with exact Surcharge Marginal Relief, Section 206AA 20% floor) and CWE-1236 hardened Form 24Q CSV export (`WriteTDS24QCSV`, `RenderTDS24QCSV`).
-  - Statutory Gratuity (`CalculateGratuity`, `GratuityCeilingPaise`) under Payment of Gratuity Act 1972 s.2A(2) / s.4(2) / s.4(1) proviso and Code on Social Security 2020 1-year fixed-term vesting, plus challan due dates & Section 201(1A)(ii)/7Q/39(5)(a) interest (`StatutoryChallanDueDate`, `CalculateSimpleAnnualInterest`, `CalculateTDS201Interest`).
+  - Statutory Gratuity (`CalculateGratuity`, `GratuityCeilingPaise`) under Payment of Gratuity Act 1972 s.2A(2) / s.4(2) / s.4(1) proviso and Code on Social Security 2020 1-year fixed-term vesting, plus challan due dates & Section 201(1A)(ii)/7Q/39(5)(a) interest (`StatutoryChallanDueDate`, `CalculateSimpleAnnualInterest`, `CalculateTDS201Interest`, `CalculateTDS201InterestRule119A`).
 - 📒 **Tally Prime XML Export (`docs/TALLY_XML.md`)**:
   - Balanced double-entry Tally Prime XML voucher generator (`WriteTallyVouchersXML`, `RenderTallyVouchersXML`) using exact `Money` amounts, supporting `Receipt`, `Payment`, `Journal`, `Contra`, `Sales`, `Purchase`, `Credit Note`, and `Debit Note` with `encoding/xml` escaping.
 
@@ -53,7 +53,7 @@ Engineered with pure Go standard library primitives, zero heap allocations on ve
 ## Installation
 
 ```bash
-go get github.com/abeta-dev/go-fintech-india@v0.10.0
+go get github.com/abeta-dev/go-fintech-india@v0.11.0
 ```
 
 ---
@@ -335,14 +335,24 @@ import (
 )
 
 func main() {
-	// 1. Intra-State vs Inter-State GST Tax-Split (18% = 1800 bps)
+	// 1. Intra-State vs Inter-State GST Tax-Split & Stateless Helpers (18% = 1800 bps)
 	taxable := fintechin.NewMoneyFromRupees(10000)
 	gst, _ := fintechin.CalculateGST(taxable, fintechin.GSTSlab18, "29AACCG0527D1Z0", "29AACCG0527D1Z0")
 	fmt.Printf("GST (%s): CGST=%s, SGST=%s, Total=%s\n",
 		gst.SupplyType, gst.CGST, gst.SGST, gst.TotalInvoiceAmount)
 	// Output: GST (INTRA_STATE): CGST=900.00, SGST=900.00, Total=11800.00
 
-	// 2. Statutory TDS Deduction (194J Professional Services @ 10% vs Section 206AA 20% without PAN)
+	// Stateless GST & CGST Rule 35 inclusive extraction / inclusive state-split (0 allocs/op, zero ±1 paisa drift)
+	gstOnly, _ := fintechin.CalculateGSTAmount(taxable, fintechin.GSTSlab18)
+	baseVal, extractedGST, _ := fintechin.CalculateTaxableFromInclusive(fintechin.NewMoneyFromRupees(11800), fintechin.GSTSlab18)
+	inclSplit, _ := fintechin.CalculateGSTFromInclusiveByState(fintechin.NewMoneyFromRupees(100), fintechin.GSTSlab18, "29", "29")
+	fmt.Printf("Stateless GST=%s | Inclusive -> Taxable=%s GST=%s | InclSplit CGST=%s SGST=%s\n",
+		gstOnly, baseVal, extractedGST, inclSplit.CGST, inclSplit.SGST)
+
+	// 2. Stateless Base TDS & Statutory TDS Deduction (194J Professional Services @ 10% vs Section 206AA 20% without PAN)
+	rateBps, _ := fintechin.TDSRateBps(fintechin.TDSSection194JProfessional)
+	baseTDS, _ := fintechin.CalculateBaseTDS(fintechin.NewMoneyFromRupees(50000), rateBps)
+	fmt.Printf("Base TDS (%dbps): %s\n", rateBps, baseTDS)
 	tds, _ := fintechin.CalculateTDS(fintechin.NewMoneyFromRupees(50000), fintechin.TDSSection194JProfessional, "ABCDE1234F")
 	fmt.Printf("TDS (%s): TDS=%s, NetPayable=%s (206AA=%t)\n",
 		tds.Section, tds.TDSAmount, tds.NetPayable, tds.Section206AAApplied)
@@ -443,8 +453,8 @@ All algorithms are optimized for zero or minimal heap allocations. Benchmarks ru
 
 | Skill | Path | Covered Capabilities |
 | :--- | :--- | :--- |
-| **`go-fintech-india` (Umbrella)** | [`skills/go-fintech-india/SKILL.md`](skills/go-fintech-india/SKILL.md) | 373-symbol catalog router across 26 domain files, zero-dependency invariants, and truth gates |
-| **`go-fintech-india-money-tax`** | [`skills/go-fintech-india-money-tax/SKILL.md`](skills/go-fintech-india-money-tax/SKILL.md) | Exact `int64` paise `Money`, `Split`, `Allocate`, GST tax-split (`CalculateGST`, `CalculateGSTByState`), statutory TDS & FY thresholds (`CalculateTDS`, `CalculateTDSWithThreshold`, `TDSThreshold`, `TDSRateBps`, Section `194R`, ITA 2025 Section `393(1)`), ITA 1961/2025 concordance (`ResolveTaxReference`, `ActiveTaxAct`), Section 80G/133 cash donation validator (`EvaluateDonation80G`), treasury cash runway & cashflow projections (`CalculateCashRunway`, `ProjectCashflow`), Lakh/Crore `FormatINR`/`AppendINR`, `InWords`, `FinancialYear`, `AdvanceTaxDueDates`, `AgingReport`, EPF/ESIC/Form 24Q/Gratuity/Challan (`CalculateEPFWithOptions`, `CalculateESICWithOptions`, `CalculateTDS24Q`, `CalculateGratuity`, `StatutoryChallanDueDate`, `CalculateTDS201Interest`), and Tally Prime XML |
+| **`go-fintech-india` (Umbrella)** | [`skills/go-fintech-india/SKILL.md`](skills/go-fintech-india/SKILL.md) | 385-symbol catalog router across 26 domain files, zero-dependency invariants, and truth gates |
+| **`go-fintech-india-money-tax`** | [`skills/go-fintech-india-money-tax/SKILL.md`](skills/go-fintech-india-money-tax/SKILL.md) | Exact `int64` paise `Money`, `Split`, overflow-safe `Allocate`, GST tax-split & stateless/inclusive helpers (`CalculateGST`, `CalculateGSTByState`, `CalculateGSTAmount`, `CalculateTaxableFromInclusive`, `CalculateGSTFromInclusive`, `CalculateGSTFromInclusiveByState`, `GSTSlab025`, `GSTSlab3`), statutory & stateless TDS (`CalculateBaseTDS`, `CalculateTDS`, `CalculateTDSWithThreshold`, `TDSThreshold`, `TDSRateBps`, Section `194R`, ITA 2025 Section `393(1)`), ITA 1961/2025 concordance (`ResolveTaxReference`, `ActiveTaxAct`), Section 80G/133 cash donation validator (`EvaluateDonation80G`), treasury cash runway & cashflow projections (`CalculateCashRunway`, `ProjectCashflow`), Lakh/Crore `FormatINR`/`AppendINR`, `InWords`, `FinancialYear`, `AdvanceTaxDueDates`, `AgingReport`, EPF/ESIC/Form 24Q/Gratuity/Challan (`CalculateEPFWithOptions`, `CalculateESICWithOptions`, `CalculateTDS24Q`, `CalculateGratuity`, `StatutoryChallanDueDate`, `CalculateTDS201Interest`), and Tally Prime XML |
 | **`go-fintech-india-kyc-statutory`** | [`skills/go-fintech-india-kyc-statutory/SKILL.md`](skills/go-fintech-india-kyc-statutory/SKILL.md) | `ScanText`/`RedactText` bulk Indian PII airlock, `ValidateGSTIN` (mod-36) & `StateCodeFromAbbrev`, `ValidatePAN`, `ValidateAadhaar` (Verhoeff D5 & `MaskAadhaar`), `ValidateIFSC` + `NewOfflineIFSCResolver`, `ValidateMICR`, `ValidateMobile`, `ValidateBankAccount` |
 | **`go-fintech-india-payments-upi`** | [`skills/go-fintech-india-payments-upi/SKILL.md`](skills/go-fintech-india-payments-upi/SKILL.md) | `ValidateUPI`, `IsKnownPSPHandle`, `GenerateUPIURI`/`ParseUPIURI`, and constant-time Razorpay/Cashfree/PhonePe webhook verifiers |
 
@@ -457,7 +467,7 @@ All algorithms are optimized for zero or minimal heap allocations. Benchmarks ru
 | Repository | Role | Live Documentation Portal | Go Reference |
 | :--- | :--- | :--- | :--- |
 | **[`github.com/abeta-dev/go-libs`](https://github.com/abeta-dev/go-libs)** | 50 foundational Go packages (v0.10.0): HTTP compression (`compress` Brotli/Gzip), Gin middleware (`ginmw`), resilience (`retry`, `circuitbreaker`, `ratelimit`), caching, `pgxpool` DB helpers, RBAC/JWKS security, OpenTelemetry, and generic utilities | [abeta-dev.github.io/go-libs](https://abeta-dev.github.io/go-libs/) | [pkg.go.dev/github.com/abeta-dev/go-libs](https://pkg.go.dev/github.com/abeta-dev/go-libs) |
-| **[`github.com/abeta-dev/go-fintech-india`](https://github.com/abeta-dev/go-fintech-india)** | Zero-dependency Indian FinTech primitives (v0.10.0): exact `int64` paise math, GST tax-split (`CGST + SGST` vs `IGST`), statutory TDS & FY thresholds (`194C`/`194J`/`194H`/`194I`/`194R`/`194Q`/`194O` + ITA 2025 Sec `393(1)` + `206AA`/`397(2)`), ITA 1961/2025 concordance (`ResolveTaxReference`), Section 80G/133 donation cap (`EvaluateDonation80G`), treasury cash runway & cashflow projections (`CalculateCashRunway`, `ProjectCashflow`), EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance & Tally XML, bulk Indian PII scanner/redactor (`ScanText`/`RedactText`), GSTIN Mod-36, PAN, Aadhaar Verhoeff D5, IFSC/MICR, NPCI UPI URIs, Razorpay/Cashfree/PhonePe webhooks, and Indian FY/Advance Tax calendars | [abeta-dev.github.io/go-fintech-india](https://abeta-dev.github.io/go-fintech-india/) | [pkg.go.dev/github.com/abeta-dev/go-fintech-india](https://pkg.go.dev/github.com/abeta-dev/go-fintech-india) |
+| **[`github.com/abeta-dev/go-fintech-india`](https://github.com/abeta-dev/go-fintech-india)** | Zero-dependency Indian FinTech primitives (v0.11.0): exact `int64` paise math, overflow-safe GST tax-split & inclusive extraction (`CalculateGSTAmount`, `CalculateTaxableFromInclusive`, `CGST + SGST` vs `IGST`), stateless base TDS & FY thresholds (`CalculateBaseTDS`, `194C`/`194J`/`194H`/`194I`/`194R`/`194Q`/`194O` + ITA 2025 Sec `393(1)` + `206AA`/`397(2)`), ITA 1961/2025 concordance (`ResolveTaxReference`), Section 80G/133 donation cap (`EvaluateDonation80G`), treasury cash runway & cashflow projections (`CalculateCashRunway`, `ProjectCashflow`), EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance & Tally XML, bulk Indian PII scanner/redactor (`ScanText`/`RedactText`), GSTIN Mod-36, PAN, Aadhaar Verhoeff D5, IFSC/MICR, NPCI UPI URIs, Razorpay/Cashfree/PhonePe webhooks, and Indian FY/Advance Tax calendars | [abeta-dev.github.io/go-fintech-india](https://abeta-dev.github.io/go-fintech-india/) | [pkg.go.dev/github.com/abeta-dev/go-fintech-india](https://pkg.go.dev/github.com/abeta-dev/go-fintech-india) |
 | **[`github.com/abeta-dev/go-app-kit`](https://github.com/abeta-dev/go-app-kit)** | Enterprise SaaS application building blocks (v0.9.3): transactional outbox, tamper-evident audit logging, multi-channel notifications, CSV/JSON streaming export, and PDF generation | [abeta-dev.github.io/go-app-kit](https://abeta-dev.github.io/go-app-kit/) | [pkg.go.dev/github.com/abeta-dev/go-app-kit](https://pkg.go.dev/github.com/abeta-dev/go-app-kit) |
 | **[`github.com/abeta-dev/cloud-native-observability`](https://github.com/abeta-dev/cloud-native-observability)** | Production LGTM observability stack (v0.5.1): Loki, Grafana, Tempo, Mimir, OpenTelemetry Collector, SRE SLO alerting rules, and GitOps Terraform blueprints | [abeta-dev.github.io/cloud-native-observability](https://abeta-dev.github.io/cloud-native-observability/) | [github.com/abeta-dev/cloud-native-observability](https://github.com/abeta-dev/cloud-native-observability) |
 

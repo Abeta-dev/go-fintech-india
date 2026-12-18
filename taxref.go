@@ -40,7 +40,9 @@ type TaxRefKey string
 const (
 	// TaxRefTDS192 maps TDS on salaries (Section 192 -> Section 392).
 	TaxRefTDS192 TaxRefKey = "TDS_192"
-	// TaxRefTDS194C maps TDS on payments to contractors (Section 194C -> Section 393).
+	// TaxRefTDS194C maps TDS on payments to contractors (Section 194C -> Section 393; Table Sl. No. 6(i),
+	// Challan ITNS 281N / TRACES payment codes 1023 for Individual/HUF and 1024 for Others via TDSThreshold,
+	// distinct from code 1021 which is Section 194A interest).
 	TaxRefTDS194C TaxRefKey = "TDS_194C"
 	// TaxRefTDS194H maps TDS on commission or brokerage (Section 194H -> Section 393).
 	TaxRefTDS194H TaxRefKey = "TDS_194H"
