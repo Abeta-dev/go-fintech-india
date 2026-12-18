@@ -262,13 +262,23 @@ func FuzzInWords(f *testing.F) {
 		f.Add(p)
 	}
 
-	f.Fuzz(func(_ *testing.T, paise int64) {
+	f.Fuzz(func(t *testing.T, paise int64) {
 		m := NewMoney(paise)
 		_ = InWords(m)
 		_ = NumberToIndianWords(paise)
-		_ = FormatINR(paise)
-		_ = FormatINRSymbol(paise)
-		_ = m.String()
+		inr := FormatINR(paise)
+		inrSym := FormatINRSymbol(paise)
+		str := m.String()
+		if strings.Contains(str, "--") || strings.Contains(str, ".-") {
+			t.Fatalf("Money(%d).String() produced malformed output %q", paise, str)
+		}
+		if (paise < 0) != strings.HasPrefix(str, "-") {
+			t.Fatalf("Money(%d).String() sign mismatch: %q", paise, str)
+		}
+		if strings.Contains(inr, "--") || strings.Contains(inr, ".-") ||
+			strings.Contains(inrSym, "--") || strings.Contains(inrSym, ".-") {
+			t.Fatalf("FormatINR(%d) produced malformed output: %q / %q", paise, inr, inrSym)
+		}
 		_ = m.Abs()
 		_ = m.Negate()
 	})
@@ -351,6 +361,9 @@ func FuzzCalculateTDS(f *testing.F) {
 			if res.TDSAmount.Paise() < 0 || res.CumulativeAmount.Paise() < 0 {
 				t.Fatalf("CalculateTDSWithThreshold negative output: tds=%d cum=%d", res.TDSAmount.Paise(), res.CumulativeAmount.Paise())
 			}
+			if grossPaise == 0 && (res.ThresholdExceeded || res.Section206AAApplied || res.TDSAmount.Paise() != 0) {
+				t.Fatalf("CalculateTDSWithThreshold zero-gross false trigger: %+v", res)
+			}
 			if res.NetPayable.Add(res.TDSAmount) != gross {
 				t.Fatalf("CalculateTDSWithThreshold accounting violation: net=%d + tds=%d != gross=%d", res.NetPayable.Paise(), res.TDSAmount.Paise(), grossPaise)
 			}
@@ -408,6 +421,15 @@ func FuzzCalculateGST(f *testing.F) {
 			if br.IGST != br.TotalTax || br.TaxableAmount.Add(br.IGST) != m || br.TotalInvoiceAmount != m {
 				t.Fatalf("CalculateGSTFromInclusiveByState inter invariant violated: %+v", br)
 			}
+		}
+		if br, err := CalculateGSTByState(m, rateBps, "99", "99"); err == nil {
+			if br.SupplyType != SupplyInterState || br.IGST != br.TotalTax || !br.CGST.IsZero() || !br.SGST.IsZero() {
+				t.Fatalf("CalculateGSTByState Centre Jurisdiction 99->99 must be IGST: %+v", br)
+			}
+		}
+		rounded := RoundToNearestRupee(m)
+		if rounded.Paise()%100 != 0 {
+			t.Fatalf("RoundToNearestRupee(%d) = %d is not a whole rupee", paise, rounded.Paise())
 		}
 	})
 }

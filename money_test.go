@@ -282,6 +282,8 @@ func TestMoneyString(t *testing.T) {
 		{NewMoney(-5), "-0.05"},
 		{NewMoney(0), "0.00"},
 		{NewMoney(100), "1.00"},
+		{NewMoney(math.MaxInt64), "92233720368547758.07"},
+		{NewMoney(math.MinInt64), "-92233720368547758.08"},
 	}
 
 	for _, tt := range tests {
@@ -384,6 +386,16 @@ func TestMoneyJSONMarshaling(t *testing.T) {
 		t.Fatalf("Unmarshal from null failed: %v", err)
 	}
 
+	// MarshalJSON at math.MinInt64 must not overflow negative formatting.
+	minData, err := json.Marshal(NewMoney(math.MinInt64))
+	if err != nil {
+		t.Fatalf("MarshalJSON(MinInt64) error: %v", err)
+	}
+	wantMinJSON := `{"paise":-9223372036854775808,"inr":"-92233720368547758.08"}`
+	if string(minData) != wantMinJSON {
+		t.Fatalf("MarshalJSON(MinInt64) = %s, want %s", string(minData), wantMinJSON)
+	}
+
 	// Unmarshal invalid raw string & float directly via UnmarshalJSON
 	var uErr Money
 	if err := uErr.UnmarshalJSON([]byte(`"unterminated`)); err == nil {
@@ -402,6 +414,11 @@ func TestMoneyTextMarshaling(t *testing.T) {
 	}
 	if string(text) != "123.45" {
 		t.Fatalf("expected '123.45', got %q", string(text))
+	}
+
+	minText, err := NewMoney(math.MinInt64).MarshalText()
+	if err != nil || string(minText) != "-92233720368547758.08" {
+		t.Fatalf("MarshalText(MinInt64) = %q, err=%v", string(minText), err)
 	}
 
 	var u Money

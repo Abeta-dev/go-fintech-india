@@ -79,8 +79,18 @@ func TestCalculateGSTByState(t *testing.T) {
 		t.Errorf("got TotalTax=%d TotalInvoiceAmount=%d, want 18000/118000", inter.TotalTax.Paise(), inter.TotalInvoiceAmount.Paise())
 	}
 
-	// 4. All standard slabs (0%, 0.25%, 3%, 5%, 12%, 18%, 28%) and 0 taxable amount
-	slabs := []int64{GSTSlab0, GSTSlab025, GSTSlab3, GSTSlab5, GSTSlab12, GSTSlab18, GSTSlab28}
+	// 3b. Centre Jurisdiction ("99" -> "99") is always Inter-State (IGST), never CGST+SGST
+	centre, err := CalculateGSTByState(NewMoneyFromRupees(1000), GSTSlab40, "99", "99")
+	if err != nil {
+		t.Fatalf("Centre Jurisdiction 99->99 unexpected error: %v", err)
+	}
+	if centre.SupplyType != SupplyInterState || centre.CGST.Paise() != 0 || centre.SGST.Paise() != 0 ||
+		centre.IGST.Paise() != 40000 || centre.TotalTax.Paise() != 40000 || centre.TotalInvoiceAmount.Paise() != 140000 {
+		t.Errorf("Centre Jurisdiction 99->99 must be IGST @ 40%%: %+v", centre)
+	}
+
+	// 4. All standard slabs (0%, 0.25%, 3%, 5%, 12%, 18%, 28%, 40%) and 0 taxable amount
+	slabs := []int64{GSTSlab0, GSTSlab025, GSTSlab3, GSTSlab5, GSTSlab12, GSTSlab18, GSTSlab28, GSTSlab40}
 	for _, slab := range slabs {
 		res, err := CalculateGSTByState(NewMoney(0), slab, "07", "07")
 		if err != nil {
@@ -166,7 +176,8 @@ func TestCalculateGSTAmount(t *testing.T) {
 		{"₹1,000 @ 5%", NewMoneyFromRupees(1000), GSTSlab5, 5000},
 		{"₹1,000 @ 12%", NewMoneyFromRupees(1000), GSTSlab12, 12000},
 		{"₹1,000 @ 18%", NewMoneyFromRupees(1000), GSTSlab18, 18000},
-		{"₹1,000 @ 28%", NewMoneyFromRupees(1000), GSTSlab28, 28000},
+		{"₹1,000 @ 28% (legacy)", NewMoneyFromRupees(1000), GSTSlab28, 28000},
+		{"₹1,000 @ 40% (GST 2.0 luxury/demerit)", NewMoneyFromRupees(1000), GSTSlab40, 40000},
 		{"half-up rounds up (50 paise @ 1%)", NewMoney(50), 100, 1},
 		{"half-up rounds down (49 paise @ 1%)", NewMoney(49), 100, 0},
 		{"5 paise @ 18% rounds to 1 paisa", NewMoney(5), GSTSlab18, 1},
@@ -215,7 +226,8 @@ func TestCalculateTaxableFromInclusive(t *testing.T) {
 		{"₹105 @ 5% exact", NewMoneyFromRupees(105), GSTSlab5, 10000, 500},
 		{"₹112 @ 12% exact", NewMoneyFromRupees(112), GSTSlab12, 10000, 1200},
 		{"₹118 @ 18% exact", NewMoneyFromRupees(118), GSTSlab18, 10000, 1800},
-		{"₹128 @ 28% exact", NewMoneyFromRupees(128), GSTSlab28, 10000, 2800},
+		{"₹128 @ 28% exact (legacy)", NewMoneyFromRupees(128), GSTSlab28, 10000, 2800},
+		{"₹140 @ 40% exact (GST 2.0)", NewMoneyFromRupees(140), GSTSlab40, 10000, 4000},
 		{"₹100 @ 18% CGST Rule 35", NewMoneyFromRupees(100), GSTSlab18, 8475, 1525},
 		{"1 paisa @ 100% exact half-up", NewMoney(1), 10000, 0, 1},
 		{"odd denominator 1 bps below half", NewMoney(5000), 1, 5000, 0},
@@ -340,8 +352,19 @@ func TestCalculateGSTFromInclusiveByState(t *testing.T) {
 		t.Errorf("unexpected inter inclusive breakdown: %+v", inter)
 	}
 
-	// 4. All 7 statutory slabs + MaxInt64 overflow safety & exact conservation
-	slabs := []int64{GSTSlab0, GSTSlab025, GSTSlab3, GSTSlab5, GSTSlab12, GSTSlab18, GSTSlab28, 10000}
+	// 3b. Centre Jurisdiction ("99" -> "99") inclusive supply is Inter-State (IGST)
+	centreInc, err := CalculateGSTFromInclusiveByState(NewMoneyFromRupees(140), GSTSlab40, "99", "99")
+	if err != nil {
+		t.Fatalf("Centre Jurisdiction inclusive unexpected error: %v", err)
+	}
+	if centreInc.SupplyType != SupplyInterState || centreInc.TaxableAmount.Paise() != 10000 ||
+		centreInc.CGST.Paise() != 0 || centreInc.SGST.Paise() != 0 || centreInc.IGST.Paise() != 4000 ||
+		centreInc.TotalInvoiceAmount.Paise() != 14000 {
+		t.Errorf("Centre Jurisdiction inclusive 99->99 mismatch: %+v", centreInc)
+	}
+
+	// 4. All 8 statutory slabs + MaxInt64 overflow safety & exact conservation
+	slabs := []int64{GSTSlab0, GSTSlab025, GSTSlab3, GSTSlab5, GSTSlab12, GSTSlab18, GSTSlab28, GSTSlab40, 10000}
 	for _, slab := range slabs {
 		for _, gross := range []Money{NewMoney(0), NewMoney(1), NewMoney(99999), NewMoney(math.MaxInt64)} {
 			wantTax := bigRoundHalfUpDiv(gross.Paise(), slab, 10000+slab)
@@ -417,6 +440,39 @@ func TestCalculateGSTFromInclusive(t *testing.T) {
 	}
 	if _, err := CalculateGSTFromInclusive(NewMoneyFromRupees(100), GSTSlab18, kaGSTIN, "27AACCG0527D1Z0"); !errors.Is(err, ErrInvalidGSTINChecksum) {
 		t.Errorf("expected ErrInvalidGSTINChecksum for buyer, got %v", err)
+	}
+}
+
+func TestRoundToNearestRupee(t *testing.T) {
+	cases := []struct {
+		in   int64
+		want int64
+	}{
+		{0, 0},
+		{1, 0},
+		{49, 0},
+		{50, 100},
+		{51, 100},
+		{100, 100},
+		{149, 100},
+		{150, 200},
+		{-1, 0},
+		{-49, 0},
+		{-50, -100},
+		{-51, -100},
+		{-149, -100},
+		{-150, -200},
+		{math.MaxInt64, 9223372036854775800},
+		{math.MaxInt64 - 8, 9223372036854775800},
+		{math.MinInt64, -9223372036854775800},
+		{math.MinInt64 + 9, -9223372036854775800},
+	}
+
+	for _, tc := range cases {
+		got := RoundToNearestRupee(NewMoney(tc.in))
+		if got.Paise() != tc.want {
+			t.Errorf("RoundToNearestRupee(%d) = %d, want %d", tc.in, got.Paise(), tc.want)
+		}
 	}
 }
 

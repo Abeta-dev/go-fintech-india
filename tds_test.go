@@ -143,43 +143,44 @@ func TestTDSThreshold(t *testing.T) {
 		section      TDSSection
 		fy           FinancialYear
 		wantSingle   int64
+		wantMonthly  int64
 		wantAnnual   int64
 		wantStatCode string
 	}{
 		// 194C
-		{"194C_IND FY24", TDSSection194CIndividual, fy2024, 30000, 100000, "194C"},
-		{"194C_IND FY25", TDSSection194CIndividual, fy2025, 30000, 100000, "194C"},
-		{"194C_IND FY26", TDSSection194CIndividual, fy2026, 30000, 100000, "393(1)-1023"},
-		{"194C_OTH FY24", TDSSection194COther, fy2024, 30000, 100000, "194C"},
-		{"194C_OTH FY26", TDSSection194COther, fy2026, 30000, 100000, "393(1)-1024"},
+		{"194C_IND FY24", TDSSection194CIndividual, fy2024, 30000, 0, 100000, "194C"},
+		{"194C_IND FY25", TDSSection194CIndividual, fy2025, 30000, 0, 100000, "194C"},
+		{"194C_IND FY26", TDSSection194CIndividual, fy2026, 30000, 0, 100000, "393(1)-1023"},
+		{"194C_OTH FY24", TDSSection194COther, fy2024, 30000, 0, 100000, "194C"},
+		{"194C_OTH FY26", TDSSection194COther, fy2026, 30000, 0, 100000, "393(1)-1024"},
 		// 194J
-		{"194J_TECH FY24", TDSSection194JTechnical, fy2024, 0, 30000, "194J(a)"},
-		{"194J_TECH FY25", TDSSection194JTechnical, fy2025, 0, 50000, "194J(a)"},
-		{"194J_TECH FY26", TDSSection194JTechnical, fy2026, 0, 50000, "393(1)-1026"},
-		{"194J_PROF FY24", TDSSection194JProfessional, fy2024, 0, 30000, "194J(b)"},
-		{"194J_PROF FY25", TDSSection194JProfessional, fy2025, 0, 50000, "194J(b)"},
-		{"194J_PROF FY26", TDSSection194JProfessional, fy2026, 0, 50000, "393(1)-1027"},
+		{"194J_TECH FY24", TDSSection194JTechnical, fy2024, 0, 0, 30000, "194J(a)"},
+		{"194J_TECH FY25", TDSSection194JTechnical, fy2025, 0, 0, 50000, "194J(a)"},
+		{"194J_TECH FY26", TDSSection194JTechnical, fy2026, 0, 0, 50000, "393(1)-1026"},
+		{"194J_PROF FY24", TDSSection194JProfessional, fy2024, 0, 0, 30000, "194J(b)"},
+		{"194J_PROF FY25", TDSSection194JProfessional, fy2025, 0, 0, 50000, "194J(b)"},
+		{"194J_PROF FY26", TDSSection194JProfessional, fy2026, 0, 0, 50000, "393(1)-1027"},
 		// 194H
-		{"194H FY24", TDSSection194HCommission, fy2024, 0, 15000, "194H"},
-		{"194H FY25", TDSSection194HCommission, fy2025, 0, 20000, "194H"},
-		{"194H FY26", TDSSection194HCommission, fy2026, 0, 20000, "393(1)-1006"},
+		{"194H FY24", TDSSection194HCommission, fy2024, 0, 0, 15000, "194H"},
+		{"194H FY25", TDSSection194HCommission, fy2025, 0, 0, 20000, "194H"},
+		{"194H FY26", TDSSection194HCommission, fy2026, 0, 0, 20000, "393(1)-1006"},
 		// 194I (Finance Act 2025 replaced ₹2,40,000/FY with ₹50,000/month or part of a month; no annual catch-up)
-		{"194I_PLANT FY24", TDSSection194IPlant, fy2024, 0, 240000, "194I(a)"},
-		{"194I_PLANT FY25", TDSSection194IPlant, fy2025, 50000, 0, "194I(a)"},
-		{"194I_PLANT FY26", TDSSection194IPlant, fy2026, 50000, 0, "393(1)-1008"},
-		{"194I_LAND FY24", TDSSection194ILandBuilding, fy2024, 0, 240000, "194I(b)"},
-		{"194I_LAND FY25", TDSSection194ILandBuilding, fy2025, 50000, 0, "194I(b)"},
-		{"194I_LAND FY26", TDSSection194ILandBuilding, fy2026, 50000, 0, "393(1)-1009"},
+		{"194I_PLANT FY24", TDSSection194IPlant, fy2024, 0, 0, 240000, "194I(a)"},
+		{"194I_PLANT FY25", TDSSection194IPlant, fy2025, 50000, 50000, 0, "194I(a)"},
+		{"194I_PLANT FY26", TDSSection194IPlant, fy2026, 50000, 50000, 0, "393(1)-1008"},
+		{"194I_LAND FY24", TDSSection194ILandBuilding, fy2024, 0, 0, 240000, "194I(b)"},
+		{"194I_LAND FY25", TDSSection194ILandBuilding, fy2025, 50000, 50000, 0, "194I(b)"},
+		{"194I_LAND FY26", TDSSection194ILandBuilding, fy2026, 50000, 50000, 0, "393(1)-1009"},
 		// 194R
-		{"194R FY24", TDSSection194RBenefit, fy2024, 0, 20000, "194R"},
-		{"194R FY25", TDSSection194RBenefit, fy2025, 0, 20000, "194R"},
-		{"194R FY26", TDSSection194RBenefit, fy2026, 0, 20000, "393(1)-1033"},
+		{"194R FY24", TDSSection194RBenefit, fy2024, 0, 0, 20000, "194R"},
+		{"194R FY25", TDSSection194RBenefit, fy2025, 0, 0, 20000, "194R"},
+		{"194R FY26", TDSSection194RBenefit, fy2026, 0, 0, 20000, "393(1)-1033"},
 		// 194Q
-		{"194Q FY24", TDSSection194QPurchase, fy2024, 0, 5000000, "194Q"},
-		{"194Q FY26", TDSSection194QPurchase, fy2026, 0, 5000000, "393(1)-1031"},
+		{"194Q FY24", TDSSection194QPurchase, fy2024, 0, 0, 5000000, "194Q"},
+		{"194Q FY26", TDSSection194QPurchase, fy2026, 0, 0, 5000000, "393(1)-1031"},
 		// 194O
-		{"194O FY24", TDSSection194OECommerce, fy2024, 0, 500000, "194O"},
-		{"194O FY26", TDSSection194OECommerce, fy2026, 0, 500000, "393(1)-1035"},
+		{"194O FY24", TDSSection194OECommerce, fy2024, 0, 0, 500000, "194O"},
+		{"194O FY26", TDSSection194OECommerce, fy2026, 0, 0, 500000, "393(1)-1035"},
 	}
 
 	for _, tc := range cases {
@@ -190,6 +191,9 @@ func TestTDSThreshold(t *testing.T) {
 			}
 			if got.SinglePaymentLimit != NewMoneyFromRupees(tc.wantSingle) {
 				t.Errorf("SinglePaymentLimit = %s, want ₹%d", got.SinglePaymentLimit, tc.wantSingle)
+			}
+			if got.MonthlyAggregateLimit != NewMoneyFromRupees(tc.wantMonthly) {
+				t.Errorf("MonthlyAggregateLimit = %s, want ₹%d", got.MonthlyAggregateLimit, tc.wantMonthly)
 			}
 			if got.AnnualAggregateLimit != NewMoneyFromRupees(tc.wantAnnual) {
 				t.Errorf("AnnualAggregateLimit = %s, want ₹%d", got.AnnualAggregateLimit, tc.wantAnnual)
@@ -216,6 +220,7 @@ func TestCalculateTDSWithThreshold(t *testing.T) {
 	indPAN := "ABCPE1234F"
 	hufPAN := "ABCHE1234F"
 	compPAN := "ABCCE1234F"
+	fy2023 := FinancialYear{Year: 2023}
 	fy2024 := FinancialYear{Year: 2024}
 	fy2025 := FinancialYear{Year: 2025}
 	fy2026 := FinancialYear{Year: 2026}
@@ -677,16 +682,16 @@ func TestCalculateTDSWithThreshold(t *testing.T) {
 			wantStatCode:   "393(1)-1031",
 		},
 		{
-			name:           "194Q zero gross after already crossing yields zero TDS",
+			name:           "194Q zero gross after already crossing yields no threshold trigger or TDS",
 			gross:          NewMoney(0),
 			prior:          NewMoneyFromRupees(6000000),
 			section:        TDSSection194QPurchase,
 			pan:            validPAN,
 			fy:             fy2026,
-			wantExceeded:   true,
+			wantExceeded:   false,
 			wantTaxable:    NewMoney(0),
 			wantBaseRate:   10,
-			wantEffRate:    10,
+			wantEffRate:    0,
 			want206AA:      false,
 			wantTDS:        NewMoney(0),
 			wantNet:        NewMoney(0),
@@ -694,6 +699,63 @@ func TestCalculateTDSWithThreshold(t *testing.T) {
 			wantSingle:     NewMoney(0),
 			wantCumulative: NewMoneyFromRupees(6000000),
 			wantStatCode:   "393(1)-1031",
+		},
+		{
+			name:           "194J zero gross with prior above limit and missing PAN does not falsely trigger 206AA",
+			gross:          NewMoney(0),
+			prior:          NewMoneyFromRupees(60000),
+			section:        TDSSection194JProfessional,
+			pan:            "",
+			fy:             fy2026,
+			wantExceeded:   false,
+			wantTaxable:    NewMoney(0),
+			wantBaseRate:   1000,
+			wantEffRate:    0,
+			want206AA:      false,
+			wantTDS:        NewMoney(0),
+			wantNet:        NewMoney(0),
+			wantAnnual:     NewMoneyFromRupees(50000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(60000),
+			wantStatCode:   "393(1)-1027",
+		},
+		{
+			name:           "194H FY2023-24 historical pre-FA2024 rate is 5% (500 bps)",
+			gross:          NewMoneyFromRupees(20000),
+			prior:          NewMoney(0),
+			section:        TDSSection194HCommission,
+			pan:            validPAN,
+			fy:             fy2023,
+			wantExceeded:   true,
+			wantTaxable:    NewMoneyFromRupees(20000),
+			wantBaseRate:   500,
+			wantEffRate:    500,
+			want206AA:      false,
+			wantTDS:        NewMoneyFromRupees(1000),
+			wantNet:        NewMoneyFromRupees(19000),
+			wantAnnual:     NewMoneyFromRupees(15000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(20000),
+			wantStatCode:   "194H",
+		},
+		{
+			name:           "194O FY2023-24 historical pre-FA2024 rate is 1% (100 bps)",
+			gross:          NewMoneyFromRupees(200000),
+			prior:          NewMoneyFromRupees(400000),
+			section:        TDSSection194OECommerce,
+			pan:            indPAN,
+			fy:             fy2023,
+			wantExceeded:   true,
+			wantTaxable:    NewMoneyFromRupees(600000),
+			wantBaseRate:   100,
+			wantEffRate:    100,
+			want206AA:      false,
+			wantTDS:        NewMoneyFromRupees(6000),
+			wantNet:        NewMoneyFromRupees(194000),
+			wantAnnual:     NewMoneyFromRupees(500000),
+			wantSingle:     NewMoney(0),
+			wantCumulative: NewMoneyFromRupees(600000),
+			wantStatCode:   "194O",
 		},
 		{
 			name:           "194O Individual PAN below ₹5,00,000 exempt",
@@ -875,6 +937,13 @@ func TestCalculateTDSWithThreshold(t *testing.T) {
 			}
 			if got.AnnualLimit != tc.wantAnnual || got.SingleLimit != tc.wantSingle {
 				t.Errorf("limits single=%s annual=%s, want %s/%s", got.SingleLimit, got.AnnualLimit, tc.wantSingle, tc.wantAnnual)
+			}
+			wantMonthly := NewMoney(0)
+			if (tc.section == TDSSection194IPlant || tc.section == TDSSection194ILandBuilding) && tc.fy.Year >= 2025 {
+				wantMonthly = NewMoneyFromRupees(50000)
+			}
+			if got.MonthlyLimit != wantMonthly {
+				t.Errorf("MonthlyLimit = %s, want %s", got.MonthlyLimit, wantMonthly)
 			}
 			if got.CumulativeAmount != tc.wantCumulative {
 				t.Errorf("CumulativeAmount = %s, want %s", got.CumulativeAmount, tc.wantCumulative)

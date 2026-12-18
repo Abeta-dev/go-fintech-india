@@ -192,7 +192,7 @@ jobs:
               f"{routes_md}\n\n"
               "### Repository Grounding & Security Links\n"
               f"- [`AGENTS.md`]({base_url}/AGENTS.md) — mandatory 6-step grounding order, Module Code-Owner Agents, and verification gates\n"
-              f"- [`llms.txt`]({base_url}/llms.txt) — full capability & 382-symbol discovery index across 26 domain files\n"
+              f"- [`llms.txt`]({base_url}/llms.txt) — full capability & 385-symbol discovery index across 26 domain files\n"
               f"- [`docs/ARCHITECTURE.md`]({base_url}/docs/ARCHITECTURE.md) — zero-dependency architecture, exact `int64` paise invariants, and security boundaries\n"
               f"- [`SECURITY.md`]({base_url}/SECURITY.md) — private vulnerability reporting & PII protection policy\n\n"
               "> **Privacy & Security Reminder**: Never post real Aadhaar, PAN, GSTIN, bank account numbers, or "

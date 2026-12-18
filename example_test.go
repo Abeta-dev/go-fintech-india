@@ -396,6 +396,26 @@ func ExampleCalculateGSTFromInclusive() {
 	// INTER_STATE: Taxable=10000.00 IGST=300.00 Total=10300.00
 }
 
+func ExampleRoundToNearestRupee() {
+	fmt.Println(fintechin.RoundToNearestRupee(fintechin.NewMoney(12349))) // < 50 paise -> ₹123.00
+	fmt.Println(fintechin.RoundToNearestRupee(fintechin.NewMoney(12350))) // >= 50 paise -> ₹124.00
+
+	// Output:
+	// 123.00
+	// 124.00
+}
+
+func ExampleCalculateTDS201InterestRule119A() {
+	ded := time.Date(2026, time.May, 5, 0, 0, 0, 0, time.UTC)
+	due := time.Date(2026, time.May, 7, 0, 0, 0, 0, time.UTC)
+	pay := time.Date(2026, time.May, 20, 0, 0, 0, 0, time.UTC)
+	months, interest := fintechin.CalculateTDS201InterestRule119A(fintechin.NewMoneyFromRupees(15480), ded, due, pay)
+	fmt.Printf("Months=%d Interest=%s\n", months, interest)
+
+	// Output:
+	// Months=1 Interest=231.00
+}
+
 func ExampleCalculateBaseTDS() {
 	rateBps, _ := fintechin.TDSRateBps(fintechin.TDSSection194JProfessional)
 	tds, _ := fintechin.CalculateBaseTDS(fintechin.NewMoneyFromRupees(50000), rateBps)

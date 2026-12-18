@@ -3,9 +3,9 @@ package fintechin
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
-	"unicode"
 )
 
 // AppendINR appends the Indian Numbering Format of paise to dst and returns the extended buffer.
@@ -135,6 +135,7 @@ func FormatINRSymbol(paise int64) string {
 // ParseINR parses an Indian Rupee string representation into Money.
 // Supports strings with or without currency symbols ("₹", "Rs.", "Rs", "INR"),
 // commas, negative signs, and decimals (e.g. "₹12,34,567.89", "12,34,567.89", "1234567.89", "-₹50,000.00").
+// Uses pure integer decimal parsing (zero float64 rounding errors) and guards against int64 paise overflow.
 func ParseINR(s string) (Money, error) {
 	cleaned, isNegative, err := stripCurrencyAndSigns(s)
 	if err != nil {
@@ -149,11 +150,14 @@ func ParseINR(s string) (Money, error) {
 	if len(parts) > 2 {
 		return Money{}, fmt.Errorf("fintechin: multiple decimal points in %q", s)
 	}
+	if parts[0] == "" && (len(parts) < 2 || parts[1] == "") {
+		return Money{}, fmt.Errorf("fintechin: invalid amount string: %q", s)
+	}
 
 	var rupees int64
 	if parts[0] != "" {
-		for _, r := range parts[0] {
-			if !unicode.IsDigit(r) {
+		for i := 0; i < len(parts[0]); i++ {
+			if parts[0][i] < '0' || parts[0][i] > '9' {
 				return Money{}, fmt.Errorf("fintechin: invalid character in amount %q", s)
 			}
 		}
@@ -173,12 +177,28 @@ func ParseINR(s string) (Money, error) {
 		paise = p
 	}
 
-	totalPaise := rupees*100 + paise
-	if isNegative {
-		totalPaise = -totalPaise
-	}
+	return combineRupeesAndPaise(rupees, paise, isNegative, s)
+}
 
-	return NewMoney(totalPaise), nil
+func combineRupeesAndPaise(rupees, paise int64, isNegative bool, raw string) (Money, error) {
+	const (
+		maxRupees int64 = math.MaxInt64 / 100 // 92233720368547758
+		maxRemPos int64 = math.MaxInt64 % 100 // 7
+		maxRemNeg int64 = 8                   // -(math.MinInt64 % 100)
+	)
+	if isNegative {
+		if rupees > maxRupees || (rupees == maxRupees && paise > maxRemNeg) {
+			return Money{}, fmt.Errorf("fintechin: amount overflows int64 paise in %q", raw)
+		}
+		if rupees == maxRupees && paise == maxRemNeg {
+			return NewMoney(math.MinInt64), nil
+		}
+		return NewMoney(-(rupees*100 + paise)), nil
+	}
+	if rupees > maxRupees || (rupees == maxRupees && paise > maxRemPos) {
+		return Money{}, fmt.Errorf("fintechin: amount overflows int64 paise in %q", raw)
+	}
+	return NewMoney(rupees*100 + paise), nil
 }
 
 func stripCurrencyAndSigns(raw string) (cleaned string, isNeg bool, err error) {
@@ -259,8 +279,8 @@ func stripCurrencyAndSigns(raw string) (cleaned string, isNeg bool, err error) {
 }
 
 func parsePaiseFraction(paiseStr string, raw string) (int64, error) {
-	for _, r := range paiseStr {
-		if !unicode.IsDigit(r) {
+	for i := 0; i < len(paiseStr); i++ {
+		if paiseStr[i] < '0' || paiseStr[i] > '9' {
 			return 0, fmt.Errorf("fintechin: invalid character in paise %q", raw)
 		}
 	}
@@ -268,17 +288,13 @@ func parsePaiseFraction(paiseStr string, raw string) (int64, error) {
 	case 1:
 		return int64(paiseStr[0]-'0') * 10, nil
 	case 2:
-		p, err := strconv.ParseInt(paiseStr, 10, 64)
-		if err != nil {
-			return 0, fmt.Errorf("fintechin: invalid paise in %q: %w", raw, err)
+		return int64(paiseStr[0]-'0')*10 + int64(paiseStr[1]-'0'), nil
+	default:
+		// Pure integer round-half-up on the 3rd fractional digit (zero IEEE-754 float rounding error).
+		p := int64(paiseStr[0]-'0')*10 + int64(paiseStr[1]-'0')
+		if paiseStr[2] >= '5' {
+			p++
 		}
 		return p, nil
-	default:
-		// For fractional paise more than 2 decimals, round to nearest paisa
-		pFloat, err := strconv.ParseFloat("0."+paiseStr, 64)
-		if err != nil {
-			return 0, fmt.Errorf("fintechin: invalid paise fractional %q: %w", raw, err)
-		}
-		return int64(pFloat*100.0 + 0.5), nil
 	}
 }

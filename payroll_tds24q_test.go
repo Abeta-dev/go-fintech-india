@@ -5,6 +5,7 @@ package fintechin
 import (
 	"bytes"
 	"encoding/csv"
+	"math"
 	"strings"
 	"testing"
 )
@@ -408,5 +409,22 @@ func TestCalculateTDS24Q(t *testing.T) {
 	})
 	if hugeIncome.SlabTax.Paise() <= 0 || hugeIncome.Surcharge.Paise() <= 0 || hugeIncome.HealthEducationCess.Paise() <= 0 || hugeIncome.AnnualTax.Paise() <= 0 {
 		t.Fatalf("extreme income TDS24Q overflowed: %+v", hugeIncome)
+	}
+
+	// Extreme recurring salary * remainingMonths + YTD + bonus must saturate at math.MaxInt64 (never wrap negative)
+	extremeRecurring := CalculateTDS24Q(TDS24QInput{
+		MonthlyRecurringGross: NewMoney(math.MaxInt64 / 2),
+		OneTimeBonus:          NewMoney(math.MaxInt64),
+		GrossEarnedYTD:        NewMoney(math.MaxInt64),
+		RemainingMonths:       12,
+		Regime:                TaxRegimeOld,
+		Age:                   AgeBelow60,
+		PAN:                   "ABCDE1234F",
+	})
+	if extremeRecurring.AnnualGross.Paise() != math.MaxInt64 ||
+		extremeRecurring.MonthlyGross.Paise() != math.MaxInt64 ||
+		extremeRecurring.AnnualTax.Paise() <= 0 ||
+		extremeRecurring.MonthlyTDS.Paise() <= 0 {
+		t.Fatalf("extreme recurring TDS24Q overflowed: %+v", extremeRecurring)
 	}
 }

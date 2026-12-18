@@ -66,6 +66,8 @@ func (m Money) IsNegative() bool {
 }
 
 // Abs returns the absolute value of Money.
+// Because Money stores signed int64 paise in two's complement, Abs of math.MinInt64
+// wraps to math.MinInt64 (exact positive magnitude 2^63 exceeds math.MaxInt64).
 func (m Money) Abs() Money {
 	if m.paise < 0 {
 		return Money{paise: -m.paise}
@@ -74,6 +76,8 @@ func (m Money) Abs() Money {
 }
 
 // Negate returns the negated Money value.
+// Because Money stores signed int64 paise in two's complement, Negate of math.MinInt64
+// wraps to math.MinInt64 (exact positive magnitude 2^63 exceeds math.MaxInt64).
 func (m Money) Negate() Money {
 	return Money{paise: -m.paise}
 }
@@ -233,14 +237,17 @@ func (m Money) Allocate(ratios ...int) ([]Money, error) {
 }
 
 // String returns formatted INR with two decimal places (e.g. "123.45" or "-123.45").
+// Uses unsigned magnitude conversion so math.MinInt64 formats cleanly as "-92233720368547758.08".
 func (m Money) String() string {
 	sign := ""
-	p := m.paise
-	if p < 0 {
+	var u uint64
+	if m.paise < 0 {
 		sign = "-"
-		p = -p
+		u = uint64(-m.paise)
+	} else {
+		u = uint64(m.paise)
 	}
-	return fmt.Sprintf("%s%d.%02d", sign, p/100, p%100)
+	return fmt.Sprintf("%s%d.%02d", sign, u/100, u%100)
 }
 
 // Value implements database/sql/driver.Valuer, returning the integer paise.

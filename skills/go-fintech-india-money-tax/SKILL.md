@@ -34,7 +34,8 @@ alloc, err := fintech.NewMoneyFromRupees(1000).Allocate(50, 30, 20)
 ### Overflow-Safe GST Tax-Split & Stateless Helpers (`gst_tax.go`) & Statutory / Base TDS (`tds.go`)
 ```go
 // 1. Stateless GST & CGST Rule 35 inclusive extraction / state-split (0 allocs/op, zero ±1 paisa drift)
-// Standard slabs include GSTSlab0 (0%), GSTSlab025 (0.25%), GSTSlab3 (3%), GSTSlab5 (5%), GSTSlab12 (12%), GSTSlab18 (18%), GSTSlab28 (28%).
+// Standard slabs include GSTSlab0 (0%), GSTSlab025 (0.25%), GSTSlab3 (3%), GSTSlab5 (5%), GSTSlab12 (12% legacy), GSTSlab18 (18%), GSTSlab28 (28% legacy), GSTSlab40 (40% GST 2.0 w.e.f. 22 Sep 2025).
+// RoundToNearestRupee(m) applies CGST Section 170 whole-rupee half-up rounding across [math.MinInt64, math.MaxInt64].
 gstTax, err := fintech.CalculateGSTAmount(fintech.NewMoneyFromRupees(10000), fintech.GSTSlab18) // ₹1,800.00
 taxable, gstPart, err := fintech.CalculateTaxableFromInclusive(fintech.NewMoneyFromRupees(11800), fintech.GSTSlab18) // ₹10,000.00 + ₹1,800.00
 inclByState, err := fintech.CalculateGSTFromInclusiveByState(fintech.NewMoneyFromRupees(100), fintech.GSTSlab18, "29", "29") // Taxable ₹84.75, CGST ₹7.62, SGST ₹7.63
@@ -110,7 +111,7 @@ bucketTotal := report.BucketAmount(fintech.Bucket31To60)
 
 - **EPF/EPS/EDLI & ESIC**: `fintech.CalculateEPF(basicMoney)`, `fintech.CalculateEPFWithOptions(wages, opts)` (s.2(b) wages excluding HRA/StatutoryBonus, optional ₹15k cap, 0.50% EDLI/Admin, post-2014 EPS exclusion), `fintech.CalculateESIC(grossMoney)` & `fintech.CalculateESICWithOptions(grossMoney, opts)` (Reg 31A next-higher-rupee rounding, ₹25k PwD ceiling, active contribution period), `fintech.RenderEPFECR(rows)`, and CWE-1236 hardened `fintech.WriteESICCSV(dst, rows)` / `fintech.RenderESICCSV(rows)`.
 - **Form 24Q Salary TDS**: `fintech.CalculateTDS24Q(in)` (New & Old regimes, age brackets, non-annualized one-time bonuses, surcharge + exact marginal relief, YTD projection, Section 206AA 20% floor), `fintech.CalculateMonthlyTDS24Q(monthlyGrossMoney)`, and CWE-1236 hardened `fintech.WriteTDS24QCSV(dst, rows)` / `fintech.RenderTDS24QCSV(rows)`.
-- **Statutory Gratuity & Challan Interest**: `fintech.CalculateGratuity(in)` (`(basicDA*15*countedYears + 13) / 26`, s.2A(2) 240/190d, s.4(2) >6m rounding, death/disablement waiver, 1-year fixed-term vesting), `fintech.StatutoryChallanDueDate(kind, year, month)`, `fintech.CalculateSimpleAnnualInterest(principal, annualRateBps, daysLate)`, and `fintech.CalculateTDS201Interest(tax, deductionDate, dueDate, paymentDate)`.
+- **Statutory Gratuity & Challan Interest**: `fintech.CalculateGratuity(in)` (`(basicDA*15*countedYears + 13) / 26`, s.2A(2) 240/190d, s.4(2) >6m rounding, death/disablement waiver, 1-year fixed-term vesting), `fintech.StatutoryChallanDueDate(kind, year, month)`, `fintech.CalculateSimpleAnnualInterest(principal, annualRateBps, daysLate)`, `fintech.CalculateTDS201Interest(tax, deductionDate, dueDate, paymentDate)`, and `fintech.CalculateTDS201InterestRule119A(tax, deductionDate, dueDate, paymentDate)` (Rule 119A(c) ₹100 truncation).
 - **Tally Prime XML**: `fintech.WriteTallyVouchersXML(dst, companyName, vouchers)` / `fintech.RenderTallyVouchersXML(companyName, vouchers)` enforcing exact double-entry debit/credit balance in integer `Money` paise across `Receipt`, `Payment`, `Journal`, `Contra`, `Sales`, `Purchase`, `Credit Note`, and `Debit Note`.
 
 ## 6. ITA 1961 ↔ ITA 2025 Concordance, Section 80G/133 Donations & Cash Runway (`taxref.go`, `donation80g.go`, `runway.go`)

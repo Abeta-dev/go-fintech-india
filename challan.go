@@ -4,6 +4,8 @@ package fintechin
 
 import (
 	"errors"
+	"math"
+	"math/bits"
 	"time"
 )
 
@@ -67,28 +69,53 @@ func StatutoryChallanDueDate(kind StatutoryChallanType, wageYear int, wageMonth 
 	}
 }
 
+// mulMulDivHalfUpSat computes round_half_up(a * b * c / denom) for positive int64 inputs
+// using exact 128-bit unsigned arithmetic via math/bits, saturating at math.MaxInt64 if the
+// final rounded quotient exceeds math.MaxInt64. Intermediate products never overflow int64.
+func mulMulDivHalfUpSat(a, b, c, denom int64) int64 {
+	if a <= 0 || b <= 0 || c <= 0 || denom <= 0 {
+		return 0
+	}
+	ua, ub, uc, ud := uint64(a), uint64(b), uint64(c), uint64(denom)
+
+	p1Hi, p1Lo := bits.Mul64(ua, ub)
+	q1Hi, remHi := p1Hi/ud, p1Hi%ud
+	if q1Hi > 0 {
+		return math.MaxInt64
+	}
+	q1, r1 := bits.Div64(remHi, p1Lo, ud)
+
+	q2Hi, q2Lo := bits.Mul64(q1, uc)
+	rProdHi, rProdLo := bits.Mul64(r1, uc)
+	rSumLo, carry := bits.Add64(rProdLo, ud/2, 0)
+	rSumHi := rProdHi + carry
+	qRem, _ := bits.Div64(rSumHi, rSumLo, ud)
+
+	totalLo, carry := bits.Add64(q2Lo, qRem, 0)
+	totalHi := q2Hi + carry
+	if totalHi > 0 || totalLo > math.MaxInt64 {
+		return math.MaxInt64
+	}
+	return int64(totalLo)
+}
+
 // CalculateSimpleAnnualInterest computes exact integer-paise simple annual interest on
 // principal for daysLate days at annualRateBps (100 bps = 1.00%) using a 365-day year
 // (applicable to EPF Section 7Q and ESIC Section 39(5)(a) 12% p.a. statutory interest).
+// Uses overflow-safe 128-bit arithmetic and saturates at math.MaxInt64 if the result exceeds int64.
 func CalculateSimpleAnnualInterest(principal Money, annualRateBps int64, daysLate int) Money {
-	p := principal.Paise()
-	if p <= 0 || annualRateBps <= 0 || daysLate <= 0 {
-		return NewMoney(0)
-	}
-
 	const denom int64 = 10_000 * 365
-	q1, r1 := p/denom, p%denom
-	prod1 := r1 * annualRateBps
-	q2 := q1*annualRateBps + prod1/denom
-	r2 := prod1 % denom
-	days := int64(daysLate)
-	interestPaise := q2*days + (r2*days+denom/2)/denom
-	return NewMoney(interestPaise)
+	return NewMoney(mulMulDivHalfUpSat(principal.Paise(), annualRateBps, int64(daysLate), denom))
 }
 
 // CalculateTDS201Interest computes statutory late-deposit interest under Section 201(1A)(ii)
 // of the Income Tax Act, 1961 at 1.50% per calendar month or part of a calendar month counted
-// from deductionDate through paymentDate. Returns (0, 0) when paid on or before dueDate.
+// from deductionDate through paymentDate (Rule 119A(b)). Returns (0, 0) when paid on or before dueDate.
+//
+// Computes interest on exact paise of taxAmount with overflow-safe 128-bit arithmetic (saturating
+// at math.MaxInt64 if the final interest exceeds int64). For IT portal / TRACES filings that
+// truncate the principal down to the nearest multiple of ₹100 per Income-tax Rules, 1962
+// Rule 119A(c), use CalculateTDS201InterestRule119A.
 func CalculateTDS201Interest(taxAmount Money, deductionDate, dueDate, paymentDate time.Time) (months int, interest Money) {
 	taxPaise := taxAmount.Paise()
 	if taxPaise <= 0 || deductionDate.IsZero() || dueDate.IsZero() || paymentDate.IsZero() {
@@ -105,11 +132,15 @@ func CalculateTDS201Interest(taxAmount Money, deductionDate, dueDate, paymentDat
 
 	months = (pay.Year()-ded.Year())*12 + int(pay.Month()-ded.Month()) + 1
 	const denom int64 = 10_000
-	q1, r1 := taxPaise/denom, taxPaise%denom
-	prod1 := r1 * TDS201LateDepositMonthlyRateBps
-	q2 := q1*TDS201LateDepositMonthlyRateBps + prod1/denom
-	r2 := prod1 % denom
-	m := int64(months)
-	interestPaise := q2*m + (r2*m+denom/2)/denom
-	return months, NewMoney(interestPaise)
+	return months, NewMoney(mulMulDivHalfUpSat(taxPaise, TDS201LateDepositMonthlyRateBps, int64(months), denom))
+}
+
+// CalculateTDS201InterestRule119A computes statutory Section 201(1A)(ii) late-deposit interest
+// applying Income-tax Rules, 1962 Rule 119A(c): any fraction of ₹100 in taxAmount is ignored
+// (principal is truncated down to the nearest multiple of ₹100 = 10,000 paise) prior to applying
+// 1.50% per calendar month or part of a month (Rule 119A(b)).
+func CalculateTDS201InterestRule119A(taxAmount Money, deductionDate, dueDate, paymentDate time.Time) (months int, interest Money) {
+	const hundredRupeesPaise int64 = 10_000
+	truncated := (taxAmount.Paise() / hundredRupeesPaise) * hundredRupeesPaise
+	return CalculateTDS201Interest(NewMoney(truncated), deductionDate, dueDate, paymentDate)
 }

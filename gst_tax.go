@@ -16,15 +16,22 @@ const (
 )
 
 // Standard Indian GST tax rate slabs expressed in basis points (100 bps = 1.00%).
+// Per the 56th GST Council ("GST 2.0", effective 22 September 2025), the rationalized slab
+// structure centers on 0%, 5%, 18%, and 40% (luxury/demerit goods), alongside special
+// bullion/gem slabs (0.25%, 3%). GSTSlab12 and GSTSlab28 are retained as pre-22-Sep-2025
+// legacy slabs for historical invoicing, credit notes, and statutory reconciliation.
 const (
 	GSTSlab0   int64 = 0    // 0.00% exempt / nil-rated supplies
 	GSTSlab025 int64 = 25   // 0.25% rough diamonds & precious stones
 	GSTSlab3   int64 = 300  // 3.00% gold, silver, bullion & jewellery
 	GSTSlab5   int64 = 500  // 5.00% essential goods & services
-	GSTSlab12  int64 = 1200 // 12.00% standard lower slab
+	GSTSlab12  int64 = 1200 // 12.00% pre-22-Sep-2025 legacy standard lower slab
 	GSTSlab18  int64 = 1800 // 18.00% standard general slab
-	GSTSlab28  int64 = 2800 // 28.00% luxury / sin goods slab
+	GSTSlab28  int64 = 2800 // 28.00% pre-22-Sep-2025 legacy luxury / sin goods slab
+	GSTSlab40  int64 = 4000 // 40.00% luxury / demerit slab (56th GST Council "GST 2.0", w.e.f. 22 Sep 2025)
 )
+
+const gstCentreJurisdictionCode = "99"
 
 var (
 	// ErrInvalidGSTRate indicates the GST rate in basis points is outside [0, 10000].
@@ -92,6 +99,22 @@ func CalculateTaxableFromInclusive(gross Money, rateBps int64) (taxable Money, g
 	return NewMoney(grossPaise - gstPaise), NewMoney(gstPaise), nil
 }
 
+// RoundToNearestRupee rounds a Money amount to the nearest whole rupee (multiple of 100 paise)
+// per Section 170 of the CGST Act, 2017: fractional parts of 50 paise or more round away from
+// zero to the next whole rupee, while parts strictly below 50 paise are truncated toward zero.
+// Overflow-safe across the full [math.MinInt64, math.MaxInt64] paise range with zero allocations.
+func RoundToNearestRupee(m Money) Money {
+	p := m.Paise()
+	rupees := p / 100
+	rem := p % 100
+	if rem >= 50 {
+		rupees++
+	} else if rem <= -50 {
+		rupees--
+	}
+	return NewMoney(rupees * 100)
+}
+
 func buildGSTBreakdown(taxable, totalTax, totalInvoice Money, rateBps int64, sellerStateCode, buyerStateCode string) GSTBreakdown {
 	var (
 		supplyType SupplyType
@@ -101,7 +124,7 @@ func buildGSTBreakdown(taxable, totalTax, totalInvoice Money, rateBps int64, sel
 	)
 
 	totalTaxPaise := totalTax.Paise()
-	if sellerStateCode == buyerStateCode {
+	if sellerStateCode == buyerStateCode && sellerStateCode != gstCentreJurisdictionCode {
 		supplyType = SupplyIntraState
 		cgstPaise = totalTaxPaise / 2
 		sgstPaise = totalTaxPaise - cgstPaise
@@ -135,6 +158,9 @@ func validateGSTINPair(sellerGSTIN, buyerGSTIN string) error {
 // from a taxable Money amount, a tax rate in basis points (e.g. GSTSlab18 = 1800 for 18%),
 // and 2-digit seller and buyer Indian GST state codes.
 //
+// Centre Jurisdiction ("99") supplies are always treated as inter-state (SupplyInterState / IGST),
+// including when both sellerStateCode and buyerStateCode are "99".
+//
 // Uses overflow-safe round-half-up arithmetic (returning ErrGSTAmountOverflow if TaxableAmount + TotalTax
 // would overflow int64 paise). Remainder paise on odd total tax amounts in intra-state supplies are
 // assigned to SGST so that CGST + SGST == TotalTax and TaxableAmount + TotalTax == TotalInvoiceAmount
@@ -156,6 +182,9 @@ func CalculateGSTByState(taxable Money, rateBps int64, sellerStateCode, buyerSta
 // CalculateGSTFromInclusiveByState computes the GST tax breakdown (CGST + SGST for intra-state
 // or IGST for inter-state) from a GST-inclusive gross Money amount, a tax rate in basis points
 // (e.g. GSTSlab18 = 1800 for 18%), and 2-digit seller and buyer Indian GST state codes.
+//
+// Centre Jurisdiction ("99") supplies are always treated as inter-state (SupplyInterState / IGST),
+// including when both sellerStateCode and buyerStateCode are "99".
 //
 // Extracts the GST-exclusive taxable value and total GST per CGST Rule 35 via
 // CalculateTaxableFromInclusive and assigns any odd intra-state tax paisa to SGST so that

@@ -117,8 +117,10 @@ func validateDoneeURN(urn string) error {
 // IsCashDonationOver80GCap reports whether a donation exceeds the statutory ₹2,000.00 cash ceiling
 // under Section 80G(5D) of the Income-tax Act, 1961 and Section 133 of the Income-tax Act, 2025.
 // Cash donations of exactly ₹2,000.00 (200,000 paise) remain within the statutory limit.
+// Payment mode comparison is case-insensitive and ignores surrounding whitespace.
 func IsCashDonationOver80GCap(mode DonationPaymentMode, amount Money) bool {
-	return mode == DonationModeCash && amount.Paise() > cashDonation80GLimitPaise
+	return strings.EqualFold(strings.TrimSpace(string(mode)), string(DonationModeCash)) &&
+		amount.Paise() > cashDonation80GLimitPaise
 }
 
 // EvaluateDonation80G validates a charitable donation for statutory deduction eligibility under

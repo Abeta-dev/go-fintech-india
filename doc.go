@@ -9,9 +9,10 @@
 //     allocation algorithms, Lakhs & Crores formatting (e.g. ₹12,34,567.89), and legal
 //     words representation for cheque printing per Indian banking conventions.
 //   - Statutory Taxation & Accounting: Deterministic GST tax-split (CGST + SGST vs IGST)
-//     plus overflow-safe stateless GST & CGST Rule 35 inclusive extraction/state-split
-//     (CalculateGSTAmount, CalculateTaxableFromInclusive, CalculateGSTFromInclusiveByState,
-//     CalculateGSTFromInclusive, GSTSlab025, GSTSlab3), statutory TDS withholding across Sections
+//     plus overflow-safe stateless GST, CGST Rule 35 inclusive extraction/state-split, and
+//     CGST Section 170 whole-rupee rounding (CalculateGSTAmount, CalculateTaxableFromInclusive,
+//     CalculateGSTFromInclusiveByState, CalculateGSTFromInclusive, RoundToNearestRupee,
+//     GSTSlab025, GSTSlab3, GSTSlab40), statutory TDS withholding across Sections
 //     194C/194J/194H/194I/194R/194Q/194O with stateless base-rate calculation (CalculateBaseTDS),
 //     Finance Act 2025 & Income Tax Act 2025 Section 393(1) FY thresholds and Section 206AA
 //     / Section 397(2) escalation, Income-tax Act 1961 <-> Income-tax Act 2025 statutory
