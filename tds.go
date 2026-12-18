@@ -3,6 +3,8 @@ package fintechin
 import (
 	"errors"
 	"math"
+	"strings"
+	"time"
 )
 
 // TDSSection represents an Indian Income Tax Act Section for Tax Deducted at Source (TDS).
@@ -487,4 +489,139 @@ func CalculateTDSWithThreshold(gross, priorFYTotal Money, section TDSSection, de
 	breakdown.NetPayable = NewMoney(grossPaise - tdsPaise)
 
 	return breakdown, nil
+}
+
+// DeducteeKind classifies the deductee for the purpose of selecting a TDS payment code.
+// Only Section 194C distinguishes by kind (Individual/HUF vs all other persons); every other
+// supported section is kind-independent and accepts any valid DeducteeKind (including the zero value).
+type DeducteeKind string
+
+const (
+	// DeducteeKindUnspecified is the zero value; it is rejected for sections whose code depends on the deductee (Section 194C).
+	DeducteeKindUnspecified DeducteeKind = ""
+	// DeducteeKindIndividualHUF denotes an Individual or Hindu Undivided Family deductee.
+	DeducteeKindIndividualHUF DeducteeKind = "INDIVIDUAL_HUF"
+	// DeducteeKindOther denotes any deductee other than an Individual or HUF (company, firm, LLP, AOP, trust, ...).
+	DeducteeKindOther DeducteeKind = "OTHER"
+)
+
+var (
+	// ErrUnknownTDSPaymentSection indicates the section passed to TDSPaymentCode is not a supported TDS section.
+	ErrUnknownTDSPaymentSection = errors.New("tds: unknown TDS section for payment code resolution")
+	// ErrAmbiguousTDSSection indicates the section spans several payment codes (194J, 194I) and a
+	// sub-clause such as "194J(a)" / "194J(b)" / "194I(a)" / "194I(b)" must be supplied.
+	ErrAmbiguousTDSSection = errors.New("tds: ambiguous TDS section; supply the sub-clause, e.g. 194J(a) or 194J(b)")
+	// ErrUnknownDeducteeKind indicates the DeducteeKind is not one of the declared constants.
+	ErrUnknownDeducteeKind = errors.New("tds: unknown deductee kind")
+	// ErrDeducteeKindRequired indicates the section's payment code depends on the deductee kind (Section 194C)
+	// but DeducteeKindUnspecified was supplied.
+	ErrDeducteeKindRequired = errors.New("tds: deductee kind is required for this section's payment code")
+)
+
+// TDSPaymentCodeResult is the resolved TDS payment code and statutory citation for a section, deductee
+// kind and as-of date. Under the Income-tax Act, 2025 (as-of on or after 1 April 2026) PaymentCode is the
+// full Section 393(1) code (e.g. "393(1)-1023") and ChallanCode its 4-digit Challan ITNS 281N / TRACES
+// suffix (e.g. "1023"). Under the Income-tax Act, 1961 there is no numeric payment code: both are empty and
+// the section label is the identifier.
+type TDSPaymentCodeResult struct {
+	Section      string
+	DeducteeKind DeducteeKind
+	Act          TaxActVersion
+	PaymentCode  string
+	ChallanCode  string
+	Citation     string
+}
+
+type paymentCodeRoute struct {
+	legacy    string
+	ind       TDSSection
+	other     TDSSection
+	code194A  string
+	taxRef    TaxRefKey
+	ambiguous bool
+	byKind    bool
+}
+
+const section194AInterestCode = "393(1)-1021"
+
+var paymentCodeRoutes = map[string]paymentCodeRoute{
+	"194A":    {legacy: "194A", code194A: section194AInterestCode},
+	"194C":    {legacy: "194C", ind: TDSSection194CIndividual, other: TDSSection194COther, taxRef: TaxRefTDS194C, byKind: true},
+	"194H":    {legacy: "194H", ind: TDSSection194HCommission, other: TDSSection194HCommission, taxRef: TaxRefTDS194H},
+	"194I":    {legacy: "194I", taxRef: TaxRefTDS194I, ambiguous: true},
+	"194I(A)": {legacy: "194I(a)", ind: TDSSection194IPlant, other: TDSSection194IPlant, taxRef: TaxRefTDS194I},
+	"194I(B)": {legacy: "194I(b)", ind: TDSSection194ILandBuilding, other: TDSSection194ILandBuilding, taxRef: TaxRefTDS194I},
+	"194J":    {legacy: "194J", taxRef: TaxRefTDS194J, ambiguous: true},
+	"194J(A)": {legacy: "194J(a)", ind: TDSSection194JTechnical, other: TDSSection194JTechnical, taxRef: TaxRefTDS194J},
+	"194J(B)": {legacy: "194J(b)", ind: TDSSection194JProfessional, other: TDSSection194JProfessional, taxRef: TaxRefTDS194J},
+	"194O":    {legacy: "194O", ind: TDSSection194OECommerce, other: TDSSection194OECommerce, taxRef: TaxRefTDS194O},
+	"194Q":    {legacy: "194Q", ind: TDSSection194QPurchase, other: TDSSection194QPurchase, taxRef: TaxRefTDS194Q},
+	"194R":    {legacy: "194R", ind: TDSSection194RBenefit, other: TDSSection194RBenefit, taxRef: TaxRefTDS194R},
+}
+
+// DeducteeKindFromPAN derives the DeducteeKind from the 4th (entity) character of a valid PAN:
+// Individual ('P') and HUF ('H') map to DeducteeKindIndividualHUF, every other entity to DeducteeKindOther.
+// It returns the underlying PAN validation error for malformed PANs.
+func DeducteeKindFromPAN(pan string) (DeducteeKind, error) {
+	entity, err := EntityType(pan)
+	if err != nil {
+		return DeducteeKindUnspecified, err
+	}
+	if entity == EntityTypeIndividual || entity == EntityTypeHUF {
+		return DeducteeKindIndividualHUF, nil
+	}
+	return DeducteeKindOther, nil
+}
+
+// TDSPaymentCode resolves the TDS payment code and statutory citation for a TDS section (e.g. "194C",
+// "194J(b)", "194R", "194A"; case-insensitive, whitespace ignored), the deductee kind and the as-of date,
+// so consumers never hand-code "393(1)-xxxx" values. On or after 1 April 2026 (ActiveTaxAct == TaxAct2025)
+// it returns the Section 393(1) payment code (194C Individual/HUF 393(1)-1023, Others 393(1)-1024,
+// 194A interest 393(1)-1021, ...). Before that date it returns TaxAct1961 with empty code fields and a
+// Section label citation.
+//
+// Errors (use errors.Is): ErrUnknownTDSPaymentSection, ErrUnknownDeducteeKind, ErrAmbiguousTDSSection
+// (bare "194J" or "194I"), ErrDeducteeKindRequired (194C with DeducteeKindUnspecified). It never panics.
+func TDSPaymentCode(section string, kind DeducteeKind, asOf time.Time) (TDSPaymentCodeResult, error) {
+	route, ok := paymentCodeRoutes[normalizeTDSSectionLabel(section)]
+	if !ok {
+		return TDSPaymentCodeResult{}, ErrUnknownTDSPaymentSection
+	}
+	if kind != DeducteeKindUnspecified && kind != DeducteeKindIndividualHUF && kind != DeducteeKindOther {
+		return TDSPaymentCodeResult{}, ErrUnknownDeducteeKind
+	}
+	if route.ambiguous {
+		return TDSPaymentCodeResult{}, ErrAmbiguousTDSSection
+	}
+	if route.byKind && kind == DeducteeKindUnspecified {
+		return TDSPaymentCodeResult{}, ErrDeducteeKindRequired
+	}
+
+	res := TDSPaymentCodeResult{Section: route.legacy, DeducteeKind: kind, Act: ActiveTaxAct(asOf)}
+	if res.Act == TaxAct1961 {
+		res.Citation = "Section " + route.legacy + ", Income-tax Act, 1961"
+		return res, nil
+	}
+
+	code := route.code194A
+	if code == "" {
+		spec := tdsSectionSpecs[route.other]
+		if kind == DeducteeKindIndividualHUF {
+			spec = tdsSectionSpecs[route.ind]
+		}
+		code = spec.ita2025Code
+	}
+	res.PaymentCode = code
+	res.ChallanCode = code[strings.IndexByte(code, '-')+1:]
+
+	label := "Section 393 (" + route.legacy + " of the 1961 Act)"
+	if ref, err := ResolveTaxReference(route.taxRef, asOf); err == nil {
+		label = ref.DualLabel
+	}
+	res.Citation = label + ", Income-tax Act, 2025, payment code " + code
+	return res, nil
+}
+
+func normalizeTDSSectionLabel(section string) string {
+	return strings.ToUpper(strings.Join(strings.Fields(section), ""))
 }

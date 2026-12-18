@@ -1,17 +1,17 @@
-# CodeGraph & Exported Symbol Index — `go-fintech-india` (v0.11.0)
+# CodeGraph & Exported Symbol Index — `go-fintech-india` (v0.12.0)
 
 > **Step 5 of the Mandatory Grounding Order** (`AGENTS.md` -> `docs/ARCHITECTURE.md` -> `docs/FLOWS.md` -> `skills/*/SKILL.md` -> **`docs/CODEGRAPH.md`** -> targeted source reads only for verification).
 
-This deterministic AST index maps every production package, internal/external dependency edge, and exported symbol with exact `file:line` coordinates for `github.com/abeta-dev/go-fintech-india` (`v0.11.0`, Go `1.26.0`). Use it to jump directly to verified targets instead of scanning entire source trees.
+This deterministic AST index maps every production package, internal/external dependency edge, and exported symbol with exact `file:line` coordinates for `github.com/abeta-dev/go-fintech-india` (`v0.12.0`, Go `1.26.0`). Use it to jump directly to verified targets instead of scanning entire source trees.
 
 ## 1. Graph Summary
 
 | Metric | Measured Value |
 | :--- | :--- |
-| **Module** | `github.com/abeta-dev/go-fintech-india` (`v0.11.0`) |
+| **Module** | `github.com/abeta-dev/go-fintech-india` (`v0.12.0`) |
 | **Indexed Go Packages** | `1` (`1` Depth-0 internal leaf packages) |
 | **Domain Source Files** | `26` |
-| **Exported AST Symbols** | `385` (types, interfaces, structs, functions, methods, consts, vars) |
+| **Exported AST Symbols** | `396` (types, interfaces, structs, functions, methods, consts, vars) |
 | **Distinct External Packages Imported** | `0` |
 | **Local Semantic Graph (Optional)** | `graphify-out/GRAPH_REPORT.md` & `graphify-out/graph.json` (gitignored local cache) |
 
@@ -21,7 +21,7 @@ Zero third-party imports across the root package (`100%` Go standard library; ve
 
 | Package | DAG Depth | Internal Imports | External Imports | Stdlib Imports | Exported Symbols |
 | :--- | :---: | :--- | :--- | :---: | :---: |
-| `.` | 0 | _none_ | _stdlib only_ | 26 | 385 |
+| `.` | 0 | _none_ | _stdlib only_ | 26 | 396 |
 
 ## 3. Exported Symbol Coordinates (`file:line`)
 
@@ -472,36 +472,47 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `ResolveTaxReference` | func | `taxref.go:223` |
 | `ListTaxReferences` | func | `taxref.go:255` |
 
-### `tds.go` (26 symbols)
+### `tds.go` (37 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
-| `TDSSection` | type | `tds.go:9` |
-| `TDSSection194CIndividual` | const | `tds.go:15` |
-| `TDSSection194COther` | const | `tds.go:19` |
-| `TDSSection194JTechnical` | const | `tds.go:21` |
-| `TDSSection194JProfessional` | const | `tds.go:23` |
-| `TDSSection194HCommission` | const | `tds.go:25` |
-| `TDSSection194IPlant` | const | `tds.go:27` |
-| `TDSSection194ILandBuilding` | const | `tds.go:29` |
-| `TDSSection194QPurchase` | const | `tds.go:31` |
-| `TDSSection194OECommerce` | const | `tds.go:33` |
-| `TDSSection194RBenefit` | const | `tds.go:35` |
-| `Section206AARateBps` | const | `tds.go:42` |
-| `Section206AA194OQRateBps` | const | `tds.go:47` |
-| `ErrUnsupportedTDSSection` | var | `tds.go:52` |
-| `ErrNegativeTDSAmount` | var | `tds.go:54` |
-| `ErrTDSAmountOverflow` | var | `tds.go:56` |
-| `ErrInvalidFinancialYear` | var | `tds.go:58` |
-| `ErrInvalidTDSRate` | var | `tds.go:60` |
-| `TDSBreakdown` | struct | `tds.go:64` |
-| `TDSThresholdRule` | struct | `tds.go:81` |
-| `TDSThresholdBreakdown` | struct | `tds.go:91` |
-| `CalculateBaseTDS` | func | `tds.go:276` |
-| `TDSRateBps` | func | `tds.go:289` |
-| `TDSThreshold` | func | `tds.go:315` |
-| `CalculateTDS` | func | `tds.go:332` |
-| `CalculateTDSWithThreshold` | func | `tds.go:418` |
+| `TDSSection` | type | `tds.go:11` |
+| `TDSSection194CIndividual` | const | `tds.go:17` |
+| `TDSSection194COther` | const | `tds.go:21` |
+| `TDSSection194JTechnical` | const | `tds.go:23` |
+| `TDSSection194JProfessional` | const | `tds.go:25` |
+| `TDSSection194HCommission` | const | `tds.go:27` |
+| `TDSSection194IPlant` | const | `tds.go:29` |
+| `TDSSection194ILandBuilding` | const | `tds.go:31` |
+| `TDSSection194QPurchase` | const | `tds.go:33` |
+| `TDSSection194OECommerce` | const | `tds.go:35` |
+| `TDSSection194RBenefit` | const | `tds.go:37` |
+| `Section206AARateBps` | const | `tds.go:44` |
+| `Section206AA194OQRateBps` | const | `tds.go:49` |
+| `ErrUnsupportedTDSSection` | var | `tds.go:54` |
+| `ErrNegativeTDSAmount` | var | `tds.go:56` |
+| `ErrTDSAmountOverflow` | var | `tds.go:58` |
+| `ErrInvalidFinancialYear` | var | `tds.go:60` |
+| `ErrInvalidTDSRate` | var | `tds.go:62` |
+| `TDSBreakdown` | struct | `tds.go:66` |
+| `TDSThresholdRule` | struct | `tds.go:83` |
+| `TDSThresholdBreakdown` | struct | `tds.go:93` |
+| `CalculateBaseTDS` | func | `tds.go:278` |
+| `TDSRateBps` | func | `tds.go:291` |
+| `TDSThreshold` | func | `tds.go:317` |
+| `CalculateTDS` | func | `tds.go:334` |
+| `CalculateTDSWithThreshold` | func | `tds.go:420` |
+| `DeducteeKind` | type | `tds.go:497` |
+| `DeducteeKindUnspecified` | const | `tds.go:501` |
+| `DeducteeKindIndividualHUF` | const | `tds.go:503` |
+| `DeducteeKindOther` | const | `tds.go:505` |
+| `ErrUnknownTDSPaymentSection` | var | `tds.go:510` |
+| `ErrAmbiguousTDSSection` | var | `tds.go:513` |
+| `ErrUnknownDeducteeKind` | var | `tds.go:515` |
+| `ErrDeducteeKindRequired` | var | `tds.go:518` |
+| `TDSPaymentCodeResult` | struct | `tds.go:526` |
+| `DeducteeKindFromPAN` | func | `tds.go:565` |
+| `TDSPaymentCode` | func | `tds.go:585` |
 
 ### `upi.go` (13 symbols)
 

@@ -1,0 +1,912 @@
+{
+  "schema_version": 1,
+  "domain": "tds",
+  "tax_year": "FY2026-27",
+  "tax_year_start": "2026-04-01",
+  "tax_year_end": "2027-03-31",
+  "governing_act": "ITA_2025",
+  "library": "github.com/abeta-dev/go-fintech-india",
+  "library_min_version": "v0.12.0",
+  "amount_unit": "paise",
+  "amount_encoding": "decimal string (int64-safe in JavaScript; parse with BigInt)",
+  "rate_unit": "basis points (100 bps = 1.00%)",
+  "verification_levels": {
+    "library": "Value is implemented by this library at the stated version; not independently cross-checked against an official publication.",
+    "secondary": "Value corroborated by published secondary sources (professional/advisory commentary located via web search) on the stated date; the official gazette/notification text was not retrieved by the fixture author.",
+    "official": "Value cross-checked against the official gazette, notification, CBDT/CBIC circular or portal text (none in v1 of these fixtures).",
+    "unverified": "Value could not be verified; do NOT rely on it for filings. Consumers may skip these vectors.",
+    "arithmetic": "Pure integer arithmetic property (rounding/overflow); the statutory rule fixes the method, the numbers are derived with exact big-integer reference arithmetic."
+  },
+  "note": "Under the Income-tax Act, 2025 the 393(1)-xxxx payment codes apply. Codes marked 'library' are implemented by this library but were not independently verified; treat as unverified for filings until checked against TRACES.",
+  "vectors": [
+    {
+      "id": "tds-threshold-fy2026-27-01",
+      "function": "tds_threshold",
+      "description": "below single limit (Rs 30,000 is not above Rs 30,000)",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 194C(1) rate 1% (Individual/HUF); Section 194C(5) proviso single-payment Rs 30,000 and aggregate Rs 1,00,000",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA / 397(2) higher rate when PAN missing"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194C_IND",
+        "gross_paise": "3000000",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCDE1234F",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": false,
+        "taxable_base_paise": "0",
+        "base_rate_bps": 100,
+        "effective_rate_bps": 0,
+        "section_206aa_applied": false,
+        "tds_paise": "0",
+        "net_payable_paise": "3000000",
+        "statutory_code": "393(1)-1023"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2026-27-02",
+      "function": "tds_threshold",
+      "description": "single payment above Rs 30,000",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 194C(1) rate 1% (Individual/HUF); Section 194C(5) proviso single-payment Rs 30,000 and aggregate Rs 1,00,000",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA / 397(2) higher rate when PAN missing"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194C_IND",
+        "gross_paise": "3000100",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCDE1234F",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "taxable_base_paise": "3000100",
+        "base_rate_bps": 100,
+        "effective_rate_bps": 100,
+        "section_206aa_applied": false,
+        "tds_paise": "30001",
+        "net_payable_paise": "2970099",
+        "statutory_code": "393(1)-1023"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2026-27-03",
+      "function": "tds_threshold",
+      "description": "crossing Rs 1,00,000 aggregate triggers catch-up on cumulative",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 194C(1) rate 1% (Individual/HUF); Section 194C(5) proviso single-payment Rs 30,000 and aggregate Rs 1,00,000",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA / 397(2) higher rate when PAN missing"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194C_IND",
+        "gross_paise": "2000000",
+        "prior_fy_total_paise": "9000000",
+        "pan": "ABCDE1234F",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "taxable_base_paise": "11000000",
+        "base_rate_bps": 100,
+        "effective_rate_bps": 100,
+        "section_206aa_applied": false,
+        "tds_paise": "110000",
+        "net_payable_paise": "1890000",
+        "statutory_code": "393(1)-1023"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2026-27-04",
+      "function": "tds_threshold",
+      "description": "2% for non-Individual/HUF",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 194C(1) rate 2% (others); Section 194C(5) single-payment Rs 30,000 and aggregate Rs 1,00,000",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA / 397(2) higher rate when PAN missing"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194C_OTH",
+        "gross_paise": "3000100",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCDE1234F",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "taxable_base_paise": "3000100",
+        "base_rate_bps": 200,
+        "effective_rate_bps": 200,
+        "section_206aa_applied": false,
+        "tds_paise": "60002",
+        "net_payable_paise": "2940098",
+        "statutory_code": "393(1)-1024"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2026-27-05",
+      "function": "tds_threshold",
+      "description": "missing PAN escalates to 20% (Section 206AA)",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 194C(1) rate 2% (others); Section 194C(5) single-payment Rs 30,000 and aggregate Rs 1,00,000",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA / 397(2) higher rate when PAN missing"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194C_OTH",
+        "gross_paise": "3000100",
+        "prior_fy_total_paise": "0",
+        "pan": "",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "taxable_base_paise": "3000100",
+        "base_rate_bps": 200,
+        "effective_rate_bps": 2000,
+        "section_206aa_applied": true,
+        "tds_paise": "600020",
+        "net_payable_paise": "2400080",
+        "statutory_code": "393(1)-1024"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2026-27-06",
+      "function": "tds_threshold",
+      "description": "exactly at Rs 50,000 threshold, no deduction",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 194J(1)(b) rate 10%; threshold Rs 50,000 per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA / 397(2) higher rate when PAN missing"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194J_PROF",
+        "gross_paise": "5000000",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCDE1234F",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": false,
+        "taxable_base_paise": "0",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 0,
+        "section_206aa_applied": false,
+        "tds_paise": "0",
+        "net_payable_paise": "5000000",
+        "statutory_code": "393(1)-1027"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2026-27-07",
+      "function": "tds_threshold",
+      "description": "just above threshold, 10% on gross",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 194J(1)(b) rate 10%; threshold Rs 50,000 per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA / 397(2) higher rate when PAN missing"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194J_PROF",
+        "gross_paise": "5000100",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCDE1234F",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "taxable_base_paise": "5000100",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 1000,
+        "section_206aa_applied": false,
+        "tds_paise": "500010",
+        "net_payable_paise": "4500090",
+        "statutory_code": "393(1)-1027"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2026-27-08",
+      "function": "tds_threshold",
+      "description": "technical services 2%",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 194J(1)(a) rate 2%; threshold Rs 50,000 per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA / 397(2) higher rate when PAN missing"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194J_TECH",
+        "gross_paise": "5000100",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCDE1234F",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "taxable_base_paise": "5000100",
+        "base_rate_bps": 200,
+        "effective_rate_bps": 200,
+        "section_206aa_applied": false,
+        "tds_paise": "100002",
+        "net_payable_paise": "4900098",
+        "statutory_code": "393(1)-1026"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2026-27-09",
+      "function": "tds_threshold",
+      "description": "at Rs 20,000 threshold",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 194R rate 10%; threshold Rs 20,000 per financial year",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA / 397(2) higher rate when PAN missing"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194R",
+        "gross_paise": "2000000",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCDE1234F",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": false,
+        "taxable_base_paise": "0",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 0,
+        "section_206aa_applied": false,
+        "tds_paise": "0",
+        "net_payable_paise": "2000000",
+        "statutory_code": "393(1)-1033"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2026-27-10",
+      "function": "tds_threshold",
+      "description": "just above Rs 20,000",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 194R rate 10%; threshold Rs 20,000 per financial year",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA / 397(2) higher rate when PAN missing"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194R",
+        "gross_paise": "2000100",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCDE1234F",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "taxable_base_paise": "2000100",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 1000,
+        "section_206aa_applied": false,
+        "tds_paise": "200010",
+        "net_payable_paise": "1800090",
+        "statutory_code": "393(1)-1033"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2026-27-11",
+      "function": "tds_threshold",
+      "description": "commission above Rs 20,000 at 2%",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 194H rate 2% (Finance (No. 2) Act, 2024); threshold Rs 20,000 per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA / 397(2) higher rate when PAN missing"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194H",
+        "gross_paise": "2000100",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCDE1234F",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "taxable_base_paise": "2000100",
+        "base_rate_bps": 200,
+        "effective_rate_bps": 200,
+        "section_206aa_applied": false,
+        "tds_paise": "40002",
+        "net_payable_paise": "1960098",
+        "statutory_code": "393(1)-1006"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2026-27-12",
+      "function": "tds_threshold",
+      "description": "monthly rent above Rs 50,000 at 10%",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 194I(b) rate 10%; Rs 50,000 per month or part of a month per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA / 397(2) higher rate when PAN missing"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194I_LAND",
+        "gross_paise": "5000100",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCDE1234F",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "taxable_base_paise": "5000100",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 1000,
+        "section_206aa_applied": false,
+        "tds_paise": "500010",
+        "net_payable_paise": "4500090",
+        "statutory_code": "393(1)-1009"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2026-27-13",
+      "function": "tds_threshold",
+      "description": "monthly rent at Rs 50,000",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 194I(b) rate 10%; Rs 50,000 per month or part of a month per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA / 397(2) higher rate when PAN missing"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194I_LAND",
+        "gross_paise": "5000000",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCDE1234F",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": false,
+        "taxable_base_paise": "0",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 0,
+        "section_206aa_applied": false,
+        "tds_paise": "0",
+        "net_payable_paise": "5000000",
+        "statutory_code": "393(1)-1009"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2026-27-14",
+      "function": "tds_threshold",
+      "description": "purchases above Rs 50,00,000 taxed on excess only",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 194Q rate 0.1% on purchases above Rs 50,00,000",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA / 397(2) higher rate when PAN missing"
+      },
+      "verification": "library",
+      "input": {
+        "section": "194Q",
+        "gross_paise": "10000000",
+        "prior_fy_total_paise": "500000000",
+        "pan": "ABCDE1234F",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "taxable_base_paise": "10000000",
+        "base_rate_bps": 10,
+        "effective_rate_bps": 10,
+        "section_206aa_applied": false,
+        "tds_paise": "10000",
+        "net_payable_paise": "9990000",
+        "statutory_code": "393(1)-1031"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2026-27-15",
+      "function": "tds_threshold",
+      "description": "194Q without PAN escalates to 5%",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 194Q rate 0.1% on purchases above Rs 50,00,000",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA / 397(2) higher rate when PAN missing"
+      },
+      "verification": "library",
+      "input": {
+        "section": "194Q",
+        "gross_paise": "10000000",
+        "prior_fy_total_paise": "500000000",
+        "pan": "",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "taxable_base_paise": "10000000",
+        "base_rate_bps": 10,
+        "effective_rate_bps": 500,
+        "section_206aa_applied": true,
+        "tds_paise": "500000",
+        "net_payable_paise": "9500000",
+        "statutory_code": "393(1)-1031"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2026-27-negative",
+      "function": "tds_threshold",
+      "description": "Negative gross is rejected",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 194C",
+        "rule": "",
+        "notification": "",
+        "text": "Statutory basis for: Negative gross is rejected"
+      },
+      "verification": "library",
+      "input": {
+        "section": "194C_IND",
+        "gross_paise": "-1",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCDE1234F",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "error": "ErrNegativeTDSAmount"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2026-27-unsupported",
+      "function": "tds_threshold",
+      "description": "Unsupported section is rejected",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 194C",
+        "rule": "",
+        "notification": "",
+        "text": "Statutory basis for: Unsupported section is rejected"
+      },
+      "verification": "library",
+      "input": {
+        "section": "999",
+        "gross_paise": "100",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCDE1234F",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "error": "ErrUnsupportedTDSSection"
+      }
+    },
+    {
+      "id": "tds-code-194c-ind",
+      "function": "tds_payment_code",
+      "description": "194C Individual/HUF is 1023",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1)",
+        "rule": "",
+        "notification": "",
+        "text": "Challan ITNS 281N / TRACES 4-digit payment code"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194C",
+        "deductee_kind": "INDIVIDUAL_HUF",
+        "as_of": "2026-04-01"
+      },
+      "expected": {
+        "section": "194C",
+        "act": "ITA_2025",
+        "payment_code": "393(1)-1023",
+        "challan_code": "1023"
+      }
+    },
+    {
+      "id": "tds-code-194c-oth",
+      "function": "tds_payment_code",
+      "description": "194C Others is 1024",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1)",
+        "rule": "",
+        "notification": "",
+        "text": "Challan ITNS 281N / TRACES 4-digit payment code"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194C",
+        "deductee_kind": "OTHER",
+        "as_of": "2026-04-01"
+      },
+      "expected": {
+        "section": "194C",
+        "act": "ITA_2025",
+        "payment_code": "393(1)-1024",
+        "challan_code": "1024"
+      }
+    },
+    {
+      "id": "tds-code-194a",
+      "function": "tds_payment_code",
+      "description": "194A interest is 1021 (never use for 194C)",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1)",
+        "rule": "",
+        "notification": "",
+        "text": "Challan ITNS 281N / TRACES 4-digit payment code"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194A",
+        "deductee_kind": "",
+        "as_of": "2026-04-01"
+      },
+      "expected": {
+        "section": "194A",
+        "act": "ITA_2025",
+        "payment_code": "393(1)-1021",
+        "challan_code": "1021"
+      }
+    },
+    {
+      "id": "tds-code-194j-a",
+      "function": "tds_payment_code",
+      "description": "194J technical services/royalty is 1026",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1)",
+        "rule": "",
+        "notification": "",
+        "text": "Challan ITNS 281N / TRACES 4-digit payment code"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194J(a)",
+        "deductee_kind": "",
+        "as_of": "2026-04-01"
+      },
+      "expected": {
+        "section": "194J(a)",
+        "act": "ITA_2025",
+        "payment_code": "393(1)-1026",
+        "challan_code": "1026"
+      }
+    },
+    {
+      "id": "tds-code-194j-b",
+      "function": "tds_payment_code",
+      "description": "194J professional fees is 1027",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1)",
+        "rule": "",
+        "notification": "",
+        "text": "Challan ITNS 281N / TRACES 4-digit payment code"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194J(b)",
+        "deductee_kind": "OTHER",
+        "as_of": "2026-04-01"
+      },
+      "expected": {
+        "section": "194J(b)",
+        "act": "ITA_2025",
+        "payment_code": "393(1)-1027",
+        "challan_code": "1027"
+      }
+    },
+    {
+      "id": "tds-code-194r",
+      "function": "tds_payment_code",
+      "description": "194R benefits/perquisites",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1)",
+        "rule": "",
+        "notification": "",
+        "text": "Challan ITNS 281N / TRACES 4-digit payment code"
+      },
+      "verification": "library",
+      "input": {
+        "section": "194R",
+        "deductee_kind": "",
+        "as_of": "2026-04-01"
+      },
+      "expected": {
+        "section": "194R",
+        "act": "ITA_2025",
+        "payment_code": "393(1)-1033",
+        "challan_code": "1033"
+      }
+    },
+    {
+      "id": "tds-code-194h",
+      "function": "tds_payment_code",
+      "description": "194H commission/brokerage",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1)",
+        "rule": "",
+        "notification": "",
+        "text": "Challan ITNS 281N / TRACES 4-digit payment code"
+      },
+      "verification": "library",
+      "input": {
+        "section": "194H",
+        "deductee_kind": "",
+        "as_of": "2026-04-01"
+      },
+      "expected": {
+        "section": "194H",
+        "act": "ITA_2025",
+        "payment_code": "393(1)-1006",
+        "challan_code": "1006"
+      }
+    },
+    {
+      "id": "tds-code-194i-a",
+      "function": "tds_payment_code",
+      "description": "194I(a) plant and machinery rent",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1)",
+        "rule": "",
+        "notification": "",
+        "text": "Challan ITNS 281N / TRACES 4-digit payment code"
+      },
+      "verification": "library",
+      "input": {
+        "section": "194I(a)",
+        "deductee_kind": "",
+        "as_of": "2026-04-01"
+      },
+      "expected": {
+        "section": "194I(a)",
+        "act": "ITA_2025",
+        "payment_code": "393(1)-1008",
+        "challan_code": "1008"
+      }
+    },
+    {
+      "id": "tds-code-194i-b",
+      "function": "tds_payment_code",
+      "description": "194I(b) land/building rent",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1)",
+        "rule": "",
+        "notification": "",
+        "text": "Challan ITNS 281N / TRACES 4-digit payment code"
+      },
+      "verification": "library",
+      "input": {
+        "section": "194I(b)",
+        "deductee_kind": "",
+        "as_of": "2026-04-01"
+      },
+      "expected": {
+        "section": "194I(b)",
+        "act": "ITA_2025",
+        "payment_code": "393(1)-1009",
+        "challan_code": "1009"
+      }
+    },
+    {
+      "id": "tds-code-194q",
+      "function": "tds_payment_code",
+      "description": "194Q purchase of goods",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1)",
+        "rule": "",
+        "notification": "",
+        "text": "Challan ITNS 281N / TRACES 4-digit payment code"
+      },
+      "verification": "library",
+      "input": {
+        "section": "194Q",
+        "deductee_kind": "",
+        "as_of": "2026-04-01"
+      },
+      "expected": {
+        "section": "194Q",
+        "act": "ITA_2025",
+        "payment_code": "393(1)-1031",
+        "challan_code": "1031"
+      }
+    },
+    {
+      "id": "tds-code-194o",
+      "function": "tds_payment_code",
+      "description": "194O e-commerce",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1)",
+        "rule": "",
+        "notification": "",
+        "text": "Challan ITNS 281N / TRACES 4-digit payment code"
+      },
+      "verification": "library",
+      "input": {
+        "section": "194O",
+        "deductee_kind": "",
+        "as_of": "2026-04-01"
+      },
+      "expected": {
+        "section": "194O",
+        "act": "ITA_2025",
+        "payment_code": "393(1)-1035",
+        "challan_code": "1035"
+      }
+    },
+    {
+      "id": "tds-code-194c-ind-lowercase",
+      "function": "tds_payment_code",
+      "description": "case and whitespace are normalized",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1)",
+        "rule": "",
+        "notification": "",
+        "text": "Challan ITNS 281N / TRACES 4-digit payment code"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "  194c ",
+        "deductee_kind": "INDIVIDUAL_HUF",
+        "as_of": "2027-03-31"
+      },
+      "expected": {
+        "section": "194C",
+        "act": "ITA_2025",
+        "payment_code": "393(1)-1023",
+        "challan_code": "1023"
+      }
+    },
+    {
+      "id": "tds-code-194j-ambiguous",
+      "function": "tds_payment_code",
+      "description": "bare 194J spans 1026 and 1027",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1)",
+        "rule": "",
+        "notification": "",
+        "text": "Statutory basis for: bare 194J spans 1026 and 1027"
+      },
+      "verification": "library",
+      "input": {
+        "section": "194J",
+        "deductee_kind": "",
+        "as_of": "2026-06-01"
+      },
+      "expected": {
+        "error": "ErrAmbiguousTDSSection"
+      }
+    },
+    {
+      "id": "tds-code-194i-ambiguous",
+      "function": "tds_payment_code",
+      "description": "bare 194I spans 1008 and 1009",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1)",
+        "rule": "",
+        "notification": "",
+        "text": "Statutory basis for: bare 194I spans 1008 and 1009"
+      },
+      "verification": "library",
+      "input": {
+        "section": "194I",
+        "deductee_kind": "",
+        "as_of": "2026-06-01"
+      },
+      "expected": {
+        "error": "ErrAmbiguousTDSSection"
+      }
+    },
+    {
+      "id": "tds-code-194c-kind-required",
+      "function": "tds_payment_code",
+      "description": "194C needs a deductee kind",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1)",
+        "rule": "",
+        "notification": "",
+        "text": "Statutory basis for: 194C needs a deductee kind"
+      },
+      "verification": "library",
+      "input": {
+        "section": "194C",
+        "deductee_kind": "",
+        "as_of": "2026-06-01"
+      },
+      "expected": {
+        "error": "ErrDeducteeKindRequired"
+      }
+    },
+    {
+      "id": "tds-code-unknown-section",
+      "function": "tds_payment_code",
+      "description": "unknown section",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1)",
+        "rule": "",
+        "notification": "",
+        "text": "Statutory basis for: unknown section"
+      },
+      "verification": "library",
+      "input": {
+        "section": "195",
+        "deductee_kind": "",
+        "as_of": "2026-06-01"
+      },
+      "expected": {
+        "error": "ErrUnknownTDSPaymentSection"
+      }
+    },
+    {
+      "id": "tds-code-unknown-kind",
+      "function": "tds_payment_code",
+      "description": "unknown deductee kind",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1)",
+        "rule": "",
+        "notification": "",
+        "text": "Statutory basis for: unknown deductee kind"
+      },
+      "verification": "library",
+      "input": {
+        "section": "194C",
+        "deductee_kind": "COMPANY",
+        "as_of": "2026-06-01"
+      },
+      "expected": {
+        "error": "ErrUnknownDeducteeKind"
+      }
+    }
+  ]
+}

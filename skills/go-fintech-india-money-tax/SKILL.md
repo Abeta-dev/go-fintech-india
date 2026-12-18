@@ -1,9 +1,9 @@
 ---
 name: go-fintech-india-money-tax
-description: Exact integer-paise Money arithmetic, overflow-safe GST tax-split & inclusive extraction/state-split (CalculateGSTAmount, CalculateTaxableFromInclusive, CalculateGSTFromInclusiveByState, CalculateGSTFromInclusive, GSTSlab025, GSTSlab3, CGST + SGST vs IGST), stateless base TDS & FY-aware statutory TDS calculator (CalculateBaseTDS, 194C-194R, Finance Act 2025, ITA 2025 Section 393(1), Section 206AA/397(2)), ITA 1961/2025 statutory section & form concordance, Section 80G/133 cash donation ceiling validator, exact-paise cash runway & multi-FY cashflow projections, Indian Lakh/Crore formatting, Rupee amount-in-words, Indian Financial Year (FY) & Advance Tax calendars, AR/AP invoice aging, EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance, and Tally Prime XML vouchers using github.com/abeta-dev/go-fintech-india (v0.11.0).
+description: Exact integer-paise Money arithmetic, overflow-safe GST tax-split & inclusive extraction/state-split (CalculateGSTAmount, CalculateTaxableFromInclusive, CalculateGSTFromInclusiveByState, CalculateGSTFromInclusive, GSTSlab025, GSTSlab3, CGST + SGST vs IGST), stateless base TDS & FY-aware statutory TDS calculator (CalculateBaseTDS, 194C-194R, Finance Act 2025, ITA 2025 Section 393(1), Section 206AA/397(2)), ITA 1961/2025 statutory section & form concordance, Section 80G/133 cash donation ceiling validator, exact-paise cash runway & multi-FY cashflow projections, Indian Lakh/Crore formatting, Rupee amount-in-words, Indian Financial Year (FY) & Advance Tax calendars, AR/AP invoice aging, EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance, and Tally Prime XML vouchers using github.com/abeta-dev/go-fintech-india (v0.12.0).
 ---
 
-# `go-fintech-india-money-tax` Subskill (`v0.11.0`)
+# `go-fintech-india-money-tax` Subskill (`v0.12.0`)
 
 Import: `fintech "github.com/abeta-dev/go-fintech-india"`
 
@@ -65,6 +65,8 @@ tds, err := fintech.CalculateTDS(
 // FY-aware threshold evaluation (194J ₹50k FY25+, 194I ₹50k/mo FY25+, 194R ₹20k, 194Q excess-only >₹50L, 194O Ind/HUF ₹5L):
 fy26 := fintech.FinancialYear{Year: 2026}
 rule, err := fintech.TDSThreshold(fintech.TDSSection194RBenefit, fy26) // Code: "393(1)-1033"
+// Date-aware payment code (never hand-code 393(1)-xxxx; 194C Individual/HUF 1023, Others 1024, 194A 1021):
+res, err := fintech.TDSPaymentCode("194C", fintech.DeducteeKindIndividualHUF, time.Now()) // res.PaymentCode, res.Citation
 withThreshold, err := fintech.CalculateTDSWithThreshold(
 	fintech.NewMoneyFromRupees(25000),
 	fintech.NewMoney(0),
