@@ -52,6 +52,7 @@ func TestResolveTaxReferenceAllKeys(t *testing.T) {
 		postDual  string
 	}{
 		TaxRefTDS192:      {"192", "392", "Form 24Q", "Form 138", "Section 192", "Section 392", "Section 392 (192 of the 1961 Act)"},
+		TaxRefTDS194A:     {"194A", "393", "Form 26Q", "Form 140", "Section 194A", "Section 393", "Section 393 (194A of the 1961 Act)"},
 		TaxRefTDS194C:     {"194C", "393", "Form 26Q", "Form 140", "Section 194C", "Section 393", "Section 393 (194C of the 1961 Act)"},
 		TaxRefTDS194H:     {"194H", "393", "Form 26Q", "Form 140", "Section 194H", "Section 393", "Section 393 (194H of the 1961 Act)"},
 		TaxRefTDS194I:     {"194I", "393", "Form 26Q", "Form 140", "Section 194I", "Section 393", "Section 393 (194I of the 1961 Act)"},

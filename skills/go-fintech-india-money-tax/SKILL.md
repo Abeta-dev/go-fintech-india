@@ -55,26 +55,28 @@ byState, err := fintech.CalculateGSTByState(fintech.NewMoneyFromRupees(10000), f
 rateBps, err := fintech.TDSRateBps(fintech.TDSSection194JProfessional)
 baseTDS, err := fintech.CalculateBaseTDS(fintech.NewMoneyFromRupees(50000), rateBps) // ₹5,000.00
 
-// 4. Statutory TDS Deduction & FY-Aware Thresholds (194C-194R, Finance Act 2025, ITA 2025 Sec 393(1), Sec 206AA/397(2))
-// Note: Section 194C Challan ITNS 281N / TRACES codes are 393(1)-1023 (Ind/HUF, 1%) and 393(1)-1024 (Others, 2%) — distinct from 1021 (Section 194A interest).
+// 4. Statutory TDS Deduction & FY-Aware Thresholds (194A-194R, Finance Act 2025, ITA 2025 Sec 393(1), Sec 206AA/397(2))
+// Note: Section 194C Challan ITNS 281N / TRACES codes are 393(1)-1023 (Ind/HUF, 1%) and 393(1)-1024 (Others, 2%);
+// Section 194A requires explicit sub-qualifiers: 194A(BANK_SENIOR) 1020, 194A(BANK) 1021, 194A(OTHER) 1022 (bare 194A fails closed).
 tds, err := fintech.CalculateTDS(
 	fintech.NewMoneyFromRupees(50000),
 	fintech.TDSSection194JProfessional, // 1000 bps (10%), or 2000 bps (20%) if PAN invalid (500 bps / 5% for 194O/194Q)
-	"ABCDE1234F",
+	"ABCPE1234F",
 )
 // FY-aware threshold evaluation (194J ₹50k FY25+, 194I ₹50k/mo FY25+, 194R ₹20k, 194Q excess-only >₹50L, 194O Ind/HUF ₹5L):
 fy26 := fintech.FinancialYear{Year: 2026}
 rule, err := fintech.TDSThreshold(fintech.TDSSection194RBenefit, fy26) // Code: "393(1)-1033"
-// Date-aware payment code (never hand-code 393(1)-xxxx; 194C Individual/HUF 1023, Others 1024, 194A 1021):
-res, err := fintech.TDSPaymentCode("194C", fintech.DeducteeKindIndividualHUF, time.Now()) // res.PaymentCode, res.Citation
+// Zero-alloc date-aware payment code (never hand-code 393(1)-xxxx; derive kind from PAN via DeducteeKindFromPAN):
+kind, err := fintech.DeducteeKindFromPAN("ABCPE1234F") // DeducteeKindIndividualHUF
+res, err := fintech.TDSPaymentCode("194C", kind, time.Now()) // res.PaymentCode, res.ChallanCode, res.Citation
 withThreshold, err := fintech.CalculateTDSWithThreshold(
 	fintech.NewMoneyFromRupees(25000),
 	fintech.NewMoney(0),
 	fintech.TDSSection194RBenefit,
-	"ABCDE1234F",
+	"ABCPE1234F",
 	fy26,
 )
-_, _, _, _, _, _, _ = gstTax, taxable, gstPart, inclByState, inclByGSTIN, baseTDS, rule
+_, _, _, _, _, _, _, _, _ = gstTax, taxable, gstPart, inclByState, inclByGSTIN, baseTDS, rule, res, tds
 _ = withThreshold
 ```
 
@@ -118,6 +120,6 @@ bucketTotal := report.BucketAmount(fintech.Bucket31To60)
 
 ## 6. ITA 1961 ↔ ITA 2025 Concordance, Section 80G/133 Donations & Cash Runway (`taxref.go`, `donation80g.go`, `runway.go`)
 
-- **Statutory Concordance (`taxref.go`, `0 allocs/op`)**: Use `fintech.ActiveTaxAct(asOf)`, `fintech.ResolveTaxReference(key, asOf)`, and `fintech.ListTaxReferences()` to resolve 15 direct-tax sections and forms across the 1 April 2026 transition (`TaxAct1961` vs `TaxAct2025`, e.g., `Section 393 (194C of the 1961 Act)`, `Section 133 (80G of the 1961 Act)`, `Form 140 (Form 26Q)`, `Form 114 (Form 10BE)`).
+- **Statutory Concordance (`taxref.go`, `0 allocs/op`)**: Use `fintech.ActiveTaxAct(asOf)`, `fintech.ResolveTaxReference(key, asOf)`, and `fintech.ListTaxReferences()` to resolve 16 direct-tax sections and forms (including `TaxRefTDS194A`) across the 1 April 2026 transition (`TaxAct1961` vs `TaxAct2025`, e.g., `Section 393 (194C of the 1961 Act)`, `Section 133 (80G of the 1961 Act)`, `Form 140 (Form 26Q)`, `Form 114 (Form 10BE)`).
 - **Section 80G / Section 133 Donation Cap (`donation80g.go`, `0 allocs/op`)**: Use `fintech.IsCashDonationOver80GCap(mode, amount)` and `fintech.EvaluateDonation80G(in)` to enforce the `CashDonation80GLimit` (₹2,000.00 / `200,000` paise) statutory cash ceiling, validate optional donor PAN via `ValidatePAN`, compute overflow-safe 50%/100% deductions, and resolve date-aware certificate/statement form labels (`Form 10BE` vs `Form 114`, `Form 10BD` vs `Form 113`).
 - **Treasury Cash Runway & Cashflow Projections (`runway.go`)**: Use `fintech.CalculateCashRunway(in)` (exact `int64` paise burn, `RunwayMonthsHundredths` + `RunwayMonths()`, 30-day banking-month `RunwayDays`, UTC `DepletionDate`, `SelfSustaining`) and `fintech.ProjectCashflow(in)` (1–10 year Indian `FinancialYear` revenue/cost/surplus/fixed-cost-ratio bps compounding with overflow guards).

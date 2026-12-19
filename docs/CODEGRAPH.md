@@ -11,7 +11,7 @@ This deterministic AST index maps every production package, internal/external de
 | **Module** | `github.com/abeta-dev/go-fintech-india` (`v0.12.0`) |
 | **Indexed Go Packages** | `1` (`1` Depth-0 internal leaf packages) |
 | **Domain Source Files** | `26` |
-| **Exported AST Symbols** | `396` (types, interfaces, structs, functions, methods, consts, vars) |
+| **Exported AST Symbols** | `397` (types, interfaces, structs, functions, methods, consts, vars) |
 | **Distinct External Packages Imported** | `0` |
 | **Local Semantic Graph (Optional)** | `graphify-out/GRAPH_REPORT.md` & `graphify-out/graph.json` (gitignored local cache) |
 
@@ -21,7 +21,7 @@ Zero third-party imports across the root package (`100%` Go standard library; ve
 
 | Package | DAG Depth | Internal Imports | External Imports | Stdlib Imports | Exported Symbols |
 | :--- | :---: | :--- | :--- | :---: | :---: |
-| `.` | 0 | _none_ | _stdlib only_ | 26 | 396 |
+| `.` | 0 | _none_ | _stdlib only_ | 26 | 397 |
 
 ## 3. Exported Symbol Coordinates (`file:line`)
 
@@ -442,7 +442,7 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `WriteTallyVouchersXML` | func | `tally_xml.go:248` |
 | `RenderTallyVouchersXML` | func | `tally_xml.go:269` |
 
-### `taxref.go` (25 symbols)
+### `taxref.go` (26 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
@@ -452,25 +452,26 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `IncomeTaxAct2025EffectiveDate` | var | `taxref.go:34` |
 | `TaxRefKey` | type | `taxref.go:38` |
 | `TaxRefTDS192` | const | `taxref.go:42` |
-| `TaxRefTDS194C` | const | `taxref.go:46` |
-| `TaxRefTDS194H` | const | `taxref.go:48` |
-| `TaxRefTDS194I` | const | `taxref.go:50` |
-| `TaxRefTDS194J` | const | `taxref.go:52` |
-| `TaxRefTDS194O` | const | `taxref.go:54` |
-| `TaxRefTDS194Q` | const | `taxref.go:56` |
-| `TaxRefTDS194R` | const | `taxref.go:58` |
-| `TaxRefSection80G` | const | `taxref.go:60` |
-| `TaxRefSection11` | const | `taxref.go:62` |
-| `TaxRefSection12AB` | const | `taxref.go:64` |
-| `TaxRefForm24Q` | const | `taxref.go:66` |
-| `TaxRefForm26Q` | const | `taxref.go:68` |
-| `TaxRefForm10BD` | const | `taxref.go:70` |
-| `TaxRefForm10BE` | const | `taxref.go:72` |
-| `TaxReference` | struct | `taxref.go:77` |
-| `ErrUnknownTaxRefKey` | var | `taxref.go:91` |
-| `ActiveTaxAct` | func | `taxref.go:211` |
-| `ResolveTaxReference` | func | `taxref.go:223` |
-| `ListTaxReferences` | func | `taxref.go:255` |
+| `TaxRefTDS194A` | const | `taxref.go:47` |
+| `TaxRefTDS194C` | const | `taxref.go:51` |
+| `TaxRefTDS194H` | const | `taxref.go:53` |
+| `TaxRefTDS194I` | const | `taxref.go:55` |
+| `TaxRefTDS194J` | const | `taxref.go:57` |
+| `TaxRefTDS194O` | const | `taxref.go:59` |
+| `TaxRefTDS194Q` | const | `taxref.go:61` |
+| `TaxRefTDS194R` | const | `taxref.go:63` |
+| `TaxRefSection80G` | const | `taxref.go:65` |
+| `TaxRefSection11` | const | `taxref.go:67` |
+| `TaxRefSection12AB` | const | `taxref.go:69` |
+| `TaxRefForm24Q` | const | `taxref.go:71` |
+| `TaxRefForm26Q` | const | `taxref.go:73` |
+| `TaxRefForm10BD` | const | `taxref.go:75` |
+| `TaxRefForm10BE` | const | `taxref.go:77` |
+| `TaxReference` | struct | `taxref.go:82` |
+| `ErrUnknownTaxRefKey` | var | `taxref.go:96` |
+| `ActiveTaxAct` | func | `taxref.go:222` |
+| `ResolveTaxReference` | func | `taxref.go:234` |
+| `ListTaxReferences` | func | `taxref.go:266` |
 
 ### `tds.go` (37 symbols)
 
@@ -502,17 +503,17 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `TDSThreshold` | func | `tds.go:317` |
 | `CalculateTDS` | func | `tds.go:334` |
 | `CalculateTDSWithThreshold` | func | `tds.go:420` |
-| `DeducteeKind` | type | `tds.go:497` |
-| `DeducteeKindUnspecified` | const | `tds.go:501` |
-| `DeducteeKindIndividualHUF` | const | `tds.go:503` |
-| `DeducteeKindOther` | const | `tds.go:505` |
-| `ErrUnknownTDSPaymentSection` | var | `tds.go:510` |
-| `ErrAmbiguousTDSSection` | var | `tds.go:513` |
-| `ErrUnknownDeducteeKind` | var | `tds.go:515` |
-| `ErrDeducteeKindRequired` | var | `tds.go:518` |
-| `TDSPaymentCodeResult` | struct | `tds.go:526` |
-| `DeducteeKindFromPAN` | func | `tds.go:565` |
-| `TDSPaymentCode` | func | `tds.go:585` |
+| `DeducteeKind` | type | `tds.go:498` |
+| `DeducteeKindUnspecified` | const | `tds.go:502` |
+| `DeducteeKindIndividualHUF` | const | `tds.go:504` |
+| `DeducteeKindOther` | const | `tds.go:506` |
+| `ErrUnknownTDSPaymentSection` | var | `tds.go:515` |
+| `ErrAmbiguousTDSSection` | var | `tds.go:519` |
+| `ErrUnknownDeducteeKind` | var | `tds.go:521` |
+| `ErrDeducteeKindRequired` | var | `tds.go:524` |
+| `TDSPaymentCodeResult` | struct | `tds.go:532` |
+| `DeducteeKindFromPAN` | func | `tds.go:661` |
+| `TDSPaymentCode` | func | `tds.go:698` |
 
 ### `upi.go` (13 symbols)
 

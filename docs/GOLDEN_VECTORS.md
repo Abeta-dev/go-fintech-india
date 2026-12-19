@@ -40,14 +40,14 @@ Machine-readable statutory conformance vectors shared by this Go library and the
 | `gst_inclusive` | `CalculateTaxableFromInclusive` | `gross_paise`, `rate_bps` | `taxable_paise`, `gst_paise` |
 | `gst_by_state` | `CalculateGSTByState` | `taxable_paise`, `rate_bps`, `seller_state`, `buyer_state` | `supply_type`, `cgst_paise`, `sgst_paise`, `igst_paise`, `total_tax_paise`, `total_invoice_paise` |
 | `round_to_nearest_rupee` | `RoundToNearestRupee` | `paise` | `paise` |
-| `tds_threshold` | `CalculateTDSWithThreshold` | `section` (`194C_IND`, `194J_PROF`, ...), `gross_paise`, `prior_fy_total_paise`, `pan` (empty = missing), `fy_start_year` | `threshold_exceeded`, `taxable_base_paise`, `base_rate_bps`, `effective_rate_bps`, `section_206aa_applied`, `tds_paise`, `net_payable_paise`, `statutory_code` |
-| `tds_payment_code` | `TDSPaymentCode` | `section` (`194C`, `194J(a)`, ...), `deductee_kind` (`INDIVIDUAL_HUF`, `OTHER`, empty), `as_of` (`YYYY-MM-DD`) | `section`, `act`, `payment_code`, `challan_code` |
+| `tds_threshold` | `CalculateTDSWithThreshold` | `section` (`194C_IND`, `194J_PROF`, ...), `gross_paise`, `prior_fy_total_paise`, `pan` (empty = missing; valid fixtures satisfy ITD entity charset `[ABCFGHLJPT]`), `fy_start_year` | `threshold_exceeded`, `cumulative_amount_paise`, `single_limit_paise`, `monthly_limit_paise`, `annual_limit_paise`, `taxable_base_paise`, `base_rate_bps`, `effective_rate_bps`, `section_206aa_applied`, `tds_paise`, `net_payable_paise`, `statutory_code` |
+| `tds_payment_code` | `TDSPaymentCode` | `section` (`194C`, `194A(BANK_SENIOR)`, `194A(BANK)`, `194A(OTHER)`, `194J(a)`, `194J(b)`, `194J(DIRECTOR)`, `194R(INKIND)`, hyphenated forms, or `TDSSection` aliases like `194C_IND`/`194J_PROF`), `deductee_kind` (`INDIVIDUAL_HUF`, `OTHER`, empty), `as_of` (`YYYY-MM-DD`) | `section`, `deductee_kind`, `act`, `payment_code`, `challan_code`, `citation` |
 
-Error names: `ErrNegativeTaxableAmount`, `ErrInvalidGSTRate`, `ErrGSTAmountOverflow`, `ErrNegativeTDSAmount`, `ErrUnsupportedTDSSection`, `ErrAmbiguousTDSSection`, `ErrDeducteeKindRequired`, `ErrUnknownTDSPaymentSection`, `ErrUnknownDeducteeKind`. Non-Go consumers only need to match the error *name* to their own error type.
+Error names: `ErrNegativeTaxableAmount`, `ErrInvalidGSTRate`, `ErrGSTAmountOverflow`, `ErrInvalidStateCode`, `ErrNegativeTDSAmount`, `ErrTDSAmountOverflow`, `ErrInvalidFinancialYear`, `ErrUnsupportedTDSSection`, `ErrAmbiguousTDSSection`, `ErrDeducteeKindRequired`, `ErrUnknownTDSPaymentSection`, `ErrUnknownDeducteeKind`. Non-Go consumers only need to match the error *name* to their own error type.
 
 ## Verification honesty
 
-Only figures the library already implements, or that were corroborated through web search, are included. No vector is marked `official`; the fixtures were produced without retrieving gazette/portal text, so rates, thresholds and codes are `secondary` or `library`. Codes `393(1)-1006/1008/1009/1031/1033/1035` are `library` (implemented, not independently verified). Re-verify against TRACES/CBDT before filing.
+Only figures the library already implements, or that were corroborated through web search, are included. No vector is marked `official`; the fixtures were produced without retrieving gazette/portal text, so rates, thresholds and codes are `secondary` or `library`. Codes `393(1)-1006/1008/1009/1031/1033/1035` are `library` (implemented, not independently verified); `1020/1021/1022/1023/1024/1026/1027/1028/1034` are `secondary`. All valid-PAN fixture inputs satisfy ITD entity charset `[ABCFGHLJPT]` (`ABCPE1234F` / `ABCCE1234F`). Re-verify against TRACES/CBDT before filing.
 
 ## Adding vectors
 

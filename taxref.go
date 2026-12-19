@@ -40,6 +40,11 @@ type TaxRefKey string
 const (
 	// TaxRefTDS192 maps TDS on salaries (Section 192 -> Section 392).
 	TaxRefTDS192 TaxRefKey = "TDS_192"
+	// TaxRefTDS194A maps TDS on interest other than interest on securities (Section 194A -> Section 393;
+	// Table Sl. No. 5(ii) Challan ITNS 281N / TRACES payment codes 1020 for Senior Citizen bank/post-office
+	// interest and 1021 for Non-Senior Citizen bank/post-office interest; Table Sl. No. 5(iii) code 1022 for
+	// interest paid by non-bank/corporate/NBFC payers).
+	TaxRefTDS194A TaxRefKey = "TDS_194A"
 	// TaxRefTDS194C maps TDS on payments to contractors (Section 194C -> Section 393; Table Sl. No. 6(i),
 	// Challan ITNS 281N / TRACES payment codes 1023 for Individual/HUF and 1024 for Others via TDSThreshold,
 	// distinct from code 1021 which is Section 194A interest).
@@ -110,6 +115,7 @@ var orderedTaxRefKeys = [...]TaxRefKey{
 	TaxRefSection12AB,
 	TaxRefSection80G,
 	TaxRefTDS192,
+	TaxRefTDS194A,
 	TaxRefTDS194C,
 	TaxRefTDS194H,
 	TaxRefTDS194I,
@@ -124,6 +130,11 @@ var taxRefSpecs = map[TaxRefKey]taxRefSpec{
 		section1961: "192", section2025: "392", form1961: "Form 24Q", form2025: "Form 138",
 		label1961: "Section 192", label2025: "Section 392", dual2025: "Section 392 (192 of the 1961 Act)",
 		description: "Tax deduction at source on salaries",
+	},
+	TaxRefTDS194A: {
+		section1961: "194A", section2025: "393", form1961: "Form 26Q", form2025: "Form 140",
+		label1961: "Section 194A", label2025: "Section 393", dual2025: "Section 393 (194A of the 1961 Act)",
+		description: "TDS on interest other than interest on securities",
 	},
 	TaxRefTDS194C: {
 		section1961: "194C", section2025: "393", form1961: "Form 26Q", form2025: "Form 140",

@@ -630,3 +630,29 @@ func ExampleProjectCashflow() {
 	// FY 2026-27: Rev=1100000.00 Cost=850000.00 Surplus=250000.00 FixedRatio=7412bps
 	// FY 2027-28: Rev=1210000.00 Cost=903500.00 Surplus=306500.00 FixedRatio=7322bps
 }
+
+func ExampleTDSPaymentCode() {
+	asOf := time.Date(2026, time.April, 1, 0, 0, 0, 0, time.UTC)
+
+	cInd, _ := fintechin.TDSPaymentCode("194C", fintechin.DeducteeKindIndividualHUF, asOf)
+	aOther, _ := fintechin.TDSPaymentCode("194A(OTHER)", fintechin.DeducteeKindUnspecified, asOf)
+	pre2026, _ := fintechin.TDSPaymentCode("194C", fintechin.DeducteeKindOther, time.Date(2026, time.March, 31, 0, 0, 0, 0, time.UTC))
+
+	fmt.Printf("194C Ind/HUF: %s (%s)\n", cInd.PaymentCode, cInd.ChallanCode)
+	fmt.Printf("194A Non-Bank: %s (%s)\n", aOther.PaymentCode, aOther.ChallanCode)
+	fmt.Printf("Pre-2026: %s (%s)\n", pre2026.Act, pre2026.Citation)
+
+	// Output:
+	// 194C Ind/HUF: 393(1)-1023 (1023)
+	// 194A Non-Bank: 393(1)-1022 (1022)
+	// Pre-2026: ITA_1961 (Section 194C, Income-tax Act, 1961)
+}
+
+func ExampleDeducteeKindFromPAN() {
+	ind, _ := fintechin.DeducteeKindFromPAN("ABCPE1234F")
+	comp, _ := fintechin.DeducteeKindFromPAN("ABCCE1234F")
+	fmt.Println(ind, comp)
+
+	// Output:
+	// INDIVIDUAL_HUF OTHER
+}
