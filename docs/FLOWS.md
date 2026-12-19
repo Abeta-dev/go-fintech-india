@@ -1,8 +1,8 @@
-# End-to-End Execution Flows — `go-fintech-india` (`v0.11.0`)
+# End-to-End Execution Flows — `go-fintech-india` (`v0.12.0`)
 
 > **Step 3 of the Mandatory Grounding Order** (`AGENTS.md` -> `docs/ARCHITECTURE.md` -> **`docs/FLOWS.md`** -> `skills/*/SKILL.md` -> `docs/CODEGRAPH.md` -> targeted source reads only for verification).
 
-This document traces the seven core execution flows across `github.com/abeta-dev/go-fintech-india` (`v0.11.0`, Go `1.26.0`) before reading raw source files.
+This document traces the seven core execution flows across `github.com/abeta-dev/go-fintech-india` (`v0.12.0`, Go `1.26.0`) before reading raw source files.
 
 ---
 
@@ -26,7 +26,8 @@ flowchart LR
 - Intra-state odd-paisa GST totals split deterministically so `CGST + SGST == TotalTax` without rounding drift.
 - `CalculateBaseTDS(base, rateBps)` computes stateless half-up TDS in `0 allocs/op` across `[0, math.MaxInt64]` without requiring a deductee PAN (composable with `TDSRateBps(section)` or Section 197 lower-deduction certificate rates).
 - `CalculateTDS` and `CalculateTDSWithThreshold` inspect `deducteePAN` via `ValidatePAN` (and `EntityType` for Section `194O(2)` Individual/HUF ₹5,00,000 eligibility): an empty or invalid PAN automatically escalates withholding to `Section206AA194OQRateBps` (`500` bps / `5.0%`) for `194O`/`194Q` and `Section206AARateBps` (`2000` bps / `20.0%`) for all other sections (`194C`/`194J`/`194H`/`194I`/`194R`), setting `Section206AAApplied = true`.
-- `TDSThreshold(section, fy)` and `CalculateTDSWithThreshold(gross, priorFYTotal, section, pan, fy)` resolve Pre-FA 2025 (`< 2025`), Finance Act 2025 (`2025`: `194J` ₹50,000, `194H` ₹20,000, `194I` ₹50,000/month with no annual catch-up), and Income Tax Act 2025 (`>= 2026`) Section `393(1)` Challan ITNS 281N / TRACES payment codes (`393(1)-1023` for `194C` Individual/HUF and `393(1)-1024` for `194C` Others under Table Sl. No. 6(i) — distinct from `1021` which is Section `194A` interest) in `0 allocs/op` with overflow-proof `int64` arithmetic.
+- `TDSThreshold(section, fy)` and `CalculateTDSWithThreshold(gross, priorFYTotal, section, pan, fy)` resolve Pre-FA 2025 (`< 2025`), Finance Act 2025 (`2025`: `194J` ₹50,000, `194H` ₹20,000, `194I` ₹50,000/month with no annual catch-up), and Income Tax Act 2025 (`>= 2026`) Section `393(1)` Challan ITNS 281N / TRACES payment codes (`393(1)-1023` for `194C` Individual/HUF and `393(1)-1024` for `194C` Others under Table Sl. No. 6(i) — distinct from `1021` which is Section `194A` bank non-senior interest) in `0 allocs/op` with overflow-proof `int64` arithmetic.
+- `TDSPaymentCode(section, deducteeKind, asOf)` and `DeducteeKindFromPAN(pan)` resolve date-aware Section `393(1)` payment codes and sub-clause-preserving citations in `0 allocs/op` across canonical labels, hyphenated statutory labels (`194-C`, `194-A(OTHER)`), and `TDSSection` constants (`194C_IND`, `194J_PROF`): explicit `194A(BANK_SENIOR)` (`1020`), `194A(BANK)` (`1021`), `194A(OTHER)` (`1022`), `194C` (`1023`/`1024`), `194J(a)/(b)/(ba)` (`1026`/`1027`/`1028`), `194R`/`194R(INKIND)` (`1033`/`1034`), failing closed (`ErrAmbiguousTDSSection`) on bare `194A`, `194I`, and `194J`.
 
 ---
 
@@ -94,6 +95,6 @@ flowchart TD
 
 ## 7. ITA 1961 ↔ ITA 2025 Concordance, Section 80G/133 Donations & Treasury Cash Runway Flow (`taxref.go`, `donation80g.go`, `runway.go`)
 
-1. `ActiveTaxAct(asOf)` and `ResolveTaxReference(key, asOf)` resolve any of the 15 direct-tax sections and forms (`TDS_192`..`TDS_194R`, `SECTION_80G`, `SECTION_11`, `SECTION_12AB`, `FORM_24Q`, `FORM_26Q`, `FORM_10BD`, `FORM_10BE`) in `0 allocs/op`, emitting 1961 Act labels before `2026-04-01` and Income-tax Act, 2025 / Income-tax Rules, 2026 active + dual cross-reference labels on/after `2026-04-01`.
+1. `ActiveTaxAct(asOf)` and `ResolveTaxReference(key, asOf)` resolve any of the 16 direct-tax sections and forms (`TDS_192`, `TDS_194A`..`TDS_194R`, `SECTION_80G`, `SECTION_11`, `SECTION_12AB`, `FORM_24Q`, `FORM_26Q`, `FORM_10BD`, `FORM_10BE`) in `0 allocs/op`, emitting 1961 Act labels before `2026-04-01` and Income-tax Act, 2025 / Income-tax Rules, 2026 active + dual cross-reference labels on/after `2026-04-01`.
 2. `EvaluateDonation80G(in)` validates positive `Money` amounts, supported `DonationPaymentMode`, optional `DonorPAN` via `ValidatePAN`, and 50%/100% rates (`5000`/`10000` bps), rejects cash donations strictly above `CashDonation80GLimit` (`₹2,000.00` / `200,000` paise via `IsCashDonationOver80GCap`), computes exact overflow-safe integer-paise deductions, and tags date-aware `SectionLabel`, `CertificateForm` (`Form 10BE` vs `Form 114`), and `StatementForm` (`Form 10BD` vs `Form 113`) via `ResolveTaxReference`.
 3. `CalculateCashRunway(in)` and `ProjectCashflow(in)` evaluate monthly burn, self-sustainability, exact hundredths-of-a-month runway (`RunwayMonths()`), 30-day banking-month `RunwayDays`, deterministic UTC `DepletionDate`, and 1–10 year Indian `FinancialYear` revenue/cost/surplus/fixed-cost-ratio compounding in pure signed overflow-checked `int64` paise arithmetic.

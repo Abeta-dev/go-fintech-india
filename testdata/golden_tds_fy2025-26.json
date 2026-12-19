@@ -1,0 +1,866 @@
+{
+  "schema_version": 1,
+  "domain": "tds",
+  "tax_year": "FY2025-26",
+  "tax_year_start": "2025-04-01",
+  "tax_year_end": "2026-03-31",
+  "governing_act": "ITA_1961",
+  "library": "github.com/abeta-dev/go-fintech-india",
+  "library_min_version": "v0.12.0",
+  "amount_unit": "paise",
+  "amount_encoding": "decimal string (int64-safe in JavaScript; parse with BigInt)",
+  "rate_unit": "basis points (100 bps = 1.00%)",
+  "verification_levels": {
+    "library": "Value is implemented by this library at the stated version; not independently cross-checked against an official publication.",
+    "secondary": "Value corroborated by published secondary sources (professional/advisory commentary located via web search) on the stated date; the official gazette/notification text was not retrieved by the fixture author.",
+    "official": "Value cross-checked against the official gazette, notification, CBDT/CBIC circular or portal text (none in v1 of these fixtures).",
+    "unverified": "Value could not be verified; do NOT rely on it for filings. Consumers may skip these vectors.",
+    "arithmetic": "Pure integer arithmetic property (rounding/overflow); the statutory rule fixes the method, the numbers are derived with exact big-integer reference arithmetic."
+  },
+  "note": "Thresholds/rates reflect Finance Act, 2025 and Finance (No. 2) Act, 2024. All valid-PAN inputs satisfy ITD entity codes [ABCFGHLJPT]. Verification 'secondary' means commentary-level corroboration only.",
+  "vectors": [
+    {
+      "id": "tds-threshold-fy2025-26-01",
+      "function": "tds_threshold",
+      "description": "below single limit (Rs 30,000 is not above Rs 30,000)",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194C(1) rate 1% (Individual/HUF); Section 194C(5) proviso single-payment Rs 30,000 and aggregate Rs 1,00,000",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194C_IND",
+        "gross_paise": "3000000",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCPE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": false,
+        "cumulative_amount_paise": "3000000",
+        "single_limit_paise": "3000000",
+        "monthly_limit_paise": "0",
+        "annual_limit_paise": "10000000",
+        "taxable_base_paise": "0",
+        "base_rate_bps": 100,
+        "effective_rate_bps": 0,
+        "section_206aa_applied": false,
+        "tds_paise": "0",
+        "net_payable_paise": "3000000",
+        "statutory_code": "194C"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-02",
+      "function": "tds_threshold",
+      "description": "single payment above Rs 30,000",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194C(1) rate 1% (Individual/HUF); Section 194C(5) proviso single-payment Rs 30,000 and aggregate Rs 1,00,000",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194C_IND",
+        "gross_paise": "3000100",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCPE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "3000100",
+        "single_limit_paise": "3000000",
+        "monthly_limit_paise": "0",
+        "annual_limit_paise": "10000000",
+        "taxable_base_paise": "3000100",
+        "base_rate_bps": 100,
+        "effective_rate_bps": 100,
+        "section_206aa_applied": false,
+        "tds_paise": "30001",
+        "net_payable_paise": "2970099",
+        "statutory_code": "194C"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-03",
+      "function": "tds_threshold",
+      "description": "crossing Rs 1,00,000 aggregate triggers catch-up on cumulative",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194C(1) rate 1% (Individual/HUF); Section 194C(5) proviso single-payment Rs 30,000 and aggregate Rs 1,00,000",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194C_IND",
+        "gross_paise": "2000000",
+        "prior_fy_total_paise": "9000000",
+        "pan": "ABCPE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "11000000",
+        "single_limit_paise": "3000000",
+        "monthly_limit_paise": "0",
+        "annual_limit_paise": "10000000",
+        "taxable_base_paise": "11000000",
+        "base_rate_bps": 100,
+        "effective_rate_bps": 100,
+        "section_206aa_applied": false,
+        "tds_paise": "110000",
+        "net_payable_paise": "1890000",
+        "statutory_code": "194C"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-04",
+      "function": "tds_threshold",
+      "description": "2% for non-Individual/HUF",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194C(1) rate 2% (others); Section 194C(5) single-payment Rs 30,000 and aggregate Rs 1,00,000",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194C_OTH",
+        "gross_paise": "3000100",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "3000100",
+        "single_limit_paise": "3000000",
+        "monthly_limit_paise": "0",
+        "annual_limit_paise": "10000000",
+        "taxable_base_paise": "3000100",
+        "base_rate_bps": 200,
+        "effective_rate_bps": 200,
+        "section_206aa_applied": false,
+        "tds_paise": "60002",
+        "net_payable_paise": "2940098",
+        "statutory_code": "194C"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-05",
+      "function": "tds_threshold",
+      "description": "missing PAN escalates to 20% (Section 206AA / Section 397(2))",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194C(1) rate 2% (others); Section 194C(5) single-payment Rs 30,000 and aggregate Rs 1,00,000",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194C_OTH",
+        "gross_paise": "3000100",
+        "prior_fy_total_paise": "0",
+        "pan": "",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "3000100",
+        "single_limit_paise": "3000000",
+        "monthly_limit_paise": "0",
+        "annual_limit_paise": "10000000",
+        "taxable_base_paise": "3000100",
+        "base_rate_bps": 200,
+        "effective_rate_bps": 2000,
+        "section_206aa_applied": true,
+        "tds_paise": "600020",
+        "net_payable_paise": "2400080",
+        "statutory_code": "194C"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-06",
+      "function": "tds_threshold",
+      "description": "exactly at Rs 50,000 threshold, no deduction",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194J(1)(b) rate 10%; threshold Rs 50,000 per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194J_PROF",
+        "gross_paise": "5000000",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCPE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": false,
+        "cumulative_amount_paise": "5000000",
+        "single_limit_paise": "0",
+        "monthly_limit_paise": "0",
+        "annual_limit_paise": "5000000",
+        "taxable_base_paise": "0",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 0,
+        "section_206aa_applied": false,
+        "tds_paise": "0",
+        "net_payable_paise": "5000000",
+        "statutory_code": "194J(b)"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-07",
+      "function": "tds_threshold",
+      "description": "just above threshold, 10% on gross",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194J(1)(b) rate 10%; threshold Rs 50,000 per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194J_PROF",
+        "gross_paise": "5000100",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCPE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "5000100",
+        "single_limit_paise": "0",
+        "monthly_limit_paise": "0",
+        "annual_limit_paise": "5000000",
+        "taxable_base_paise": "5000100",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 1000,
+        "section_206aa_applied": false,
+        "tds_paise": "500010",
+        "net_payable_paise": "4500090",
+        "statutory_code": "194J(b)"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-08",
+      "function": "tds_threshold",
+      "description": "technical services 2%",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194J(1)(a) rate 2%; threshold Rs 50,000 per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194J_TECH",
+        "gross_paise": "5000100",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "5000100",
+        "single_limit_paise": "0",
+        "monthly_limit_paise": "0",
+        "annual_limit_paise": "5000000",
+        "taxable_base_paise": "5000100",
+        "base_rate_bps": 200,
+        "effective_rate_bps": 200,
+        "section_206aa_applied": false,
+        "tds_paise": "100002",
+        "net_payable_paise": "4900098",
+        "statutory_code": "194J(a)"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-09",
+      "function": "tds_threshold",
+      "description": "at Rs 20,000 threshold",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194R rate 10%; threshold Rs 20,000 per financial year",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194R",
+        "gross_paise": "2000000",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": false,
+        "cumulative_amount_paise": "2000000",
+        "single_limit_paise": "0",
+        "monthly_limit_paise": "0",
+        "annual_limit_paise": "2000000",
+        "taxable_base_paise": "0",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 0,
+        "section_206aa_applied": false,
+        "tds_paise": "0",
+        "net_payable_paise": "2000000",
+        "statutory_code": "194R"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-10",
+      "function": "tds_threshold",
+      "description": "just above Rs 20,000",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194R rate 10%; threshold Rs 20,000 per financial year",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194R",
+        "gross_paise": "2000100",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "2000100",
+        "single_limit_paise": "0",
+        "monthly_limit_paise": "0",
+        "annual_limit_paise": "2000000",
+        "taxable_base_paise": "2000100",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 1000,
+        "section_206aa_applied": false,
+        "tds_paise": "200010",
+        "net_payable_paise": "1800090",
+        "statutory_code": "194R"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-11",
+      "function": "tds_threshold",
+      "description": "commission above Rs 20,000 at 2%",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194H rate 2% (Finance (No. 2) Act, 2024); threshold Rs 20,000 per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194H",
+        "gross_paise": "2000100",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "2000100",
+        "single_limit_paise": "0",
+        "monthly_limit_paise": "0",
+        "annual_limit_paise": "2000000",
+        "taxable_base_paise": "2000100",
+        "base_rate_bps": 200,
+        "effective_rate_bps": 200,
+        "section_206aa_applied": false,
+        "tds_paise": "40002",
+        "net_payable_paise": "1960098",
+        "statutory_code": "194H"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-12",
+      "function": "tds_threshold",
+      "description": "monthly rent above Rs 50,000 at 10%",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194I(b) rate 10%; Rs 50,000 per month or part of a month per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194I_LAND",
+        "gross_paise": "5000100",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "5000100",
+        "single_limit_paise": "5000000",
+        "monthly_limit_paise": "5000000",
+        "annual_limit_paise": "0",
+        "taxable_base_paise": "5000100",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 1000,
+        "section_206aa_applied": false,
+        "tds_paise": "500010",
+        "net_payable_paise": "4500090",
+        "statutory_code": "194I(b)"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-13",
+      "function": "tds_threshold",
+      "description": "monthly rent at Rs 50,000",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194I(b) rate 10%; Rs 50,000 per month or part of a month per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194I_LAND",
+        "gross_paise": "5000000",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": false,
+        "cumulative_amount_paise": "5000000",
+        "single_limit_paise": "5000000",
+        "monthly_limit_paise": "5000000",
+        "annual_limit_paise": "0",
+        "taxable_base_paise": "0",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 0,
+        "section_206aa_applied": false,
+        "tds_paise": "0",
+        "net_payable_paise": "5000000",
+        "statutory_code": "194I(b)"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-14",
+      "function": "tds_threshold",
+      "description": "purchases above Rs 50,00,000 taxed on excess only",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194Q rate 0.1% on purchases above Rs 50,00,000",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "library",
+      "input": {
+        "section": "194Q",
+        "gross_paise": "10000000",
+        "prior_fy_total_paise": "500000000",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "510000000",
+        "single_limit_paise": "0",
+        "monthly_limit_paise": "0",
+        "annual_limit_paise": "500000000",
+        "taxable_base_paise": "10000000",
+        "base_rate_bps": 10,
+        "effective_rate_bps": 10,
+        "section_206aa_applied": false,
+        "tds_paise": "10000",
+        "net_payable_paise": "9990000",
+        "statutory_code": "194Q"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-15",
+      "function": "tds_threshold",
+      "description": "194Q without PAN escalates to 5%",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194Q rate 0.1% on purchases above Rs 50,00,000",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "library",
+      "input": {
+        "section": "194Q",
+        "gross_paise": "10000000",
+        "prior_fy_total_paise": "500000000",
+        "pan": "",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "510000000",
+        "single_limit_paise": "0",
+        "monthly_limit_paise": "0",
+        "annual_limit_paise": "500000000",
+        "taxable_base_paise": "10000000",
+        "base_rate_bps": 10,
+        "effective_rate_bps": 500,
+        "section_206aa_applied": true,
+        "tds_paise": "500000",
+        "net_payable_paise": "9500000",
+        "statutory_code": "194Q"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-16",
+      "function": "tds_threshold",
+      "description": "194I_LAND monthly limit with prior FY total > 0 does not trigger annual catch-up (Rs 40k prior + Rs 40k current = Rs 0 TDS)",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194I(b) rate 10%; Rs 50,000 per month or part of a month per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194I_LAND",
+        "gross_paise": "4000000",
+        "prior_fy_total_paise": "4000000",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": false,
+        "cumulative_amount_paise": "8000000",
+        "single_limit_paise": "5000000",
+        "monthly_limit_paise": "5000000",
+        "annual_limit_paise": "0",
+        "taxable_base_paise": "0",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 0,
+        "section_206aa_applied": false,
+        "tds_paise": "0",
+        "net_payable_paise": "4000000",
+        "statutory_code": "194I(b)"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-17",
+      "function": "tds_threshold",
+      "description": "194I_PLANT monthly rent above Rs 50,000 at 2%",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194I(a) rate 2%; Rs 50,000 per month or part of a month per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194I_PLANT",
+        "gross_paise": "5000100",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "5000100",
+        "single_limit_paise": "5000000",
+        "monthly_limit_paise": "5000000",
+        "annual_limit_paise": "0",
+        "taxable_base_paise": "5000100",
+        "base_rate_bps": 200,
+        "effective_rate_bps": 200,
+        "section_206aa_applied": false,
+        "tds_paise": "100002",
+        "net_payable_paise": "4900098",
+        "statutory_code": "194I(a)"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-18",
+      "function": "tds_threshold",
+      "description": "194O Individual PAN at Rs 1,00,000 is exempt below Rs 5,00,000 threshold",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194O rate 0.1% (Finance (No. 2) Act, 2024); Section 194O(2) Rs 5,00,000 exemption for resident Individual/HUF with valid PAN only",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194O",
+        "gross_paise": "10000000",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCPE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": false,
+        "cumulative_amount_paise": "10000000",
+        "single_limit_paise": "0",
+        "monthly_limit_paise": "0",
+        "annual_limit_paise": "50000000",
+        "taxable_base_paise": "0",
+        "base_rate_bps": 10,
+        "effective_rate_bps": 0,
+        "section_206aa_applied": false,
+        "tds_paise": "0",
+        "net_payable_paise": "10000000",
+        "statutory_code": "194O"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-19",
+      "function": "tds_threshold",
+      "description": "194O Company PAN at Rs 1,00,000 has Rs 0 threshold and deducts 0.1% (Rs 100)",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194O rate 0.1% (Finance (No. 2) Act, 2024); Section 194O(2) Rs 5,00,000 exemption for resident Individual/HUF with valid PAN only",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194O",
+        "gross_paise": "10000000",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "10000000",
+        "single_limit_paise": "0",
+        "monthly_limit_paise": "0",
+        "annual_limit_paise": "0",
+        "taxable_base_paise": "10000000",
+        "base_rate_bps": 10,
+        "effective_rate_bps": 10,
+        "section_206aa_applied": false,
+        "tds_paise": "10000",
+        "net_payable_paise": "9990000",
+        "statutory_code": "194O"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-20",
+      "function": "tds_threshold",
+      "description": "194O missing PAN at Rs 1,00,000 has Rs 0 threshold and escalates to 5% (Section 206AA / 397(2))",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194O rate 0.1% (Finance (No. 2) Act, 2024); Section 194O(2) Rs 5,00,000 exemption for resident Individual/HUF with valid PAN only",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194O",
+        "gross_paise": "10000000",
+        "prior_fy_total_paise": "0",
+        "pan": "",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "10000000",
+        "single_limit_paise": "0",
+        "monthly_limit_paise": "0",
+        "annual_limit_paise": "0",
+        "taxable_base_paise": "10000000",
+        "base_rate_bps": 10,
+        "effective_rate_bps": 500,
+        "section_206aa_applied": true,
+        "tds_paise": "500000",
+        "net_payable_paise": "9500000",
+        "statutory_code": "194O"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-21",
+      "function": "tds_threshold",
+      "description": "Invalid non-empty PAN escalates 194C_OTH to 20% (Section 206AA / 397(2))",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194C(1) rate 2% (others); Section 194C(5) single-payment Rs 30,000 and aggregate Rs 1,00,000",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194C_OTH",
+        "gross_paise": "3000100",
+        "prior_fy_total_paise": "0",
+        "pan": "INVALID",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "3000100",
+        "single_limit_paise": "3000000",
+        "monthly_limit_paise": "0",
+        "annual_limit_paise": "10000000",
+        "taxable_base_paise": "3000100",
+        "base_rate_bps": 200,
+        "effective_rate_bps": 2000,
+        "section_206aa_applied": true,
+        "tds_paise": "600020",
+        "net_payable_paise": "2400080",
+        "statutory_code": "194C"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-22",
+      "function": "tds_threshold",
+      "description": "Zero gross payment with prior FY total above aggregate limit triggers no deduction",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194C(1) rate 1% (Individual/HUF); Section 194C(5) proviso single-payment Rs 30,000 and aggregate Rs 1,00,000",
+        "rule": "",
+        "notification": "",
+        "text": "Withholding rate and exemption threshold; Section 206AA higher rate when PAN is missing or invalid"
+      },
+      "verification": "arithmetic",
+      "input": {
+        "section": "194C_IND",
+        "gross_paise": "0",
+        "prior_fy_total_paise": "50000000",
+        "pan": "ABCPE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": false,
+        "cumulative_amount_paise": "50000000",
+        "single_limit_paise": "3000000",
+        "monthly_limit_paise": "0",
+        "annual_limit_paise": "10000000",
+        "taxable_base_paise": "0",
+        "base_rate_bps": 100,
+        "effective_rate_bps": 0,
+        "section_206aa_applied": false,
+        "tds_paise": "0",
+        "net_payable_paise": "0",
+        "statutory_code": "194C"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-negative",
+      "function": "tds_threshold",
+      "description": "Negative gross is rejected",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194C",
+        "rule": "",
+        "notification": "",
+        "text": "Gross payment and prior FY total must be non-negative; negative values fail closed with ErrNegativeTDSAmount"
+      },
+      "verification": "library",
+      "input": {
+        "section": "194C_IND",
+        "gross_paise": "-1",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCPE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "error": "ErrNegativeTDSAmount"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-unsupported",
+      "function": "tds_threshold",
+      "description": "Unsupported section is rejected",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194C",
+        "rule": "",
+        "notification": "",
+        "text": "Unrecognized TDS section identifiers fail closed with ErrUnsupportedTDSSection"
+      },
+      "verification": "library",
+      "input": {
+        "section": "999",
+        "gross_paise": "100",
+        "prior_fy_total_paise": "0",
+        "pan": "ABCPE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "error": "ErrUnsupportedTDSSection"
+      }
+    },
+    {
+      "id": "tds-threshold-fy2025-26-overflow",
+      "function": "tds_threshold",
+      "description": "Cumulative prior_fy_total + gross overflowing int64 fails closed",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194C",
+        "rule": "",
+        "notification": "",
+        "text": "Cumulative FY payments (prior + gross) exceeding signed int64 paise fail closed with ErrTDSAmountOverflow"
+      },
+      "verification": "arithmetic",
+      "input": {
+        "section": "194C_IND",
+        "gross_paise": "1",
+        "prior_fy_total_paise": "9223372036854775807",
+        "pan": "ABCPE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "error": "ErrTDSAmountOverflow"
+      }
+    },
+    {
+      "id": "tds-code-194c-ind-1961",
+      "function": "tds_payment_code",
+      "description": "before 1 April 2026 there is no numeric 393(1) code; the section label is the identifier",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194C",
+        "rule": "",
+        "notification": "",
+        "text": "Challan ITNS 281 identifies deductions by the 1961 Act section label prior to 1 April 2026"
+      },
+      "verification": "library",
+      "input": {
+        "section": "194C",
+        "deductee_kind": "INDIVIDUAL_HUF",
+        "as_of": "2026-03-31"
+      },
+      "expected": {
+        "section": "194C",
+        "deductee_kind": "INDIVIDUAL_HUF",
+        "act": "ITA_1961",
+        "payment_code": "",
+        "challan_code": "",
+        "citation": "Section 194C, Income-tax Act, 1961"
+      }
+    }
+  ]
+}

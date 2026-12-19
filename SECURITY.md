@@ -6,9 +6,9 @@
 
 | Version Series | Status             | Security Updates |
 | -------------- | ------------------ | ---------------- |
-| 0.11.x         | **Active / Current** | :white_check_mark: Yes |
-| 0.10.x         | Maintenance        | :white_check_mark: Critical fixes only |
-| < 0.10.0       | End-of-Life        | :x: No           |
+| 0.12.x         | **Active / Current** | :white_check_mark: Yes |
+| 0.11.x         | Maintenance        | :white_check_mark: Critical fixes only |
+| < 0.11.0       | End-of-Life        | :x: No           |
 
 ---
 

@@ -14,9 +14,12 @@
 //     CalculateGSTFromInclusiveByState, CalculateGSTFromInclusive, RoundToNearestRupee,
 //     GSTSlab025, GSTSlab3, GSTSlab40), statutory TDS withholding across Sections
 //     194C/194J/194H/194I/194R/194Q/194O with stateless base-rate calculation (CalculateBaseTDS),
+//     date-aware Section 393(1) Challan ITNS 281N payment-code resolution (TDSPaymentCode,
+//     DeducteeKindFromPAN covering 194A bank senior/non-senior/non-bank 1020/1021/1022, 194C
+//     1023/1024, 194J(a)/(b)/(ba) 1026/1027/1028, 194R/in-kind 1033/1034, 194H/194I/194Q/194O),
 //     Finance Act 2025 & Income Tax Act 2025 Section 393(1) FY thresholds and Section 206AA
 //     / Section 397(2) escalation, Income-tax Act 1961 <-> Income-tax Act 2025 statutory
-//     section & form concordance (ResolveTaxReference, ActiveTaxAct), Section 80G / Section 133
+//     section & form concordance (ResolveTaxReference, ActiveTaxAct, TaxRefTDS194A), Section 80G / Section 133
 //     cash donation cap enforcement & deduction eligibility (EvaluateDonation80G), exact
 //     integer-paise treasury cash runway & multi-FY cashflow projection (CalculateCashRunway,
 //     ProjectCashflow), Indian Financial Year (April 1 to March 31) lifecycle, quarterly

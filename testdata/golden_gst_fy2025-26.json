@@ -1,0 +1,728 @@
+{
+  "schema_version": 1,
+  "domain": "gst",
+  "tax_year": "FY2025-26",
+  "tax_year_start": "2025-04-01",
+  "tax_year_end": "2026-03-31",
+  "governing_act": "CGST_ACT_2017",
+  "library": "github.com/abeta-dev/go-fintech-india",
+  "library_min_version": "v0.12.0",
+  "amount_unit": "paise",
+  "amount_encoding": "decimal string (int64-safe in JavaScript; parse with BigInt)",
+  "rate_unit": "basis points (100 bps = 1.00%)",
+  "verification_levels": {
+    "library": "Value is implemented by this library at the stated version; not independently cross-checked against an official publication.",
+    "secondary": "Value corroborated by published secondary sources (professional/advisory commentary located via web search) on the stated date; the official gazette/notification text was not retrieved by the fixture author.",
+    "official": "Value cross-checked against the official gazette, notification, CBDT/CBIC circular or portal text (none in v1 of these fixtures).",
+    "unverified": "Value could not be verified; do NOT rely on it for filings. Consumers may skip these vectors.",
+    "arithmetic": "Pure integer arithmetic property (rounding/overflow); the statutory rule fixes the method, the numbers are derived with exact big-integer reference arithmetic."
+  },
+  "note": "Slab vectors cite the 56th GST Council rate notification; the exact serial-number entries per slab were not individually verified, so only the notification identity is claimed.",
+  "vectors": [
+    {
+      "id": "gst-amount-01",
+      "function": "gst_amount",
+      "description": "Rs 1,000.00 at 18%",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 15 (value of supply), Section 9(1) (levy)",
+        "rule": "",
+        "notification": "Notification No. 9/2025-Central Tax (Rate) dated 17 Sep 2025 (rate schedule, effective 22 Sep 2025)",
+        "text": "GST computed on the transaction value at the notified rate"
+      },
+      "verification": "secondary",
+      "input": {
+        "taxable_paise": "100000",
+        "rate_bps": 1800
+      },
+      "expected": {
+        "gst_paise": "18000"
+      }
+    },
+    {
+      "id": "gst-amount-02",
+      "function": "gst_amount",
+      "description": "5 paise at 18% rounds 0.9 up",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 15 (value of supply), Section 9(1) (levy)",
+        "rule": "",
+        "notification": "Notification No. 9/2025-Central Tax (Rate) dated 17 Sep 2025 (rate schedule, effective 22 Sep 2025)",
+        "text": "GST computed on the transaction value at the notified rate"
+      },
+      "verification": "secondary",
+      "input": {
+        "taxable_paise": "5",
+        "rate_bps": 1800
+      },
+      "expected": {
+        "gst_paise": "1"
+      }
+    },
+    {
+      "id": "gst-amount-03",
+      "function": "gst_amount",
+      "description": "25 paise at 18% is an exact half (4.5) and rounds up",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 15 (value of supply), Section 9(1) (levy)",
+        "rule": "",
+        "notification": "Notification No. 9/2025-Central Tax (Rate) dated 17 Sep 2025 (rate schedule, effective 22 Sep 2025)",
+        "text": "GST computed on the transaction value at the notified rate"
+      },
+      "verification": "secondary",
+      "input": {
+        "taxable_paise": "25",
+        "rate_bps": 1800
+      },
+      "expected": {
+        "gst_paise": "5"
+      }
+    },
+    {
+      "id": "gst-amount-04",
+      "function": "gst_amount",
+      "description": "3 paise at 5% rounds 0.15 down",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 15 (value of supply), Section 9(1) (levy)",
+        "rule": "",
+        "notification": "Notification No. 9/2025-Central Tax (Rate) dated 17 Sep 2025 (rate schedule, effective 22 Sep 2025)",
+        "text": "GST computed on the transaction value at the notified rate"
+      },
+      "verification": "secondary",
+      "input": {
+        "taxable_paise": "3",
+        "rate_bps": 500
+      },
+      "expected": {
+        "gst_paise": "0"
+      }
+    },
+    {
+      "id": "gst-amount-05",
+      "function": "gst_amount",
+      "description": "Rs 1,00,000.00 at 5%",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 15 (value of supply), Section 9(1) (levy)",
+        "rule": "",
+        "notification": "Notification No. 9/2025-Central Tax (Rate) dated 17 Sep 2025 (rate schedule, effective 22 Sep 2025)",
+        "text": "GST computed on the transaction value at the notified rate"
+      },
+      "verification": "secondary",
+      "input": {
+        "taxable_paise": "10000000",
+        "rate_bps": 500
+      },
+      "expected": {
+        "gst_paise": "500000"
+      }
+    },
+    {
+      "id": "gst-amount-06",
+      "function": "gst_amount",
+      "description": "Rs 1,000.00 at 40% demerit slab",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 15 (value of supply), Section 9(1) (levy)",
+        "rule": "",
+        "notification": "Notification No. 9/2025-Central Tax (Rate) dated 17 Sep 2025 (rate schedule, effective 22 Sep 2025)",
+        "text": "GST computed on the transaction value at the notified rate"
+      },
+      "verification": "secondary",
+      "input": {
+        "taxable_paise": "100000",
+        "rate_bps": 4000
+      },
+      "expected": {
+        "gst_paise": "40000"
+      }
+    },
+    {
+      "id": "gst-amount-07",
+      "function": "gst_amount",
+      "description": "Rs 1,000.00 at 0.25% rough diamonds",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 15 (value of supply), Section 9(1) (levy)",
+        "rule": "",
+        "notification": "",
+        "text": "GST computed on the transaction value at the notified rate"
+      },
+      "verification": "library",
+      "input": {
+        "taxable_paise": "100000",
+        "rate_bps": 25
+      },
+      "expected": {
+        "gst_paise": "250"
+      }
+    },
+    {
+      "id": "gst-amount-08",
+      "function": "gst_amount",
+      "description": "Rs 1,000.00 at 3% bullion",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 15 (value of supply), Section 9(1) (levy)",
+        "rule": "",
+        "notification": "",
+        "text": "GST computed on the transaction value at the notified rate"
+      },
+      "verification": "library",
+      "input": {
+        "taxable_paise": "100000",
+        "rate_bps": 300
+      },
+      "expected": {
+        "gst_paise": "3000"
+      }
+    },
+    {
+      "id": "gst-amount-09",
+      "function": "gst_amount",
+      "description": "Rs 1,000.00 at 0% nil rate",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 15 (value of supply), Section 9(1) (levy)",
+        "rule": "",
+        "notification": "",
+        "text": "GST computed on the transaction value at the notified rate"
+      },
+      "verification": "library",
+      "input": {
+        "taxable_paise": "100000",
+        "rate_bps": 0
+      },
+      "expected": {
+        "gst_paise": "0"
+      }
+    },
+    {
+      "id": "gst-amount-maxint64",
+      "function": "gst_amount",
+      "description": "MaxInt64 paise at 18% computes without int64 overflow",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 15",
+        "rule": "",
+        "notification": "",
+        "text": "Quotient-remainder integer arithmetic computes GST across [0, MaxInt64] without int64 multiplication overflow"
+      },
+      "verification": "arithmetic",
+      "input": {
+        "taxable_paise": "9223372036854775807",
+        "rate_bps": 1800
+      },
+      "expected": {
+        "gst_paise": "1660206966633859645"
+      }
+    },
+    {
+      "id": "gst-amount-negative",
+      "function": "gst_amount",
+      "description": "Negative taxable value is rejected",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 15",
+        "rule": "",
+        "notification": "",
+        "text": "Transaction value of supply must be non-negative; negative taxable values fail closed with ErrNegativeTaxableAmount"
+      },
+      "verification": "library",
+      "input": {
+        "taxable_paise": "-1",
+        "rate_bps": 1800
+      },
+      "expected": {
+        "error": "ErrNegativeTaxableAmount"
+      }
+    },
+    {
+      "id": "gst-amount-bad-rate",
+      "function": "gst_amount",
+      "description": "Rate above 100% is rejected",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 9(1)",
+        "rule": "",
+        "notification": "",
+        "text": "Notified GST rate in basis points must lie in [0, 10000]; out-of-range rates fail closed with ErrInvalidGSTRate"
+      },
+      "verification": "library",
+      "input": {
+        "taxable_paise": "100",
+        "rate_bps": 10001
+      },
+      "expected": {
+        "error": "ErrInvalidGSTRate"
+      }
+    },
+    {
+      "id": "gst-inclusive-01",
+      "function": "gst_inclusive",
+      "description": "Rs 1,180.00 GST-inclusive at 18% extracts Rs 1,000.00 taxable + Rs 180.00 GST",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 15",
+        "rule": "Rule 35 CGST Rules, 2017 (tax invoice shows tax-exclusive value; inclusive price back-calculated)",
+        "notification": "",
+        "text": "CGST Rule 35 back-calculation: gst = round_half_up(gross * rate / (10000 + rate)), taxable = gross - gst"
+      },
+      "verification": "arithmetic",
+      "input": {
+        "gross_paise": "118000",
+        "rate_bps": 1800
+      },
+      "expected": {
+        "taxable_paise": "100000",
+        "gst_paise": "18000"
+      }
+    },
+    {
+      "id": "gst-inclusive-02",
+      "function": "gst_inclusive",
+      "description": "1 paisa GST-inclusive at 18% preserves exact conservation (1 + 0 == 1)",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 15",
+        "rule": "Rule 35 CGST Rules, 2017 (tax invoice shows tax-exclusive value; inclusive price back-calculated)",
+        "notification": "",
+        "text": "CGST Rule 35 back-calculation: gst = round_half_up(gross * rate / (10000 + rate)), taxable = gross - gst"
+      },
+      "verification": "arithmetic",
+      "input": {
+        "gross_paise": "1",
+        "rate_bps": 1800
+      },
+      "expected": {
+        "taxable_paise": "1",
+        "gst_paise": "0"
+      }
+    },
+    {
+      "id": "gst-inclusive-03",
+      "function": "gst_inclusive",
+      "description": "Rs 1,050.00 GST-inclusive at 5% extracts Rs 1,000.00 taxable + Rs 50.00 GST",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 15",
+        "rule": "Rule 35 CGST Rules, 2017 (tax invoice shows tax-exclusive value; inclusive price back-calculated)",
+        "notification": "",
+        "text": "CGST Rule 35 back-calculation: gst = round_half_up(gross * rate / (10000 + rate)), taxable = gross - gst"
+      },
+      "verification": "arithmetic",
+      "input": {
+        "gross_paise": "105000",
+        "rate_bps": 500
+      },
+      "expected": {
+        "taxable_paise": "100000",
+        "gst_paise": "5000"
+      }
+    },
+    {
+      "id": "gst-inclusive-04",
+      "function": "gst_inclusive",
+      "description": "Rs 1,400.00 GST-inclusive at 40% extracts Rs 1,000.00 taxable + Rs 400.00 GST",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 15",
+        "rule": "Rule 35 CGST Rules, 2017 (tax invoice shows tax-exclusive value; inclusive price back-calculated)",
+        "notification": "",
+        "text": "CGST Rule 35 back-calculation: gst = round_half_up(gross * rate / (10000 + rate)), taxable = gross - gst"
+      },
+      "verification": "arithmetic",
+      "input": {
+        "gross_paise": "140000",
+        "rate_bps": 4000
+      },
+      "expected": {
+        "taxable_paise": "100000",
+        "gst_paise": "40000"
+      }
+    },
+    {
+      "id": "gst-inclusive-05",
+      "function": "gst_inclusive",
+      "description": "Rs 123.45 GST-inclusive at 18% rounds GST half-up with zero-drift conservation",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 15",
+        "rule": "Rule 35 CGST Rules, 2017 (tax invoice shows tax-exclusive value; inclusive price back-calculated)",
+        "notification": "",
+        "text": "CGST Rule 35 back-calculation: gst = round_half_up(gross * rate / (10000 + rate)), taxable = gross - gst"
+      },
+      "verification": "arithmetic",
+      "input": {
+        "gross_paise": "12345",
+        "rate_bps": 1800
+      },
+      "expected": {
+        "taxable_paise": "10462",
+        "gst_paise": "1883"
+      }
+    },
+    {
+      "id": "gst-inclusive-06",
+      "function": "gst_inclusive",
+      "description": "MaxInt64 paise GST-inclusive at 18% computes without int64 overflow",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 15",
+        "rule": "Rule 35 CGST Rules, 2017 (tax invoice shows tax-exclusive value; inclusive price back-calculated)",
+        "notification": "",
+        "text": "CGST Rule 35 back-calculation: gst = round_half_up(gross * rate / (10000 + rate)), taxable = gross - gst"
+      },
+      "verification": "arithmetic",
+      "input": {
+        "gross_paise": "9223372036854775807",
+        "rate_bps": 1800
+      },
+      "expected": {
+        "taxable_paise": "7816416980385403226",
+        "gst_paise": "1406955056469372581"
+      }
+    },
+    {
+      "id": "gst-by-state-01",
+      "function": "gst_by_state",
+      "description": "Intra-state split (27->27); even tax splits equally between CGST and SGST",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 8 and 10 IGST Act, 2017 (inter-state vs intra-state supply); Section 9 CGST Act / SGST Acts",
+        "rule": "",
+        "notification": "",
+        "text": "Intra-state: CGST+SGST (odd paisa to SGST); inter-state and Centre Jurisdiction (99): IGST"
+      },
+      "verification": "arithmetic",
+      "input": {
+        "taxable_paise": "100001",
+        "rate_bps": 1800,
+        "seller_state": "27",
+        "buyer_state": "27"
+      },
+      "expected": {
+        "supply_type": "INTRA_STATE",
+        "cgst_paise": "9000",
+        "sgst_paise": "9000",
+        "igst_paise": "0",
+        "total_tax_paise": "18000",
+        "total_invoice_paise": "118001"
+      }
+    },
+    {
+      "id": "gst-by-state-02",
+      "function": "gst_by_state",
+      "description": "Intra-state split (27->27); odd paisa goes to SGST",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 8 and 10 IGST Act, 2017 (inter-state vs intra-state supply); Section 9 CGST Act / SGST Acts",
+        "rule": "",
+        "notification": "",
+        "text": "Intra-state: CGST+SGST (odd paisa to SGST); inter-state and Centre Jurisdiction (99): IGST"
+      },
+      "verification": "arithmetic",
+      "input": {
+        "taxable_paise": "5",
+        "rate_bps": 1800,
+        "seller_state": "27",
+        "buyer_state": "27"
+      },
+      "expected": {
+        "supply_type": "INTRA_STATE",
+        "cgst_paise": "0",
+        "sgst_paise": "1",
+        "igst_paise": "0",
+        "total_tax_paise": "1",
+        "total_invoice_paise": "6"
+      }
+    },
+    {
+      "id": "gst-by-state-03",
+      "function": "gst_by_state",
+      "description": "Inter-state split (27->29); full tax allocated to IGST",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 8 and 10 IGST Act, 2017 (inter-state vs intra-state supply); Section 9 CGST Act / SGST Acts",
+        "rule": "",
+        "notification": "",
+        "text": "Intra-state: CGST+SGST (odd paisa to SGST); inter-state and Centre Jurisdiction (99): IGST"
+      },
+      "verification": "arithmetic",
+      "input": {
+        "taxable_paise": "100000",
+        "rate_bps": 1800,
+        "seller_state": "27",
+        "buyer_state": "29"
+      },
+      "expected": {
+        "supply_type": "INTER_STATE",
+        "cgst_paise": "0",
+        "sgst_paise": "0",
+        "igst_paise": "18000",
+        "total_tax_paise": "18000",
+        "total_invoice_paise": "118000"
+      }
+    },
+    {
+      "id": "gst-by-state-04",
+      "function": "gst_by_state",
+      "description": "Intra-state split (29->29) at 5%; even tax splits equally between CGST and SGST",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 8 and 10 IGST Act, 2017 (inter-state vs intra-state supply); Section 9 CGST Act / SGST Acts",
+        "rule": "",
+        "notification": "",
+        "text": "Intra-state: CGST+SGST (odd paisa to SGST); inter-state and Centre Jurisdiction (99): IGST"
+      },
+      "verification": "arithmetic",
+      "input": {
+        "taxable_paise": "100000",
+        "rate_bps": 500,
+        "seller_state": "29",
+        "buyer_state": "29"
+      },
+      "expected": {
+        "supply_type": "INTRA_STATE",
+        "cgst_paise": "2500",
+        "sgst_paise": "2500",
+        "igst_paise": "0",
+        "total_tax_paise": "5000",
+        "total_invoice_paise": "105000"
+      }
+    },
+    {
+      "id": "gst-by-state-05",
+      "function": "gst_by_state",
+      "description": "Inter-state split (07->99 Centre Jurisdiction); full tax allocated to IGST",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 8 and 10 IGST Act, 2017 (inter-state vs intra-state supply); Section 9 CGST Act / SGST Acts",
+        "rule": "",
+        "notification": "",
+        "text": "Intra-state: CGST+SGST (odd paisa to SGST); inter-state and Centre Jurisdiction (99): IGST"
+      },
+      "verification": "arithmetic",
+      "input": {
+        "taxable_paise": "100000",
+        "rate_bps": 1800,
+        "seller_state": "07",
+        "buyer_state": "99"
+      },
+      "expected": {
+        "supply_type": "INTER_STATE",
+        "cgst_paise": "0",
+        "sgst_paise": "0",
+        "igst_paise": "18000",
+        "total_tax_paise": "18000",
+        "total_invoice_paise": "118000"
+      }
+    },
+    {
+      "id": "gst-by-state-06",
+      "function": "gst_by_state",
+      "description": "Centre Jurisdiction self-supply (99->99) routes as inter-state IGST",
+      "citation": {
+        "act": "IGST Act, 2017",
+        "section": "Section 7(5) IGST Act, 2017; GSTN State Code 99 (Centre Jurisdiction)",
+        "rule": "",
+        "notification": "",
+        "text": "Supplies involving Centre Jurisdiction (code 99), including 99->99, are classified as inter-state IGST"
+      },
+      "verification": "arithmetic",
+      "input": {
+        "taxable_paise": "100000",
+        "rate_bps": 1800,
+        "seller_state": "99",
+        "buyer_state": "99"
+      },
+      "expected": {
+        "supply_type": "INTER_STATE",
+        "cgst_paise": "0",
+        "sgst_paise": "0",
+        "igst_paise": "18000",
+        "total_tax_paise": "18000",
+        "total_invoice_paise": "118000"
+      }
+    },
+    {
+      "id": "gst-by-state-invalid-state",
+      "function": "gst_by_state",
+      "description": "Unrecognized state code (00) fails closed with ErrInvalidStateCode",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "GSTN State/UT Code Schedule (01-38, 97, 99)",
+        "rule": "",
+        "notification": "",
+        "text": "Unrecognized 2-digit GST state codes fail closed with ErrInvalidStateCode"
+      },
+      "verification": "library",
+      "input": {
+        "taxable_paise": "100000",
+        "rate_bps": 1800,
+        "seller_state": "00",
+        "buyer_state": "27"
+      },
+      "expected": {
+        "error": "ErrInvalidStateCode"
+      }
+    },
+    {
+      "id": "gst-by-state-overflow",
+      "function": "gst_by_state",
+      "description": "taxable + tax overflowing int64 fails closed",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 15",
+        "rule": "",
+        "notification": "",
+        "text": "Total invoice value (taxable + tax) exceeding signed int64 paise fails closed with ErrGSTAmountOverflow"
+      },
+      "verification": "library",
+      "input": {
+        "taxable_paise": "9223372036854775807",
+        "rate_bps": 1800,
+        "seller_state": "27",
+        "buyer_state": "27"
+      },
+      "expected": {
+        "error": "ErrGSTAmountOverflow"
+      }
+    },
+    {
+      "id": "gst-round-rupee-01",
+      "function": "round_to_nearest_rupee",
+      "description": "Rs 123.50 (exact 50 paise) rounds up to Rs 124.00",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 170 (rounding off of tax etc.)",
+        "rule": "",
+        "notification": "",
+        "text": "Tax and invoice amounts are rounded to the nearest rupee; 50 paise or more rounds away from zero, below 50 paise truncates toward zero"
+      },
+      "verification": "secondary",
+      "input": {
+        "paise": "12350"
+      },
+      "expected": {
+        "paise": "12400"
+      }
+    },
+    {
+      "id": "gst-round-rupee-02",
+      "function": "round_to_nearest_rupee",
+      "description": "Rs 123.49 (below 50 paise) rounds down to Rs 123.00",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 170 (rounding off of tax etc.)",
+        "rule": "",
+        "notification": "",
+        "text": "Tax and invoice amounts are rounded to the nearest rupee; 50 paise or more rounds away from zero, below 50 paise truncates toward zero"
+      },
+      "verification": "secondary",
+      "input": {
+        "paise": "12349"
+      },
+      "expected": {
+        "paise": "12300"
+      }
+    },
+    {
+      "id": "gst-round-rupee-03",
+      "function": "round_to_nearest_rupee",
+      "description": "Rs 123.51 (above 50 paise) rounds up to Rs 124.00",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 170 (rounding off of tax etc.)",
+        "rule": "",
+        "notification": "",
+        "text": "Tax and invoice amounts are rounded to the nearest rupee; 50 paise or more rounds away from zero, below 50 paise truncates toward zero"
+      },
+      "verification": "secondary",
+      "input": {
+        "paise": "12351"
+      },
+      "expected": {
+        "paise": "12400"
+      }
+    },
+    {
+      "id": "gst-round-rupee-04",
+      "function": "round_to_nearest_rupee",
+      "description": "50 paise rounds up to Rs 1.00",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 170 (rounding off of tax etc.)",
+        "rule": "",
+        "notification": "",
+        "text": "Tax and invoice amounts are rounded to the nearest rupee; 50 paise or more rounds away from zero, below 50 paise truncates toward zero"
+      },
+      "verification": "secondary",
+      "input": {
+        "paise": "50"
+      },
+      "expected": {
+        "paise": "100"
+      }
+    },
+    {
+      "id": "gst-round-rupee-05",
+      "function": "round_to_nearest_rupee",
+      "description": "49 paise rounds down to Rs 0.00",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 170 (rounding off of tax etc.)",
+        "rule": "",
+        "notification": "",
+        "text": "Tax and invoice amounts are rounded to the nearest rupee; 50 paise or more rounds away from zero, below 50 paise truncates toward zero"
+      },
+      "verification": "secondary",
+      "input": {
+        "paise": "49"
+      },
+      "expected": {
+        "paise": "0"
+      }
+    },
+    {
+      "id": "gst-round-rupee-06",
+      "function": "round_to_nearest_rupee",
+      "description": "Zero paise remains Rs 0.00",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 170 (rounding off of tax etc.)",
+        "rule": "",
+        "notification": "",
+        "text": "Tax and invoice amounts are rounded to the nearest rupee; 50 paise or more rounds away from zero, below 50 paise truncates toward zero"
+      },
+      "verification": "secondary",
+      "input": {
+        "paise": "0"
+      },
+      "expected": {
+        "paise": "0"
+      }
+    },
+    {
+      "id": "gst-round-rupee-negative",
+      "function": "round_to_nearest_rupee",
+      "description": "Negative credit-note adjustment -Rs 123.50 rounds symmetrically away from zero to -Rs 124.00",
+      "citation": {
+        "act": "CGST Act, 2017",
+        "section": "Section 170 (rounding off of tax etc.)",
+        "rule": "",
+        "notification": "",
+        "text": "Tax and invoice amounts are rounded to the nearest rupee; 50 paise or more rounds away from zero, below 50 paise truncates toward zero"
+      },
+      "verification": "secondary",
+      "input": {
+        "paise": "-12350"
+      },
+      "expected": {
+        "paise": "-12400"
+      }
+    }
+  ]
+}
