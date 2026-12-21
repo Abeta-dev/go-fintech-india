@@ -346,7 +346,7 @@ func TestMoneySQLDriver(t *testing.T) {
 		t.Fatal("expected error on Scan(bool)")
 	}
 
-	// FI-01: Scan(float64) must reject NaN, ±Inf, and any float overflowing int64 paise.
+	// Scan(float64) must reject NaN, ±Inf, and any float overflowing int64 paise.
 	badFloats := []float64{
 		math.NaN(),
 		math.Inf(1),
@@ -445,7 +445,7 @@ func TestMoneyJSONMarshaling(t *testing.T) {
 		t.Fatal("expected error for invalid JSON float")
 	}
 
-	// FI-01: Exact decimal parsing for JSON numbers (zero IEEE-754 rounding drift)
+	// Exact decimal parsing for JSON numbers (zero IEEE-754 rounding drift)
 	exactJSONCases := []struct {
 		raw  string
 		want int64
@@ -471,7 +471,7 @@ func TestMoneyJSONMarshaling(t *testing.T) {
 		}
 	}
 
-	// FI-01: Overflowing and malformed JSON numbers must fail closed (never UB MinInt64/MaxInt64)
+	// Overflowing and malformed JSON numbers must fail closed (never UB MinInt64/MaxInt64)
 	overflowJSONCases := []string{
 		`1e20`,
 		`-1e20`,

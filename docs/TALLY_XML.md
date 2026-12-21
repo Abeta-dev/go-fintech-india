@@ -24,7 +24,7 @@ Following Tally Prime's XML import specification (`ALLLEDGERENTRIES.LIST`):
 ## Example
 
 ```go
-xmlBytes, err := fintechin.RenderTallyVouchersXML("Acme Industries Pvt Ltd", []fintechin.TallyVoucher{
+xmlBytes, err := fintechin.RenderTallyVouchersXML("Abeta Industries Pvt Ltd", []fintechin.TallyVoucher{
 	{
 		Date:          time.Date(2026, 4, 30, 0, 0, 0, 0, time.UTC),
 		VoucherType:   fintechin.TallyVoucherJournal,

@@ -90,7 +90,7 @@ func TestTDSPaymentCode(t *testing.T) {
 		}
 	}
 
-	// FI-02: Zero asOf must fail closed with ErrInvalidDate.
+	// Zero asOf must fail closed with ErrInvalidDate.
 	if _, err := TDSPaymentCode("194C", DeducteeKindOther, time.Time{}); !errors.Is(err, ErrInvalidDate) {
 		t.Errorf("TDSPaymentCode with zero time err = %v, want ErrInvalidDate", err)
 	}

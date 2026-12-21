@@ -142,7 +142,7 @@ func TestGenerateAndParseUPIURI(t *testing.T) {
 		t.Error("expected error for invalid pa in ParseUPIURI")
 	}
 
-	// AB-HR-04: Reject unexpected path segments, userinfo, and malformed query encodings
+	// Reject unexpected path segments, userinfo, and malformed query encodings
 	badSchemeURIs := []string{
 		"http://pay?pa=store@okhdfcbank",
 		"upi://evil?pa=store@okhdfcbank",
@@ -161,7 +161,7 @@ func TestGenerateAndParseUPIURI(t *testing.T) {
 		t.Error("expected error for malformed query percent-encoding in ParseUPIURI")
 	}
 
-	// AB-HR-04: Reject percent-encoded CR/LF in decoded parameters
+	// Reject percent-encoded CR/LF in decoded parameters
 	crlfURIs := []string{
 		"upi://pay?pa=store@okhdfcbank&tn=hello%0d%0aInjected:evil",
 		"upi://pay?pa=store@okhdfcbank&pn=Store%0aLine2",
@@ -174,7 +174,7 @@ func TestGenerateAndParseUPIURI(t *testing.T) {
 		}
 	}
 
-	// AB-HR-04: Validate 'am' in ParseUPIURI with isValidUPIAmount
+	// Validate 'am' in ParseUPIURI with isValidUPIAmount
 	badAmountURIs := []string{
 		"upi://pay?pa=store@okhdfcbank&am=-10.00",
 		"upi://pay?pa=store@okhdfcbank&am=0",
@@ -190,7 +190,7 @@ func TestGenerateAndParseUPIURI(t *testing.T) {
 		}
 	}
 
-	// AB-HR-04: Validate 'url' scheme (http:// or https:// with host only) in both GenerateUPIURI and ParseUPIURI
+	// Validate 'url' scheme (http:// or https:// with host only) in both GenerateUPIURI and ParseUPIURI
 	badURLs := []string{
 		"javascript:alert(1)",
 		"JavaScript:alert(1)",

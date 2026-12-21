@@ -39,7 +39,7 @@ func TestRenderTallyVouchersXMLSuccess(t *testing.T) {
 			VoucherType: TallyVoucherReceipt,
 			Entries: []TallyLedgerEntry{
 				{LedgerName: "HDFC Bank Current A/c", Amount: NewMoneyFromRupees(-59000)},
-				{LedgerName: "Acme Corp <Vendor>", Amount: NewMoneyFromRupees(59000)},
+				{LedgerName: "Abeta Corp <Vendor>", Amount: NewMoneyFromRupees(59000)},
 			},
 		},
 		{
@@ -89,13 +89,13 @@ func TestRenderTallyVouchersXMLSuccess(t *testing.T) {
 		},
 	}
 
-	raw, err := RenderTallyVouchersXML(`Acme & Co. "India" Pvt Ltd`, vouchers)
+	raw, err := RenderTallyVouchersXML(`Abeta & Co. "India" Pvt Ltd`, vouchers)
 	if err != nil {
 		t.Fatalf("RenderTallyVouchersXML unexpected error: %v", err)
 	}
 
 	xmlStr := string(raw)
-	if !strings.Contains(xmlStr, "<SVCURRENTCOMPANY>Acme &amp; Co. &#34;India&#34; Pvt Ltd</SVCURRENTCOMPANY>") {
+	if !strings.Contains(xmlStr, "<SVCURRENTCOMPANY>Abeta &amp; Co. &#34;India&#34; Pvt Ltd</SVCURRENTCOMPANY>") {
 		t.Errorf("company XML escaping missing in output:\n%s", xmlStr)
 	}
 	if !strings.Contains(xmlStr, "<ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>") {
@@ -112,7 +112,7 @@ func TestRenderTallyVouchersXMLSuccess(t *testing.T) {
 	if len(parsed.Body.ImportData.RequestData.Messages) != 8 {
 		t.Fatalf("parsed %d messages, want 8", len(parsed.Body.ImportData.RequestData.Messages))
 	}
-	if parsed.Body.ImportData.RequestDesc.StaticVariables.CurrentCompany != `Acme & Co. "India" Pvt Ltd` {
+	if parsed.Body.ImportData.RequestDesc.StaticVariables.CurrentCompany != `Abeta & Co. "India" Pvt Ltd` {
 		t.Errorf("round-trip company = %q", parsed.Body.ImportData.RequestDesc.StaticVariables.CurrentCompany)
 	}
 }
@@ -127,7 +127,7 @@ func TestRenderTallyVouchersXMLWithinRoundingTolerance(t *testing.T) {
 			{LedgerName: "Tax Payable A/c", Amount: NewMoney(6666)}, // sum = -1 paisa (within tolerance)
 		},
 	}
-	if _, err := RenderTallyVouchersXML("Acme Pvt Ltd", []TallyVoucher{v}); err != nil {
+	if _, err := RenderTallyVouchersXML("Abeta Pvt Ltd", []TallyVoucher{v}); err != nil {
 		t.Fatalf("expected ±0.01 tolerance to pass, got error: %v", err)
 	}
 
@@ -142,7 +142,7 @@ func TestRenderTallyVouchersXMLWithinRoundingTolerance(t *testing.T) {
 			{LedgerName: "Bank\x07 A/c", Amount: NewMoney(1 << 30)}, // +1 paisa across tallySumBase boundary
 		},
 	}
-	ctrlXML, err := RenderTallyVouchersXML("Acme\x00 Pvt Ltd", []TallyVoucher{ctrlVoucher})
+	ctrlXML, err := RenderTallyVouchersXML("Abeta\x00 Pvt Ltd", []TallyVoucher{ctrlVoucher})
 	if err != nil {
 		t.Fatalf("unexpected error rendering sanitized control chars: %v", err)
 	}
@@ -153,7 +153,7 @@ func TestRenderTallyVouchersXMLWithinRoundingTolerance(t *testing.T) {
 	if err := xml.Unmarshal(ctrlXML, &parsed); err != nil {
 		t.Fatalf("sanitized XML failed round-trip unmarshal: %v", err)
 	}
-	if parsed.Body.ImportData.RequestDesc.StaticVariables.CurrentCompany != "Acme Pvt Ltd" {
+	if parsed.Body.ImportData.RequestDesc.StaticVariables.CurrentCompany != "Abeta Pvt Ltd" {
 		t.Errorf("sanitized company = %q", parsed.Body.ImportData.RequestDesc.StaticVariables.CurrentCompany)
 	}
 	gotV := parsed.Body.ImportData.RequestData.Messages[0].Voucher
@@ -174,10 +174,10 @@ func TestWriteTallyVouchersXMLWriterErrors(t *testing.T) {
 		},
 	}
 
-	if err := WriteTallyVouchersXML(&failingPayrollWriter{failAfter: 0}, "Acme Pvt Ltd", vouchers); err == nil {
+	if err := WriteTallyVouchersXML(&failingPayrollWriter{failAfter: 0}, "Abeta Pvt Ltd", vouchers); err == nil {
 		t.Errorf("expected write error on XML header write")
 	}
-	if err := WriteTallyVouchersXML(&failingPayrollWriter{failAfter: 1}, "Acme Pvt Ltd", vouchers); err == nil {
+	if err := WriteTallyVouchersXML(&failingPayrollWriter{failAfter: 1}, "Abeta Pvt Ltd", vouchers); err == nil {
 		t.Errorf("expected write error on XML body encode")
 	}
 }
@@ -198,7 +198,7 @@ func TestRenderTallyVouchersXMLErrors(t *testing.T) {
 		},
 		{
 			name:    "unsupported voucher type",
-			company: "Acme Pvt Ltd",
+			company: "Abeta Pvt Ltd",
 			voucher: TallyVoucher{
 				Date:        validDate,
 				VoucherType: TallyVoucherType("CreditNote"),
@@ -211,7 +211,7 @@ func TestRenderTallyVouchersXMLErrors(t *testing.T) {
 		},
 		{
 			name:    "zero date",
-			company: "Acme Pvt Ltd",
+			company: "Abeta Pvt Ltd",
 			voucher: TallyVoucher{
 				VoucherType: TallyVoucherJournal,
 				Entries: []TallyLedgerEntry{
@@ -223,7 +223,7 @@ func TestRenderTallyVouchersXMLErrors(t *testing.T) {
 		},
 		{
 			name:    "fewer than two entries",
-			company: "Acme Pvt Ltd",
+			company: "Abeta Pvt Ltd",
 			voucher: TallyVoucher{
 				Date:        validDate,
 				VoucherType: TallyVoucherJournal,
@@ -235,7 +235,7 @@ func TestRenderTallyVouchersXMLErrors(t *testing.T) {
 		},
 		{
 			name:    "empty ledger name",
-			company: "Acme Pvt Ltd",
+			company: "Abeta Pvt Ltd",
 			voucher: TallyVoucher{
 				Date:        validDate,
 				VoucherType: TallyVoucherJournal,
@@ -248,7 +248,7 @@ func TestRenderTallyVouchersXMLErrors(t *testing.T) {
 		},
 		{
 			name:    "zero amount entry",
-			company: "Acme Pvt Ltd",
+			company: "Abeta Pvt Ltd",
 			voucher: TallyVoucher{
 				Date:        validDate,
 				VoucherType: TallyVoucherJournal,
@@ -261,7 +261,7 @@ func TestRenderTallyVouchersXMLErrors(t *testing.T) {
 		},
 		{
 			name:    "unbalanced entries",
-			company: "Acme Pvt Ltd",
+			company: "Abeta Pvt Ltd",
 			voucher: TallyVoucher{
 				Date:        validDate,
 				VoucherType: TallyVoucherJournal,
@@ -279,7 +279,7 @@ func TestRenderTallyVouchersXMLErrors(t *testing.T) {
 		},
 		{
 			name:    "control-char-only ledger name rejected as empty",
-			company: "Acme Pvt Ltd",
+			company: "Abeta Pvt Ltd",
 			voucher: TallyVoucher{
 				Date:        validDate,
 				VoucherType: TallyVoucherJournal,
@@ -292,7 +292,7 @@ func TestRenderTallyVouchersXMLErrors(t *testing.T) {
 		},
 		{
 			name:    "int64 wrap-around bypass attempt via two MinInt64 debits rejected",
-			company: "Acme Pvt Ltd",
+			company: "Abeta Pvt Ltd",
 			voucher: TallyVoucher{
 				Date:        validDate,
 				VoucherType: TallyVoucherJournal,
@@ -305,7 +305,7 @@ func TestRenderTallyVouchersXMLErrors(t *testing.T) {
 		},
 		{
 			name:    "int64 wrap-around bypass attempt via MaxInt64 credits rejected",
-			company: "Acme Pvt Ltd",
+			company: "Abeta Pvt Ltd",
 			voucher: TallyVoucher{
 				Date:        validDate,
 				VoucherType: TallyVoucherJournal,
