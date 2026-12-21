@@ -37,6 +37,23 @@ func TestMoneyConstructorsAndGetters(t *testing.T) {
 	if m4.Paise() != -5025 {
 		t.Fatalf("expected -5025 paise, got %d", m4.Paise())
 	}
+
+	// Non-finite and out-of-range floats saturate deterministically without float-to-int64 UB.
+	if got := NewMoneyFromFloat(math.NaN()); got.Paise() != 0 {
+		t.Fatalf("NewMoneyFromFloat(NaN) = %d, want 0", got.Paise())
+	}
+	if got := NewMoneyFromFloat(math.Inf(1)); got.Paise() != math.MaxInt64 {
+		t.Fatalf("NewMoneyFromFloat(+Inf) = %d, want MaxInt64", got.Paise())
+	}
+	if got := NewMoneyFromFloat(1e20); got.Paise() != math.MaxInt64 {
+		t.Fatalf("NewMoneyFromFloat(1e20) = %d, want MaxInt64", got.Paise())
+	}
+	if got := NewMoneyFromFloat(math.Inf(-1)); got.Paise() != math.MinInt64 {
+		t.Fatalf("NewMoneyFromFloat(-Inf) = %d, want MinInt64", got.Paise())
+	}
+	if got := NewMoneyFromFloat(-1e20); got.Paise() != math.MinInt64 {
+		t.Fatalf("NewMoneyFromFloat(-1e20) = %d, want MinInt64", got.Paise())
+	}
 }
 
 func TestMoneyPredicatesAndArithmetic(t *testing.T) {
@@ -329,6 +346,29 @@ func TestMoneySQLDriver(t *testing.T) {
 		t.Fatal("expected error on Scan(bool)")
 	}
 
+	// FI-01: Scan(float64) must reject NaN, ±Inf, and any float overflowing int64 paise.
+	badFloats := []float64{
+		math.NaN(),
+		math.Inf(1),
+		math.Inf(-1),
+		1e20,
+		-1e20,
+		1e308,
+		-1e308,
+		float64(math.MaxInt64 / 100), // rounds up in float64 so f*100 > 2^63
+	}
+	for _, bf := range badFloats {
+		if err := scanned.Scan(bf); err == nil {
+			t.Errorf("Scan(%v) expected overflow/non-finite error, got nil (paise=%d)", bf, scanned.Paise())
+		}
+	}
+	if err := scanned.Scan([]byte("92233720368547758.08")); err == nil {
+		t.Fatal("expected overflow error on Scan([]byte)")
+	}
+	if err := scanned.Scan("not-a-number"); err == nil {
+		t.Fatal("expected error on Scan(invalid string)")
+	}
+
 	// Verify driver.Valuer interface
 	var _ driver.Valuer = Money{}
 }
@@ -403,6 +443,59 @@ func TestMoneyJSONMarshaling(t *testing.T) {
 	}
 	if err := uErr.UnmarshalJSON([]byte(`12.34.56`)); err == nil {
 		t.Fatal("expected error for invalid JSON float")
+	}
+
+	// FI-01: Exact decimal parsing for JSON numbers (zero IEEE-754 rounding drift)
+	exactJSONCases := []struct {
+		raw  string
+		want int64
+	}{
+		{`0.285`, 29},
+		{`-0.285`, -29},
+		{`92233720368547758.07`, math.MaxInt64},
+		{`-92233720368547758.08`, math.MinInt64},
+		{`{"inr": 0.285}`, 29},
+		{`{"inr": 123.45}`, 12345},
+		{`{"inr": 123}`, 12300},
+		{`{"inr": 1.5e2}`, 15000},
+		{`1.5e2`, 15000},
+	}
+	for _, tc := range exactJSONCases {
+		var got Money
+		if err := json.Unmarshal([]byte(tc.raw), &got); err != nil {
+			t.Errorf("json.Unmarshal(%s) unexpected error: %v", tc.raw, err)
+			continue
+		}
+		if got.Paise() != tc.want {
+			t.Errorf("json.Unmarshal(%s) = %d paise, want %d", tc.raw, got.Paise(), tc.want)
+		}
+	}
+
+	// FI-01: Overflowing and malformed JSON numbers must fail closed (never UB MinInt64/MaxInt64)
+	overflowJSONCases := []string{
+		`1e20`,
+		`-1e20`,
+		`1.5e20`,
+		`-1.5e20`,
+		`1e400`,
+		`92233720368547758.08`,
+		`-92233720368547758.09`,
+		`99999999999999999999.0`,
+		`{"inr": 1e20}`,
+		`{"inr": -1e20}`,
+		`{"inr": 1.5e20}`,
+		`{"inr": 1e400}`,
+		`{"inr": 92233720368547758.08}`,
+		`{"inr": -92233720368547758.09}`,
+		`{"inr": null}`,
+		`{"inr": true}`,
+		`{"inr": "not-an-amount"}`,
+	}
+	for _, raw := range overflowJSONCases {
+		var got Money
+		if err := json.Unmarshal([]byte(raw), &got); err == nil {
+			t.Errorf("json.Unmarshal(%s) expected error, got nil (paise=%d)", raw, got.Paise())
+		}
 	}
 }
 

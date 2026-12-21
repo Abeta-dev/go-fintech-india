@@ -11,7 +11,7 @@ This deterministic AST index maps every production package, internal/external de
 | **Module** | `github.com/abeta-dev/go-fintech-india` (`v0.12.0`) |
 | **Indexed Go Packages** | `1` (`1` Depth-0 internal leaf packages) |
 | **Domain Source Files** | `26` |
-| **Exported AST Symbols** | `397` (types, interfaces, structs, functions, methods, consts, vars) |
+| **Exported AST Symbols** | `403` (types, interfaces, structs, functions, methods, consts, vars) |
 | **Distinct External Packages Imported** | `0` |
 | **Local Semantic Graph (Optional)** | `graphify-out/GRAPH_REPORT.md` & `graphify-out/graph.json` (gitignored local cache) |
 
@@ -21,7 +21,7 @@ Zero third-party imports across the root package (`100%` Go standard library; ve
 
 | Package | DAG Depth | Internal Imports | External Imports | Stdlib Imports | Exported Symbols |
 | :--- | :---: | :--- | :--- | :---: | :---: |
-| `.` | 0 | _none_ | _stdlib only_ | 26 | 397 |
+| `.` | 0 | _none_ | _stdlib only_ | 26 | 403 |
 
 ## 3. Exported Symbol Coordinates (`file:line`)
 
@@ -90,8 +90,8 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `ErrInvalidWagePeriod` | var | `challan.go:39` |
 | `StatutoryChallanDueDate` | func | `challan.go:47` |
 | `CalculateSimpleAnnualInterest` | func | `challan.go:106` |
-| `CalculateTDS201Interest` | func | `challan.go:119` |
-| `CalculateTDS201InterestRule119A` | func | `challan.go:142` |
+| `CalculateTDS201Interest` | func | `challan.go:137` |
+| `CalculateTDS201InterestRule119A` | func | `challan.go:147` |
 
 ### `currency.go` (5 symbols)
 
@@ -128,7 +128,7 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `IsCashDonationOver80GCap` | func | `donation80g.go:121` |
 | `EvaluateDonation80G` | func | `donation80g.go:141` |
 
-### `fy.go` (14 symbols)
+### `fy.go` (15 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
@@ -141,11 +141,12 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `FinancialYear.Contains` | method | `fy.go:47` |
 | `FinancialYear.AdvanceTaxDueDates` | method | `fy.go:55` |
 | `Quarter` | func | `fy.go:61` |
-| `FYFromDate` | func | `fy.go:75` |
-| `CurrentFY` | func | `fy.go:84` |
-| `ParseFY` | func | `fy.go:90` |
-| `AdvanceTaxInstallment` | struct | `fy.go:158` |
-| `AdvanceTaxDueDates` | func | `fy.go:170` |
+| `FYFromDate` | func | `fy.go:76` |
+| `FYFromDateIST` | func | `fy.go:86` |
+| `CurrentFY` | func | `fy.go:91` |
+| `ParseFY` | func | `fy.go:97` |
+| `AdvanceTaxInstallment` | struct | `fy.go:165` |
+| `AdvanceTaxDueDates` | func | `fy.go:177` |
 
 ### `gratuity.go` (4 symbols)
 
@@ -254,27 +255,27 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `Money` | struct | `money.go:16` |
 | `NewMoney` | func | `money.go:21` |
 | `NewMoneyFromRupees` | func | `money.go:28` |
-| `NewMoneyFromFloat` | func | `money.go:34` |
-| `Money.Paise` | method | `money.go:39` |
-| `Money.Rupees` | method | `money.go:44` |
-| `Money.Float64` | method | `money.go:49` |
-| `Money.IsZero` | method | `money.go:54` |
-| `Money.IsPositive` | method | `money.go:59` |
-| `Money.IsNegative` | method | `money.go:64` |
-| `Money.Abs` | method | `money.go:71` |
-| `Money.Negate` | method | `money.go:81` |
-| `Money.Add` | method | `money.go:86` |
-| `Money.Sub` | method | `money.go:91` |
-| `Money.Mul` | method | `money.go:96` |
-| `Money.Split` | method | `money.go:102` |
-| `Money.Allocate` | method | `money.go:167` |
-| `Money.String` | method | `money.go:241` |
-| `Money.Value` | method | `money.go:254` |
-| `*Money.Scan` | method | `money.go:259` |
-| `Money.MarshalJSON` | method | `money.go:298` |
-| `*Money.UnmarshalJSON` | method | `money.go:309` |
-| `Money.MarshalText` | method | `money.go:381` |
-| `*Money.UnmarshalText` | method | `money.go:386` |
+| `NewMoneyFromFloat` | func | `money.go:39` |
+| `Money.Paise` | method | `money.go:82` |
+| `Money.Rupees` | method | `money.go:87` |
+| `Money.Float64` | method | `money.go:92` |
+| `Money.IsZero` | method | `money.go:97` |
+| `Money.IsPositive` | method | `money.go:102` |
+| `Money.IsNegative` | method | `money.go:107` |
+| `Money.Abs` | method | `money.go:114` |
+| `Money.Negate` | method | `money.go:124` |
+| `Money.Add` | method | `money.go:129` |
+| `Money.Sub` | method | `money.go:134` |
+| `Money.Mul` | method | `money.go:139` |
+| `Money.Split` | method | `money.go:145` |
+| `Money.Allocate` | method | `money.go:210` |
+| `Money.String` | method | `money.go:284` |
+| `Money.Value` | method | `money.go:297` |
+| `*Money.Scan` | method | `money.go:304` |
+| `Money.MarshalJSON` | method | `money.go:347` |
+| `*Money.UnmarshalJSON` | method | `money.go:361` |
+| `Money.MarshalText` | method | `money.go:436` |
+| `*Money.UnmarshalText` | method | `money.go:441` |
 
 ### `pan.go` (30 symbols)
 
@@ -355,10 +356,10 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `TDS24QInput` | struct | `payroll_tds24q.go:101` |
 | `TDS24QEstimate` | struct | `payroll_tds24q.go:115` |
 | `TDS24QRow` | struct | `payroll_tds24q.go:134` |
-| `CalculateTDS24Q` | func | `payroll_tds24q.go:358` |
-| `CalculateMonthlyTDS24Q` | func | `payroll_tds24q.go:366` |
-| `WriteTDS24QCSV` | func | `payroll_tds24q.go:378` |
-| `RenderTDS24QCSV` | func | `payroll_tds24q.go:413` |
+| `CalculateTDS24Q` | func | `payroll_tds24q.go:361` |
+| `CalculateMonthlyTDS24Q` | func | `payroll_tds24q.go:369` |
+| `WriteTDS24QCSV` | func | `payroll_tds24q.go:381` |
+| `RenderTDS24QCSV` | func | `payroll_tds24q.go:416` |
 
 ### `phone.go` (7 symbols)
 
@@ -442,38 +443,39 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `WriteTallyVouchersXML` | func | `tally_xml.go:248` |
 | `RenderTallyVouchersXML` | func | `tally_xml.go:269` |
 
-### `taxref.go` (26 symbols)
+### `taxref.go` (27 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
 | `TaxActVersion` | type | `taxref.go:11` |
 | `TaxAct1961` | const | `taxref.go:15` |
 | `TaxAct2025` | const | `taxref.go:17` |
-| `IncomeTaxAct2025EffectiveDate` | var | `taxref.go:34` |
-| `TaxRefKey` | type | `taxref.go:38` |
-| `TaxRefTDS192` | const | `taxref.go:42` |
-| `TaxRefTDS194A` | const | `taxref.go:47` |
-| `TaxRefTDS194C` | const | `taxref.go:51` |
-| `TaxRefTDS194H` | const | `taxref.go:53` |
-| `TaxRefTDS194I` | const | `taxref.go:55` |
-| `TaxRefTDS194J` | const | `taxref.go:57` |
-| `TaxRefTDS194O` | const | `taxref.go:59` |
-| `TaxRefTDS194Q` | const | `taxref.go:61` |
-| `TaxRefTDS194R` | const | `taxref.go:63` |
-| `TaxRefSection80G` | const | `taxref.go:65` |
-| `TaxRefSection11` | const | `taxref.go:67` |
-| `TaxRefSection12AB` | const | `taxref.go:69` |
-| `TaxRefForm24Q` | const | `taxref.go:71` |
-| `TaxRefForm26Q` | const | `taxref.go:73` |
-| `TaxRefForm10BD` | const | `taxref.go:75` |
-| `TaxRefForm10BE` | const | `taxref.go:77` |
-| `TaxReference` | struct | `taxref.go:82` |
-| `ErrUnknownTaxRefKey` | var | `taxref.go:96` |
-| `ActiveTaxAct` | func | `taxref.go:222` |
-| `ResolveTaxReference` | func | `taxref.go:234` |
-| `ListTaxReferences` | func | `taxref.go:266` |
+| `IncomeTaxAct2025EffectiveDate` | var | `taxref.go:35` |
+| `TaxRefKey` | type | `taxref.go:39` |
+| `TaxRefTDS192` | const | `taxref.go:43` |
+| `TaxRefTDS194A` | const | `taxref.go:48` |
+| `TaxRefTDS194C` | const | `taxref.go:52` |
+| `TaxRefTDS194H` | const | `taxref.go:54` |
+| `TaxRefTDS194I` | const | `taxref.go:56` |
+| `TaxRefTDS194J` | const | `taxref.go:58` |
+| `TaxRefTDS194O` | const | `taxref.go:60` |
+| `TaxRefTDS194Q` | const | `taxref.go:62` |
+| `TaxRefTDS194R` | const | `taxref.go:64` |
+| `TaxRefSection80G` | const | `taxref.go:66` |
+| `TaxRefSection11` | const | `taxref.go:68` |
+| `TaxRefSection12AB` | const | `taxref.go:70` |
+| `TaxRefForm24Q` | const | `taxref.go:72` |
+| `TaxRefForm26Q` | const | `taxref.go:74` |
+| `TaxRefForm10BD` | const | `taxref.go:76` |
+| `TaxRefForm10BE` | const | `taxref.go:78` |
+| `TaxReference` | struct | `taxref.go:83` |
+| `ErrUnknownTaxRefKey` | var | `taxref.go:97` |
+| `ActiveTaxAct` | func | `taxref.go:225` |
+| `ActiveTaxActIST` | func | `taxref.go:235` |
+| `ResolveTaxReference` | func | `taxref.go:244` |
+| `ListTaxReferences` | func | `taxref.go:276` |
 
-### `tds.go` (37 symbols)
+### `tds.go` (40 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
@@ -511,11 +513,14 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `ErrAmbiguousTDSSection` | var | `tds.go:519` |
 | `ErrUnknownDeducteeKind` | var | `tds.go:521` |
 | `ErrDeducteeKindRequired` | var | `tds.go:524` |
-| `TDSPaymentCodeResult` | struct | `tds.go:532` |
-| `DeducteeKindFromPAN` | func | `tds.go:661` |
-| `TDSPaymentCode` | func | `tds.go:698` |
+| `ErrConflictingDeducteeKind` | var | `tds.go:527` |
+| `ErrInvalidDate` | var | `tds.go:529` |
+| `TDSPaymentCodeResult` | struct | `tds.go:537` |
+| `DeducteeKindFromPAN` | func | `tds.go:666` |
+| `TDSPaymentCode` | func | `tds.go:693` |
+| `TDSPaymentCodeIST` | func | `tds.go:740` |
 
-### `upi.go` (13 symbols)
+### `upi.go` (14 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
@@ -526,12 +531,13 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `ErrInvalidUPIMissingPayee` | var | `upi.go:21` |
 | `ErrInvalidUPICRLF` | var | `upi.go:23` |
 | `ErrInvalidUPIAmount` | var | `upi.go:25` |
-| `UPIParams` | struct | `upi.go:73` |
-| `ValidateUPI` | func | `upi.go:90` |
-| `IsValidUPI` | func | `upi.go:152` |
-| `IsKnownPSPHandle` | func | `upi.go:157` |
-| `GenerateUPIURI` | func | `upi.go:205` |
-| `ParseUPIURI` | func | `upi.go:259` |
+| `ErrInvalidUPIURL` | var | `upi.go:27` |
+| `UPIParams` | struct | `upi.go:75` |
+| `ValidateUPI` | func | `upi.go:92` |
+| `IsValidUPI` | func | `upi.go:154` |
+| `IsKnownPSPHandle` | func | `upi.go:159` |
+| `GenerateUPIURI` | func | `upi.go:231` |
+| `ParseUPIURI` | func | `upi.go:286` |
 
 ### `webhook.go` (9 symbols)
 
@@ -542,10 +548,10 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `ErrMalformedWebhook` | var | `webhook.go:23` |
 | `VerifyRazorpayWebhook` | func | `webhook.go:30` |
 | `ValidateRazorpayWebhook` | func | `webhook.go:36` |
-| `VerifyCashfreeWebhook` | func | `webhook.go:57` |
-| `ValidateCashfreeWebhook` | func | `webhook.go:64` |
-| `VerifyPhonePeWebhook` | func | `webhook.go:112` |
-| `ValidatePhonePeWebhook` | func | `webhook.go:119` |
+| `VerifyCashfreeWebhook` | func | `webhook.go:58` |
+| `ValidateCashfreeWebhook` | func | `webhook.go:66` |
+| `VerifyPhonePeWebhook` | func | `webhook.go:108` |
+| `ValidatePhonePeWebhook` | func | `webhook.go:115` |
 
 ### `words.go` (2 symbols)
 

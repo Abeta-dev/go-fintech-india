@@ -108,16 +108,7 @@ func CalculateSimpleAnnualInterest(principal Money, annualRateBps int64, daysLat
 	return NewMoney(mulMulDivHalfUpSat(principal.Paise(), annualRateBps, int64(daysLate), denom))
 }
 
-// CalculateTDS201Interest computes statutory late-deposit interest under Section 201(1A)(ii)
-// of the Income Tax Act, 1961 at 1.50% per calendar month or part of a calendar month counted
-// from deductionDate through paymentDate (Rule 119A(b)). Returns (0, 0) when paid on or before dueDate.
-//
-// Computes interest on exact paise of taxAmount with overflow-safe 128-bit arithmetic (saturating
-// at math.MaxInt64 if the final interest exceeds int64). For IT portal / TRACES filings that
-// truncate the principal down to the nearest multiple of ₹100 per Income-tax Rules, 1962
-// Rule 119A(c), use CalculateTDS201InterestRule119A.
-func CalculateTDS201Interest(taxAmount Money, deductionDate, dueDate, paymentDate time.Time) (months int, interest Money) {
-	taxPaise := taxAmount.Paise()
+func calculateTDS201Interest(taxPaise, principalPaise int64, deductionDate, dueDate, paymentDate time.Time) (months int, interest Money) {
 	if taxPaise <= 0 || deductionDate.IsZero() || dueDate.IsZero() || paymentDate.IsZero() {
 		return 0, NewMoney(0)
 	}
@@ -132,15 +123,30 @@ func CalculateTDS201Interest(taxAmount Money, deductionDate, dueDate, paymentDat
 
 	months = (pay.Year()-ded.Year())*12 + int(pay.Month()-ded.Month()) + 1
 	const denom int64 = 10_000
-	return months, NewMoney(mulMulDivHalfUpSat(taxPaise, TDS201LateDepositMonthlyRateBps, int64(months), denom))
+	return months, NewMoney(mulMulDivHalfUpSat(principalPaise, TDS201LateDepositMonthlyRateBps, int64(months), denom))
+}
+
+// CalculateTDS201Interest computes statutory late-deposit interest under Section 201(1A)(ii)
+// of the Income Tax Act, 1961 at 1.50% per calendar month or part of a calendar month counted
+// from deductionDate through paymentDate (Rule 119A(b)). Returns (0, 0) when paid on or before dueDate.
+//
+// Computes interest on exact paise of taxAmount with overflow-safe 128-bit arithmetic (saturating
+// at math.MaxInt64 if the final interest exceeds int64). For IT portal / TRACES filings that
+// truncate the principal down to the nearest multiple of ₹100 per Income-tax Rules, 1962
+// Rule 119A(c), use CalculateTDS201InterestRule119A.
+func CalculateTDS201Interest(taxAmount Money, deductionDate, dueDate, paymentDate time.Time) (months int, interest Money) {
+	p := taxAmount.Paise()
+	return calculateTDS201Interest(p, p, deductionDate, dueDate, paymentDate)
 }
 
 // CalculateTDS201InterestRule119A computes statutory Section 201(1A)(ii) late-deposit interest
 // applying Income-tax Rules, 1962 Rule 119A(c): any fraction of ₹100 in taxAmount is ignored
 // (principal is truncated down to the nearest multiple of ₹100 = 10,000 paise) prior to applying
-// 1.50% per calendar month or part of a month (Rule 119A(b)).
+// 1.50% per calendar month or part of a month (Rule 119A(b)). When a positive taxAmount is deposited
+// late but truncates to ₹0 (< ₹100), interest is zero while months still reflects the late calendar months.
 func CalculateTDS201InterestRule119A(taxAmount Money, deductionDate, dueDate, paymentDate time.Time) (months int, interest Money) {
 	const hundredRupeesPaise int64 = 10_000
-	truncated := (taxAmount.Paise() / hundredRupeesPaise) * hundredRupeesPaise
-	return CalculateTDS201Interest(NewMoney(truncated), deductionDate, dueDate, paymentDate)
+	p := taxAmount.Paise()
+	truncated := (p / hundredRupeesPaise) * hundredRupeesPaise
+	return calculateTDS201Interest(p, truncated, deductionDate, dueDate, paymentDate)
 }

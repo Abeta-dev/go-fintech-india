@@ -297,9 +297,9 @@ func TestCalculateTDS201InterestRule119A(t *testing.T) {
 	}{
 		{"₹15,480 truncates to ₹15,400 -> 1.5% = ₹231", NewMoneyFromRupees(15_480), 1, 23_100},
 		{"₹333.33 truncates to ₹300 -> 1.5% = ₹4.50", NewMoney(33_333), 1, 450},
-		{"₹99.99 truncates to ₹0 -> zero interest", NewMoney(9_999), 0, 0},
-		{"zero tax -> zero interest", NewMoney(0), 0, 0},
-		{"negative tax -> zero interest", NewMoney(-50_000), 0, 0},
+		{"₹99.99 truncates to ₹0 -> 1 late month, zero interest", NewMoney(9_999), 1, 0},
+		{"zero tax -> zero months and zero interest", NewMoney(0), 0, 0},
+		{"negative tax -> zero months and zero interest", NewMoney(-50_000), 0, 0},
 	}
 
 	for _, tc := range tests {
@@ -310,5 +310,14 @@ func TestCalculateTDS201InterestRule119A(t *testing.T) {
 					tc.tax, months, interest.Paise(), tc.wantMonths, tc.wantPaise)
 			}
 		})
+	}
+
+	// Paid on time: even positive tax below ₹100 yields 0 months and 0 interest.
+	if m, interest := CalculateTDS201InterestRule119A(NewMoney(9_999), ded, due, due); m != 0 || !interest.IsZero() {
+		t.Errorf("on-time Rule119A(₹99.99) = (%d, %s), want (0, 0.00)", m, interest)
+	}
+	// Multi-month late deposit below ₹100 preserves accurate late month count while interest stays 0.
+	if m, interest := CalculateTDS201InterestRule119A(NewMoney(9_999), ded, due, time.Date(2026, time.July, 1, 0, 0, 0, 0, time.UTC)); m != 3 || !interest.IsZero() {
+		t.Errorf("3-month late Rule119A(₹99.99) = (%d, %s), want (3, 0.00)", m, interest)
 	}
 }

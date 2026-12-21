@@ -63,6 +63,8 @@ var goldenErrors = map[string]error{
 	"ErrUnsupportedTDSSection":    ErrUnsupportedTDSSection,
 	"ErrAmbiguousTDSSection":      ErrAmbiguousTDSSection,
 	"ErrDeducteeKindRequired":     ErrDeducteeKindRequired,
+	"ErrConflictingDeducteeKind":  ErrConflictingDeducteeKind,
+	"ErrInvalidDate":              ErrInvalidDate,
 	"ErrUnknownTDSPaymentSection": ErrUnknownTDSPaymentSection,
 	"ErrUnknownDeducteeKind":      ErrUnknownDeducteeKind,
 }

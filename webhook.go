@@ -51,7 +51,8 @@ func ValidateRazorpayWebhook(payload []byte, signature, secret string) error {
 // VerifyCashfreeWebhook verifies an incoming webhook payload from Cashfree.
 // Cashfree signs webhooks with HMAC-SHA256 over (timestamp + string(payload)).
 // The timestamp parameter is provided in the x-webhook-timestamp header.
-// If tolerance > 0, the timestamp is verified against time.Now() to prevent replay attacks.
+// tolerance must be strictly positive; timestamps drifting beyond tolerance from time.Now()
+// are rejected to prevent replay attacks.
 // Both second and millisecond epoch timestamps are supported.
 // Signatures can be base64-encoded or hex-encoded depending on API version.
 func VerifyCashfreeWebhook(payload []byte, signature, timestamp, secret string, tolerance time.Duration) bool {
@@ -59,32 +60,27 @@ func VerifyCashfreeWebhook(payload []byte, signature, timestamp, secret string, 
 }
 
 // ValidateCashfreeWebhook cryptographically validates a Cashfree webhook payload with replay defense.
-// Returns nil if valid, ErrMalformedWebhook on bad parameters or timestamp format,
-// ErrExpiredWebhook if timestamp drifts beyond tolerance, or ErrInvalidSignature on signature mismatch.
+// Returns nil if valid, ErrMalformedWebhook on empty parameters, non-positive tolerance, or bad
+// timestamp format, ErrExpiredWebhook if timestamp drifts beyond tolerance, or ErrInvalidSignature
+// on signature mismatch.
 func ValidateCashfreeWebhook(payload []byte, signature, timestamp, secret string, tolerance time.Duration) error {
-	if len(payload) == 0 || signature == "" || timestamp == "" || secret == "" {
+	if len(payload) == 0 || signature == "" || timestamp == "" || secret == "" || tolerance <= 0 {
 		return ErrMalformedWebhook
 	}
 
-	// Verify timestamp freshness if tolerance is positive
-	if tolerance > 0 {
-		tsSec, err := strconv.ParseInt(timestamp, 10, 64)
-		if err != nil {
-			return ErrMalformedWebhook
-		}
-		var t time.Time
-		if tsSec > 100_000_000_000 {
-			t = time.UnixMilli(tsSec)
-		} else {
-			t = time.Unix(tsSec, 0)
-		}
-		diff := time.Since(t)
-		if diff < 0 {
-			diff = -diff
-		}
-		if diff > tolerance {
-			return ErrExpiredWebhook
-		}
+	tsSec, err := strconv.ParseInt(timestamp, 10, 64)
+	if err != nil {
+		return ErrMalformedWebhook
+	}
+	var t time.Time
+	if tsSec > 100_000_000_000 {
+		t = time.UnixMilli(tsSec)
+	} else {
+		t = time.Unix(tsSec, 0)
+	}
+	now := time.Now()
+	if now.Sub(t) > tolerance || t.Sub(now) > tolerance {
+		return ErrExpiredWebhook
 	}
 
 	// Compute HMAC-SHA256(timestamp + payload)

@@ -94,6 +94,19 @@ func TestFYFromDate(t *testing.T) {
 	if curr.Year < 2020 {
 		t.Errorf("unexpected CurrentFY: %v", curr)
 	}
+
+	// FYFromDateIST: 2026-03-31 18:29:59 UTC (23:59:59 IST) -> FY 2025-26; 18:30:00 UTC (Apr 1 00:00:00 IST) -> FY 2026-27
+	if got := FYFromDateIST(time.Date(2026, time.March, 31, 18, 29, 59, 0, time.UTC)); got.Year != 2025 {
+		t.Errorf("FYFromDateIST(2026-03-31 18:29:59 UTC) = %d, want 2025", got.Year)
+	}
+	if got := FYFromDateIST(time.Date(2026, time.March, 31, 18, 30, 0, 0, time.UTC)); got.Year != 2026 {
+		t.Errorf("FYFromDateIST(2026-03-31 18:30:00 UTC) = %d, want 2026", got.Year)
+	}
+	if allocs := testing.AllocsPerRun(1000, func() {
+		_ = FYFromDateIST(time.Date(2026, time.March, 31, 18, 30, 0, 0, time.UTC))
+	}); allocs != 0 {
+		t.Errorf("FYFromDateIST allocated %.2f allocs/op, want 0", allocs)
+	}
 }
 
 func TestParseFY(t *testing.T) {

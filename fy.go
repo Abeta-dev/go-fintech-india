@@ -71,7 +71,8 @@ func Quarter(t time.Time) int {
 	}
 }
 
-// FYFromDate computes the Indian Financial Year for the given time.
+// FYFromDate computes the Indian Financial Year for the given time in its own timezone.
+// For UTC server timestamps that must align with India's midnight April 1 boundary, use FYFromDateIST.
 func FYFromDate(t time.Time) FinancialYear {
 	year := t.Year()
 	if t.Month() < time.April {
@@ -80,9 +81,15 @@ func FYFromDate(t time.Time) FinancialYear {
 	return FinancialYear{Year: year}
 }
 
-// CurrentFY returns the current Indian Financial Year based on system time.
+// FYFromDateIST computes the Indian Financial Year for the given instant evaluated in
+// India Standard Time (IST, UTC+05:30) with zero heap allocations.
+func FYFromDateIST(t time.Time) FinancialYear {
+	return FYFromDate(t.In(istLocation))
+}
+
+// CurrentFY returns the current Indian Financial Year evaluated in India Standard Time (IST, UTC+05:30).
 func CurrentFY() FinancialYear {
-	return FYFromDate(time.Now())
+	return FYFromDateIST(time.Now())
 }
 
 // ParseFY parses a financial year string into a FinancialYear.

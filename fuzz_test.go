@@ -167,6 +167,7 @@ func FuzzValidateUPI(f *testing.F) {
 			Currency:     "INR",
 			Note:         s,
 			RefID:        s,
+			URL:          s,
 		}
 		_, _ = GenerateUPIURI(params)
 	})
@@ -555,6 +556,12 @@ func FuzzTDSPaymentCode(f *testing.F) {
 				if !strings.HasPrefix(res.PaymentCode, "393(1)-") || len(res.ChallanCode) != 4 || !strings.HasSuffix(res.PaymentCode, "-"+res.ChallanCode) {
 					t.Fatalf("invalid 2025 payment/challan code: %+v", res)
 				}
+			}
+		}
+
+		if resIST, err := TDSPaymentCodeIST(section, DeducteeKind(kind), asOf); err == nil {
+			if resIST.Act != ActiveTaxActIST(asOf) {
+				t.Fatalf("IST Act mismatch: got %q want %q", resIST.Act, ActiveTaxActIST(asOf))
 			}
 		}
 

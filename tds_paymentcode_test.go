@@ -27,8 +27,14 @@ func TestTDSPaymentCode(t *testing.T) {
 		{"194c", DeducteeKindOther, "194C", DeducteeKindOther, "393(1)-1024", "1024", "194C of the 1961 Act"},
 		{"194-C", DeducteeKindIndividualHUF, "194C", DeducteeKindIndividualHUF, "393(1)-1023", "1023", "194C of the 1961 Act"},
 		{string(TDSSection194CIndividual), DeducteeKindUnspecified, "194C", DeducteeKindIndividualHUF, "393(1)-1023", "1023", "194C of the 1961 Act"},
+		{string(TDSSection194CIndividual), DeducteeKindIndividualHUF, "194C", DeducteeKindIndividualHUF, "393(1)-1023", "1023", "194C of the 1961 Act"},
 		{string(TDSSection194COther), DeducteeKindUnspecified, "194C", DeducteeKindOther, "393(1)-1024", "1024", "194C of the 1961 Act"},
+		{string(TDSSection194COther), DeducteeKindOther, "194C", DeducteeKindOther, "393(1)-1024", "1024", "194C of the 1961 Act"},
 		{"194A(BANK_SENIOR)", DeducteeKindUnspecified, "194A(BANK_SENIOR)", DeducteeKindUnspecified, "393(1)-1020", "1020", "194A(BANK_SENIOR) of the 1961 Act"},
+		{"194A(BANK-SENIOR)", DeducteeKindUnspecified, "194A(BANK_SENIOR)", DeducteeKindUnspecified, "393(1)-1020", "1020", "194A(BANK_SENIOR) of the 1961 Act"},
+		{"194-A(BANK-SENIOR)", DeducteeKindUnspecified, "194A(BANK_SENIOR)", DeducteeKindUnspecified, "393(1)-1020", "1020", "194A(BANK_SENIOR) of the 1961 Act"},
+		{"194A(BANK SENIOR)", DeducteeKindUnspecified, "194A(BANK_SENIOR)", DeducteeKindUnspecified, "393(1)-1020", "1020", "194A(BANK_SENIOR) of the 1961 Act"},
+		{"194A-BANK-SENIOR", DeducteeKindUnspecified, "194A(BANK_SENIOR)", DeducteeKindUnspecified, "393(1)-1020", "1020", "194A(BANK_SENIOR) of the 1961 Act"},
 		{"194A_BANK_SENIOR", DeducteeKindIndividualHUF, "194A(BANK_SENIOR)", DeducteeKindIndividualHUF, "393(1)-1020", "1020", "194A(BANK_SENIOR) of the 1961 Act"},
 		{"194A(BANK)", DeducteeKindUnspecified, "194A(BANK)", DeducteeKindUnspecified, "393(1)-1021", "1021", "194A(BANK) of the 1961 Act"},
 		{"194A_BANK", DeducteeKindOther, "194A(BANK)", DeducteeKindOther, "393(1)-1021", "1021", "194A(BANK) of the 1961 Act"},
@@ -84,8 +90,24 @@ func TestTDSPaymentCode(t *testing.T) {
 		}
 	}
 
-	if z, err := TDSPaymentCode("194C", DeducteeKindOther, time.Time{}); err != nil || z.Act != TaxAct1961 || z.PaymentCode != "" {
-		t.Errorf("zero time must deterministically resolve to TaxAct1961, got %+v %v", z, err)
+	// FI-02: Zero asOf must fail closed with ErrInvalidDate.
+	if _, err := TDSPaymentCode("194C", DeducteeKindOther, time.Time{}); !errors.Is(err, ErrInvalidDate) {
+		t.Errorf("TDSPaymentCode with zero time err = %v, want ErrInvalidDate", err)
+	}
+	if _, err := TDSPaymentCodeIST("194C", DeducteeKindOther, time.Time{}); !errors.Is(err, ErrInvalidDate) {
+		t.Errorf("TDSPaymentCodeIST with zero time err = %v, want ErrInvalidDate", err)
+	}
+
+	// IST boundary: 2026-03-31 18:29:59 UTC (23:59:59 IST) -> ITA 1961; 2026-03-31 18:30:00 UTC (00:00:00 Apr 1 IST) -> ITA 2025.
+	utcBeforeISTCutoff := time.Date(2026, time.March, 31, 18, 29, 59, 0, time.UTC)
+	utcAtISTCutoff := time.Date(2026, time.March, 31, 18, 30, 0, 0, time.UTC)
+	preIST, err := TDSPaymentCodeIST("194C", DeducteeKindIndividualHUF, utcBeforeISTCutoff)
+	if err != nil || preIST.Act != TaxAct1961 || preIST.PaymentCode != "" {
+		t.Errorf("TDSPaymentCodeIST(2026-03-31 18:29:59 UTC) = %+v, %v; want TaxAct1961", preIST, err)
+	}
+	postIST, err := TDSPaymentCodeIST("194C", DeducteeKindIndividualHUF, utcAtISTCutoff)
+	if err != nil || postIST.Act != TaxAct2025 || postIST.PaymentCode != "393(1)-1023" {
+		t.Errorf("TDSPaymentCodeIST(2026-03-31 18:30:00 UTC) = %+v, %v; want TaxAct2025 393(1)-1023", postIST, err)
 	}
 
 	errCases := []struct {
@@ -94,7 +116,7 @@ func TestTDSPaymentCode(t *testing.T) {
 		want    error
 	}{
 		{"", DeducteeKindOther, ErrUnknownTDSPaymentSection},
-		{"   \t\n\r\f\v---  ", DeducteeKindOther, ErrUnknownTDSPaymentSection},
+		{"   \t\n\r\f\v---___  ", DeducteeKindOther, ErrUnknownTDSPaymentSection},
 		{"195", DeducteeKindOther, ErrUnknownTDSPaymentSection},
 		{strings.Repeat("194C", 16), DeducteeKindOther, ErrUnknownTDSPaymentSection},
 		{"194C", DeducteeKind("PVT"), ErrUnknownDeducteeKind},
@@ -105,6 +127,10 @@ func TestTDSPaymentCode(t *testing.T) {
 		{"194I", DeducteeKindOther, ErrAmbiguousTDSSection},
 		{"194J", DeducteeKindOther, ErrAmbiguousTDSSection},
 		{"194C", DeducteeKindUnspecified, ErrDeducteeKindRequired},
+		{string(TDSSection194CIndividual), DeducteeKindOther, ErrConflictingDeducteeKind},
+		{string(TDSSection194COther), DeducteeKindIndividualHUF, ErrConflictingDeducteeKind},
+		{"194C-IND", DeducteeKindOther, ErrConflictingDeducteeKind},
+		{"194C-OTH", DeducteeKindIndividualHUF, ErrConflictingDeducteeKind},
 	}
 	for _, tc := range errCases {
 		for _, asOf := range []time.Time{before, after} {
@@ -235,11 +261,15 @@ func TestTDSPaymentCodeZeroAllocs(t *testing.T) {
 		fn   func()
 	}{
 		{"ITA2025_194C", func() { _, _ = TDSPaymentCode("194C", DeducteeKindIndividualHUF, after) }},
+		{"ITA2025_194C_IST", func() { _, _ = TDSPaymentCodeIST("194C", DeducteeKindIndividualHUF, after) }},
+		{"ITA2025_Normalized_194A_BankSenior_Hyphen", func() { _, _ = TDSPaymentCode("194A(BANK-SENIOR)", DeducteeKindUnspecified, after) }},
 		{"ITA2025_Normalized_194A_Other", func() { _, _ = TDSPaymentCode(" 194-A (OTHER) ", DeducteeKindUnspecified, after) }},
 		{"ITA2025_Alias_194J_PROF", func() { _, _ = TDSPaymentCode("194J_PROF", DeducteeKindUnspecified, after) }},
 		{"ITA1961_194C", func() { _, _ = TDSPaymentCode("194C", DeducteeKindOther, before) }},
 		{"ITA1961_194Ia", func() { _, _ = TDSPaymentCode("194-I(a)", DeducteeKindUnspecified, before) }},
 		{"ErrAmbiguous_194A", func() { _, _ = TDSPaymentCode("194A", DeducteeKindUnspecified, after) }},
+		{"ErrConflicting_194C_IND", func() { _, _ = TDSPaymentCode("194C_IND", DeducteeKindOther, after) }},
+		{"ErrInvalidDate", func() { _, _ = TDSPaymentCode("194C", DeducteeKindOther, time.Time{}) }},
 		{"ErrUnknownSection", func() { _, _ = TDSPaymentCode("195", DeducteeKindOther, after) }},
 		{"ErrUnknownSection_Long", func() { _, _ = TDSPaymentCode(longBad, DeducteeKindOther, after) }},
 		{"ErrUnknownKind", func() { _, _ = TDSPaymentCode("194R", DeducteeKind("BOGUS"), after) }},

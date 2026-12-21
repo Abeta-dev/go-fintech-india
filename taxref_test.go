@@ -34,6 +34,30 @@ func TestActiveTaxAct(t *testing.T) {
 			}
 		})
 	}
+
+	istTests := []struct {
+		name string
+		asOf time.Time
+		want TaxActVersion
+	}{
+		{"2026-03-31 18:29:59 UTC is 23:59:59 IST -> ITA 1961", time.Date(2026, time.March, 31, 18, 29, 59, 0, time.UTC), TaxAct1961},
+		{"2026-03-31 18:30:00 UTC is Apr 1 00:00:00 IST -> ITA 2025", time.Date(2026, time.March, 31, 18, 30, 0, 0, time.UTC), TaxAct2025},
+		{"2026-03-31 23:59:59 UTC is Apr 1 05:29:59 IST -> ITA 2025", time.Date(2026, time.March, 31, 23, 59, 59, 0, time.UTC), TaxAct2025},
+		{"2026-03-31 23:59:59 IST -> ITA 1961", time.Date(2026, time.March, 31, 23, 59, 59, 0, ist), TaxAct1961},
+		{"2026-04-01 00:00:00 IST -> ITA 2025", time.Date(2026, time.April, 1, 0, 0, 0, 0, ist), TaxAct2025},
+	}
+	for _, tt := range istTests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ActiveTaxActIST(tt.asOf); got != tt.want {
+				t.Errorf("ActiveTaxActIST(%v) = %q, want %q", tt.asOf, got, tt.want)
+			}
+		})
+	}
+	if allocs := testing.AllocsPerRun(1000, func() {
+		_ = ActiveTaxActIST(time.Date(2026, time.March, 31, 18, 30, 0, 0, time.UTC))
+	}); allocs != 0 {
+		t.Errorf("ActiveTaxActIST allocated %.2f allocs/op, want 0", allocs)
+	}
 }
 
 func TestResolveTaxReferenceAllKeys(t *testing.T) {

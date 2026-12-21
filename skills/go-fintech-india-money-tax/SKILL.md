@@ -66,9 +66,9 @@ tds, err := fintech.CalculateTDS(
 // FY-aware threshold evaluation (194J ₹50k FY25+, 194I ₹50k/mo FY25+, 194R ₹20k, 194Q excess-only >₹50L, 194O Ind/HUF ₹5L):
 fy26 := fintech.FinancialYear{Year: 2026}
 rule, err := fintech.TDSThreshold(fintech.TDSSection194RBenefit, fy26) // Code: "393(1)-1033"
-// Zero-alloc date-aware payment code (never hand-code 393(1)-xxxx; derive kind from PAN via DeducteeKindFromPAN):
+// Zero-alloc date-aware payment code (never hand-code 393(1)-xxxx; derive kind from PAN via DeducteeKindFromPAN; use TDSPaymentCodeIST for UTC server timestamps):
 kind, err := fintech.DeducteeKindFromPAN("ABCPE1234F") // DeducteeKindIndividualHUF
-res, err := fintech.TDSPaymentCode("194C", kind, time.Now()) // res.PaymentCode, res.ChallanCode, res.Citation
+res, err := fintech.TDSPaymentCode("194C", kind, time.Now()) // res.PaymentCode, res.ChallanCode, res.Citation (zero time fails closed with ErrInvalidDate; conflicting 194C_IND/194C_OTH kind fails closed with ErrConflictingDeducteeKind)
 withThreshold, err := fintech.CalculateTDSWithThreshold(
 	fintech.NewMoneyFromRupees(25000),
 	fintech.NewMoney(0),
@@ -120,6 +120,6 @@ bucketTotal := report.BucketAmount(fintech.Bucket31To60)
 
 ## 6. ITA 1961 ↔ ITA 2025 Concordance, Section 80G/133 Donations & Cash Runway (`taxref.go`, `donation80g.go`, `runway.go`)
 
-- **Statutory Concordance (`taxref.go`, `0 allocs/op`)**: Use `fintech.ActiveTaxAct(asOf)`, `fintech.ResolveTaxReference(key, asOf)`, and `fintech.ListTaxReferences()` to resolve 16 direct-tax sections and forms (including `TaxRefTDS194A`) across the 1 April 2026 transition (`TaxAct1961` vs `TaxAct2025`, e.g., `Section 393 (194C of the 1961 Act)`, `Section 133 (80G of the 1961 Act)`, `Form 140 (Form 26Q)`, `Form 114 (Form 10BE)`).
+- **Statutory Concordance (`taxref.go`, `0 allocs/op`)**: Use `fintech.ActiveTaxAct(asOf)`, `fintech.ActiveTaxActIST(asOf)`, `fintech.ResolveTaxReference(key, asOf)`, and `fintech.ListTaxReferences()` to resolve 16 direct-tax sections and forms (including `TaxRefTDS194A`) across the 1 April 2026 transition (`TaxAct1961` vs `TaxAct2025`, e.g., `Section 393 (194C of the 1961 Act)`, `Section 133 (80G of the 1961 Act)`, `Form 140 (Form 26Q)`, `Form 114 (Form 10BE)`).
 - **Section 80G / Section 133 Donation Cap (`donation80g.go`, `0 allocs/op`)**: Use `fintech.IsCashDonationOver80GCap(mode, amount)` and `fintech.EvaluateDonation80G(in)` to enforce the `CashDonation80GLimit` (₹2,000.00 / `200,000` paise) statutory cash ceiling, validate optional donor PAN via `ValidatePAN`, compute overflow-safe 50%/100% deductions, and resolve date-aware certificate/statement form labels (`Form 10BE` vs `Form 114`, `Form 10BD` vs `Form 113`).
 - **Treasury Cash Runway & Cashflow Projections (`runway.go`)**: Use `fintech.CalculateCashRunway(in)` (exact `int64` paise burn, `RunwayMonthsHundredths` + `RunwayMonths()`, 30-day banking-month `RunwayDays`, UTC `DepletionDate`, `SelfSustaining`) and `fintech.ProjectCashflow(in)` (1–10 year Indian `FinancialYear` revenue/cost/surplus/fixed-cost-ratio bps compounding with overflow guards).

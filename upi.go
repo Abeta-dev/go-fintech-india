@@ -23,6 +23,8 @@ var (
 	ErrInvalidUPICRLF = errors.New("upi: parameter contains illegal CRLF characters")
 	// ErrInvalidUPIAmount indicates the payment amount string is invalid.
 	ErrInvalidUPIAmount = errors.New("upi: invalid amount, must be positive decimal with up to 2 decimal places")
+	// ErrInvalidUPIURL indicates the optional 'url' parameter is not a valid http:// or https:// URL.
+	ErrInvalidUPIURL = errors.New("upi: invalid reference url, must use http or https scheme with a valid host")
 )
 
 // knownPSPHandles contains widely used Indian Payment Service Provider (PSP) UPI handles.
@@ -195,24 +197,41 @@ func isValidUPIAmount(s string) bool {
 	return true
 }
 
+func hasUPICRLF(params UPIParams) bool {
+	return strings.ContainsAny(params.PayeeAddress, "\r\n") ||
+		strings.ContainsAny(params.PayeeName, "\r\n") ||
+		strings.ContainsAny(params.Amount, "\r\n") ||
+		strings.ContainsAny(params.Currency, "\r\n") ||
+		strings.ContainsAny(params.Note, "\r\n") ||
+		strings.ContainsAny(params.RefID, "\r\n") ||
+		strings.ContainsAny(params.MerchantCode, "\r\n") ||
+		strings.ContainsAny(params.URL, "\r\n")
+}
+
+func isValidUPIReferenceURL(raw string) bool {
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return false
+	}
+	return parsed.Host != ""
+}
+
 // GenerateUPIURI constructs a compliant UPI Intent / QR URI ("upi://pay?...").
 // Enforces:
 // - Valid payee address (pa)
 // - CRLF sanitization across all fields
 // - Safe URL query escaping
 // - Strict positive decimal amount format (^\d+(\.\d{1,2})?$, finite) if provided
+// - Strict http:// or https:// reference URL scheme with a non-empty host if url is provided
 // - Default currency "INR"
 func GenerateUPIURI(params UPIParams) (string, error) {
 	// CRLF injection check
-	fields := []string{
-		params.PayeeAddress, params.PayeeName, params.Amount,
-		params.Currency, params.Note, params.RefID,
-		params.MerchantCode, params.URL,
-	}
-	for _, f := range fields {
-		if strings.ContainsAny(f, "\r\n") {
-			return "", ErrInvalidUPICRLF
-		}
+	if hasUPICRLF(params) {
+		return "", ErrInvalidUPICRLF
 	}
 
 	// Mandatory payee address
@@ -223,6 +242,11 @@ func GenerateUPIURI(params UPIParams) (string, error) {
 	// Amount validation if present
 	if params.Amount != "" && !isValidUPIAmount(params.Amount) {
 		return "", ErrInvalidUPIAmount
+	}
+
+	// Reference URL scheme validation if present
+	if params.URL != "" && !isValidUPIReferenceURL(params.URL) {
+		return "", ErrInvalidUPIURL
 	}
 
 	curr := params.Currency
@@ -255,33 +279,34 @@ func GenerateUPIURI(params UPIParams) (string, error) {
 	return "upi://pay?" + q.Encode(), nil
 }
 
-// ParseUPIURI parses a UPI Intent / QR URI ("upi://pay?...") into UPIParams.
+// ParseUPIURI parses and validates a UPI Intent / QR URI ("upi://pay?...") into UPIParams.
+// Rejects unexpected path segments (e.g. "upi://pay/evil?..."), embedded userinfo, malformed
+// query encodings, percent-encoded CR/LF in any decoded parameter, invalid 'am' amounts,
+// and non-http/https 'url' schemes (such as javascript: or data:).
 func ParseUPIURI(uriStr string) (UPIParams, error) {
 	u, err := url.Parse(uriStr)
 	if err != nil {
 		return UPIParams{}, err
 	}
 
-	if u.Scheme != "upi" {
+	if u.Scheme != "upi" || u.User != nil {
 		return UPIParams{}, ErrInvalidUPIScheme
 	}
-	// Host or path should be "pay" (handling both "upi://pay?..." and "upi://pay/?...")
-	host := strings.TrimPrefix(u.Host, "/")
-	if host == "" {
-		host = strings.TrimPrefix(u.Path, "/")
-	}
-	if host != "pay" {
+	// Accept only "upi://pay?...", "upi://pay/?...", "upi:///pay?...", or "upi:///pay/?..."
+	// and reject unexpected path segments such as "upi://pay/evil?...".
+	validAuthority := (u.Host == "pay" && (u.Path == "" || u.Path == "/")) ||
+		(u.Host == "" && (u.Path == "/pay" || u.Path == "/pay/"))
+	if !validAuthority {
 		return UPIParams{}, ErrInvalidUPIScheme
 	}
 
-	q := u.Query()
+	q, err := url.ParseQuery(u.RawQuery)
+	if err != nil {
+		return UPIParams{}, err
+	}
 	pa := q.Get("pa")
 	if pa == "" {
 		return UPIParams{}, ErrInvalidUPIMissingPayee
-	}
-
-	if err := ValidateUPI(pa); err != nil {
-		return UPIParams{}, err
 	}
 
 	params := UPIParams{
@@ -293,6 +318,22 @@ func ParseUPIURI(uriStr string) (UPIParams, error) {
 		RefID:        q.Get("tr"),
 		MerchantCode: q.Get("mc"),
 		URL:          q.Get("url"),
+	}
+
+	if hasUPICRLF(params) {
+		return UPIParams{}, ErrInvalidUPICRLF
+	}
+
+	if err := ValidateUPI(params.PayeeAddress); err != nil {
+		return UPIParams{}, err
+	}
+
+	if params.Amount != "" && !isValidUPIAmount(params.Amount) {
+		return UPIParams{}, ErrInvalidUPIAmount
+	}
+
+	if params.URL != "" && !isValidUPIReferenceURL(params.URL) {
+		return UPIParams{}, ErrInvalidUPIURL
 	}
 
 	if params.Currency == "" {

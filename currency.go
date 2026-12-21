@@ -207,14 +207,16 @@ func stripCurrencyAndSigns(raw string) (cleaned string, isNeg bool, err error) {
 		return "", false, errors.New("fintechin: empty amount string")
 	}
 
-	// Check for accounting parentheses e.g. "(1,234.50)"
+	hasSign := false
+	// Check for accounting parentheses e.g. "(1,234.50)".
+	// Parentheses already specify a negative sign, so reject any inner '+' or '-'.
 	if strings.HasPrefix(s, "(") && strings.HasSuffix(s, ")") {
 		isNeg = true
+		hasSign = true
 		s = strings.TrimSpace(s[1 : len(s)-1])
 	}
 
 	cleaned = s
-	hasSign := false
 	hasCurrency := false
 	for {
 		trimmed := strings.TrimSpace(cleaned)
