@@ -320,10 +320,11 @@ func calculateTDS24QInternal(in TDS24QInput, enforce206AA bool) TDS24QEstimate {
 	annualTaxPaise := taxPlusSurchargePaise + cessPaise
 
 	section206AAApplied := false
-	if enforce206AA && slabTaxPaise > 0 && ValidatePAN(strings.TrimSpace(in.PAN)) != nil {
+	if enforce206AA && taxAfterRebatePaise > 0 && ValidatePAN(strings.TrimSpace(in.PAN)) != nil {
 		floor206AAPaise := mulDivBpsHalfUp(taxablePaise, Section206AARateBps)
 		if floor206AAPaise > annualTaxPaise {
 			annualTaxPaise = floor206AAPaise
+			cessPaise = 0
 			section206AAApplied = true
 		}
 	}
@@ -354,7 +355,9 @@ func calculateTDS24QInternal(in TDS24QInput, enforce206AA bool) TDS24QEstimate {
 // CalculateTDS24Q computes Section 192 / Form 24Q annualized and monthly salary TDS
 // across New (Section 115BAC) and Old Tax Regimes, supporting age brackets, one-time
 // bonuses (added once, never annualized x12), surcharge with exact marginal relief,
-// YTD gross/tax projection, and Section 206AA 20% floor when PAN is empty or invalid.
+// YTD gross/tax projection, and the Section 206AA 20% floor when PAN is empty or invalid
+// and tax is deductible after Section 87A rebate (TaxAfterRebate > 0; per CBDT Section 192
+// guidance, no Health & Education Cess is added on top of the flat 20% Section 206AA rate).
 func CalculateTDS24Q(in TDS24QInput) TDS24QEstimate {
 	return calculateTDS24QInternal(in, true)
 }

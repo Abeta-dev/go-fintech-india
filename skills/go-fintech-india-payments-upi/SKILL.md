@@ -25,7 +25,7 @@ if !fintech.IsKnownPSPHandle(handle) {
 
 ## 2. NPCI `upi://pay` Deep-Link Generation & Parsing (`upi.go`)
 
-Generate QR-ready and intent-ready `upi://pay` URIs compliant with the NPCI UPI Linking Specification (with CRLF injection guards and query escaping):
+Generate QR-ready and intent-ready `upi://pay` URIs compliant with the NPCI UPI Linking Specification (with CRLF injection guards, strict positive decimal `am`, `http://`/`https://`-only `url` validation via `ErrInvalidUPIURL`, path-segment validation, and query escaping across both `GenerateUPIURI` and `ParseUPIURI`):
 
 ```go
 uri, err := fintech.GenerateUPIURI(fintech.UPIParams{
@@ -61,7 +61,7 @@ err := fintech.ValidateCashfreeWebhook(
 	r.Header.Get("x-webhook-signature"),
 	r.Header.Get("x-webhook-timestamp"),
 	webhookSecret,
-	5*time.Minute, // replay tolerance window
+	5*time.Minute, // replay tolerance window (must be > 0; <= 0 fails closed with ErrMalformedWebhook)
 )
 ```
 

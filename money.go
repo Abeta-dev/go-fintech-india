@@ -31,8 +31,51 @@ func NewMoneyFromRupees(rupees int64) Money {
 
 // NewMoneyFromFloat creates a new Money value from a float amount in rupees,
 // rounding to the nearest paisa (half away from zero).
+// Non-finite NaN returns zero Money; values outside the signed int64 paise range
+// saturate deterministically at math.MinInt64 or math.MaxInt64 instead of causing
+// undefined float-to-int64 conversion behavior. For untrusted numeric inputs that
+// must fail closed on non-finite or out-of-range values, prefer ParseINR or
+// Money.UnmarshalJSON.
 func NewMoneyFromFloat(amount float64) Money {
-	return Money{paise: int64(math.Round(amount * 100.0))}
+	if math.IsNaN(amount) {
+		return Money{}
+	}
+	scaled := math.Round(amount * 100.0)
+	if scaled >= float64(math.MaxInt64) {
+		return Money{paise: math.MaxInt64}
+	}
+	if scaled <= float64(math.MinInt64) {
+		return Money{paise: math.MinInt64}
+	}
+	return Money{paise: int64(scaled)}
+}
+
+// moneyFromFloat converts a finite float64 rupee amount into exact int64 paise,
+// failing closed on NaN, ±Inf, or any value whose rounded paise would fall outside
+// [math.MinInt64, math.MaxInt64] (noting float64(math.MaxInt64) rounds up to 2^63).
+func moneyFromFloat(f float64) (Money, error) {
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		return Money{}, errors.New("fintechin: non-finite float cannot be converted to Money")
+	}
+	scaled := math.Round(f * 100.0)
+	if scaled < float64(math.MinInt64) || scaled >= float64(math.MaxInt64) {
+		return Money{}, fmt.Errorf("fintechin: float amount %g overflows int64 paise", f)
+	}
+	return Money{paise: int64(scaled)}, nil
+}
+
+// parseJSONRupees parses a JSON numeric rupee token without silent float-to-int64 UB.
+// Plain decimal tokens (without exponent) are parsed via exact integer decimal arithmetic
+// in ParseINR; scientific-notation tokens fall back to overflow-checked moneyFromFloat.
+func parseJSONRupees(raw []byte) (Money, error) {
+	var f float64
+	if err := json.Unmarshal(raw, &f); err != nil {
+		return Money{}, fmt.Errorf("fintechin: invalid Money float json: %w", err)
+	}
+	if !bytes.ContainsAny(raw, "eE") {
+		return ParseINR(string(raw))
+	}
+	return moneyFromFloat(f)
 }
 
 // Paise returns the amount in paise.
@@ -255,7 +298,9 @@ func (m Money) Value() (driver.Value, error) {
 	return m.paise, nil
 }
 
-// Scan implements database/sql.Scanner, supporting int64, int32, []byte, string, float64, int.
+// Scan implements database/sql.Scanner, supporting int64, int32, int (as raw integer paise,
+// matching Value), float64 (as finite in-range rupees), and []byte / string (as decimal or
+// formatted INR rupee amounts parsed via ParseINR).
 func (m *Money) Scan(src any) error {
 	if src == nil {
 		m.paise = 0
@@ -273,7 +318,11 @@ func (m *Money) Scan(src any) error {
 		m.paise = int64(v)
 		return nil
 	case float64:
-		*m = NewMoneyFromFloat(v)
+		parsed, err := moneyFromFloat(v)
+		if err != nil {
+			return fmt.Errorf("fintechin: failed to scan Money from float64: %w", err)
+		}
+		*m = parsed
 		return nil
 	case []byte:
 		parsed, err := ParseINR(string(v))
@@ -305,7 +354,10 @@ func (m Money) MarshalJSON() ([]byte, error) {
 	})
 }
 
-// UnmarshalJSON implements json.Unmarshaler, supporting {"paise":...}, raw integer paise, float rupees, or string.
+// UnmarshalJSON implements json.Unmarshaler, supporting {"paise":...}, {"inr":...},
+// raw integer paise, decimal rupees (containing '.'), or formatted INR strings.
+// Numeric rupee tokens are parsed via exact decimal arithmetic (or overflow-checked
+// conversion for scientific notation) and fail closed on int64 paise overflow.
 func (m *Money) UnmarshalJSON(data []byte) error {
 	data = bytes.TrimSpace(data)
 	if len(data) == 0 || bytes.Equal(data, []byte("null")) {
@@ -326,9 +378,9 @@ func (m *Money) UnmarshalJSON(data []byte) error {
 			m.paise = *obj.Paise
 			return nil
 		}
-		if len(obj.INR) > 0 {
+		if rawINR := bytes.TrimSpace(obj.INR); len(rawINR) > 0 {
 			var inrStr string
-			if err := json.Unmarshal(obj.INR, &inrStr); err == nil {
+			if err := json.Unmarshal(rawINR, &inrStr); err == nil && rawINR[0] == '"' {
 				parsed, err := ParseINR(inrStr)
 				if err != nil {
 					return err
@@ -336,9 +388,12 @@ func (m *Money) UnmarshalJSON(data []byte) error {
 				*m = parsed
 				return nil
 			}
-			var inrFloat float64
-			if err := json.Unmarshal(obj.INR, &inrFloat); err == nil {
-				*m = NewMoneyFromFloat(inrFloat)
+			if rawINR[0] == '-' || (rawINR[0] >= '0' && rawINR[0] <= '9') {
+				parsed, err := parseJSONRupees(rawINR)
+				if err != nil {
+					return err
+				}
+				*m = parsed
 				return nil
 			}
 		}
@@ -359,13 +414,13 @@ func (m *Money) UnmarshalJSON(data []byte) error {
 		return nil
 	}
 
-	// 3. Raw number: float rupees (contains '.') or integer paise
+	// 3. Raw number: decimal rupees (contains '.') or integer paise
 	if bytes.ContainsRune(data, '.') {
-		var f float64
-		if err := json.Unmarshal(data, &f); err != nil {
-			return fmt.Errorf("fintechin: invalid Money float json: %w", err)
+		parsed, err := parseJSONRupees(data)
+		if err != nil {
+			return err
 		}
-		*m = NewMoneyFromFloat(f)
+		*m = parsed
 		return nil
 	}
 

@@ -360,14 +360,36 @@ func TestCalculateTDS24Q(t *testing.T) {
 		t.Fatalf("Old Regime 6Cr 37%% surcharge mismatch: %+v", old6Cr)
 	}
 
-	// 5. Section 206AA 20% floor when PAN is empty or invalid
-	noPAN := CalculateTDS24Q(TDS24QInput{
-		MonthlyRecurringGross: NewMoneyFromRupees(100_000), // Annual 12L, Taxable 11.25L -> normal tax 0, 206AA = 20% of 11.25L = 2.25L
+	// 5. Section 206AA 20% floor when PAN is empty or invalid (ONLY when tax is deductible after 87A rebate)
+	// Under Section 192 + Section 87A, zero-tax employees have no deductible tax, so Section 206AA must NOT trigger.
+	noPANRebateNew := CalculateTDS24Q(TDS24QInput{
+		MonthlyRecurringGross: NewMoneyFromRupees(100_000), // Annual 12L, Taxable 11.25L -> 87A rebate makes TaxAfterRebate == 0
 		Regime:                TaxRegimeNew,
 		PAN:                   "",
 	})
-	if !noPAN.Section206AAApplied || noPAN.AnnualTax.Paise() != 22_500_000 || noPAN.MonthlyTDS.Paise() != 1_875_000 {
-		t.Fatalf("Section 206AA empty PAN mismatch: %+v", noPAN)
+	if noPANRebateNew.Section206AAApplied || noPANRebateNew.AnnualTax.Paise() != 0 || noPANRebateNew.MonthlyTDS.Paise() != 0 {
+		t.Fatalf("Section 206AA must not trigger on zero-tax New Regime 87A rebate employee: %+v", noPANRebateNew)
+	}
+
+	noPANRebateOld := CalculateTDS24Q(TDS24QInput{
+		MonthlyRecurringGross: NewMoneyFromRupees(55_000), // 6.6L - 50k std - 1.1L ded = 5L -> full Old Regime 87A rebate
+		Regime:                TaxRegimeOld,
+		Age:                   AgeBelow60,
+		AnnualDeductions:      NewMoneyFromRupees(110_000),
+		PAN:                   "",
+	})
+	if noPANRebateOld.Section206AAApplied || noPANRebateOld.AnnualTax.Paise() != 0 {
+		t.Fatalf("Section 206AA must not trigger on zero-tax Old Regime 87A rebate employee: %+v", noPANRebateOld)
+	}
+
+	// Just above 87A rebate ceiling (marginal relief band): TaxAfterRebate > 0, so missing PAN triggers 206AA with 0 cess.
+	noPANMarginal := CalculateTDS24Q(TDS24QInput{
+		MonthlyRecurringGross: NewMoneyFromRupees(107_000), // Taxable = 12.09L -> TaxAfterRebate = 9k > 0; 206AA = 20% of 12.09L = 2,41,800
+		Regime:                TaxRegimeNew,
+		PAN:                   "",
+	})
+	if !noPANMarginal.Section206AAApplied || noPANMarginal.AnnualTax.Paise() != 24_180_000 || noPANMarginal.HealthEducationCess.Paise() != 0 {
+		t.Fatalf("Section 206AA empty PAN above 87A mismatch: %+v", noPANMarginal)
 	}
 
 	badPAN := CalculateTDS24Q(TDS24QInput{
@@ -375,8 +397,8 @@ func TestCalculateTDS24Q(t *testing.T) {
 		Regime:                TaxRegimeNew,
 		PAN:                   "INVALID",
 	})
-	// Taxable = 17.25L; normal tax = 1.508L; 206AA 20% floor = 3.45L
-	if !badPAN.Section206AAApplied || badPAN.AnnualTax.Paise() != 34_500_000 {
+	// Taxable = 17.25L; normal tax = 1.508L; 206AA flat 20% floor = 3.45L (no cess added on top per CBDT guidance)
+	if !badPAN.Section206AAApplied || badPAN.AnnualTax.Paise() != 34_500_000 || badPAN.HealthEducationCess.Paise() != 0 {
 		t.Fatalf("Section 206AA invalid PAN mismatch: %+v", badPAN)
 	}
 

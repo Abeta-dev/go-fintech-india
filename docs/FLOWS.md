@@ -27,7 +27,7 @@ flowchart LR
 - `CalculateBaseTDS(base, rateBps)` computes stateless half-up TDS in `0 allocs/op` across `[0, math.MaxInt64]` without requiring a deductee PAN (composable with `TDSRateBps(section)` or Section 197 lower-deduction certificate rates).
 - `CalculateTDS` and `CalculateTDSWithThreshold` inspect `deducteePAN` via `ValidatePAN` (and `EntityType` for Section `194O(2)` Individual/HUF ₹5,00,000 eligibility): an empty or invalid PAN automatically escalates withholding to `Section206AA194OQRateBps` (`500` bps / `5.0%`) for `194O`/`194Q` and `Section206AARateBps` (`2000` bps / `20.0%`) for all other sections (`194C`/`194J`/`194H`/`194I`/`194R`), setting `Section206AAApplied = true`.
 - `TDSThreshold(section, fy)` and `CalculateTDSWithThreshold(gross, priorFYTotal, section, pan, fy)` resolve Pre-FA 2025 (`< 2025`), Finance Act 2025 (`2025`: `194J` ₹50,000, `194H` ₹20,000, `194I` ₹50,000/month with no annual catch-up), and Income Tax Act 2025 (`>= 2026`) Section `393(1)` Challan ITNS 281N / TRACES payment codes (`393(1)-1023` for `194C` Individual/HUF and `393(1)-1024` for `194C` Others under Table Sl. No. 6(i) — distinct from `1021` which is Section `194A` bank non-senior interest) in `0 allocs/op` with overflow-proof `int64` arithmetic.
-- `TDSPaymentCode(section, deducteeKind, asOf)` and `DeducteeKindFromPAN(pan)` resolve date-aware Section `393(1)` payment codes and sub-clause-preserving citations in `0 allocs/op` across canonical labels, hyphenated statutory labels (`194-C`, `194-A(OTHER)`), and `TDSSection` constants (`194C_IND`, `194J_PROF`): explicit `194A(BANK_SENIOR)` (`1020`), `194A(BANK)` (`1021`), `194A(OTHER)` (`1022`), `194C` (`1023`/`1024`), `194J(a)/(b)/(ba)` (`1026`/`1027`/`1028`), `194R`/`194R(INKIND)` (`1033`/`1034`), failing closed (`ErrAmbiguousTDSSection`) on bare `194A`, `194I`, and `194J`.
+- `TDSPaymentCode(section, deducteeKind, asOf)`, `TDSPaymentCodeIST(section, deducteeKind, asOf)`, and `DeducteeKindFromPAN(pan)` resolve date-aware Section `393(1)` payment codes and sub-clause-preserving citations in `0 allocs/op` across canonical labels, hyphenated/underscore statutory labels (`194-C`, `194A(BANK-SENIOR)`, `194-A(OTHER)`), and `TDSSection` constants (`194C_IND`, `194J_PROF`): explicit `194A(BANK_SENIOR)` (`1020`), `194A(BANK)` (`1021`), `194A(OTHER)` (`1022`), `194C` (`1023`/`1024`), `194J(a)/(b)/(ba)` (`1026`/`1027`/`1028`), `194R`/`194R(INKIND)` (`1033`/`1034`), failing closed on bare `194A`/`194I`/`194J` (`ErrAmbiguousTDSSection`), zero `asOf` (`ErrInvalidDate`), and conflicting pre-qualified deductee kinds (`ErrConflictingDeducteeKind`).
 
 ---
 
@@ -63,22 +63,22 @@ flowchart TD
 ## 4. NPCI UPI Deep-Link & Payment Gateway Webhook Flow (`upi.go`, `webhook.go`)
 
 ### Outbound UPI Intent / QR URI
-1. `GenerateUPIURI(params)` validates VPA syntax (`ValidateUPI`), rejects CRLF/control characters, enforces positive `Money` amounts and `INR` currency, and encodes a spec-compliant `upi://pay?...` URI.
-2. `ParseUPIURI(raw)` reverses and validates incoming payment URIs into structured fields.
+1. `GenerateUPIURI(params)` validates VPA syntax (`ValidateUPI`), rejects CRLF/control characters, enforces positive decimal `Amount`, strict `http://`/`https://` `URL` schemes, and `INR` currency, and encodes a spec-compliant `upi://pay?...` URI.
+2. `ParseUPIURI(raw)` reverses and strictly validates incoming payment URIs (rejecting unexpected path segments, percent-encoded CRLF, invalid `am` amounts, and non-`http`/`https` `url` schemes) into structured fields.
 
 ### Inbound Payment Webhooks
 1. Caller reads the **raw HTTP request body bytes** prior to JSON unmarshaling.
 2. Gateway-specific verifier runs constant-time cryptographic verification:
    - **Razorpay** (`VerifyRazorpayWebhook`): HMAC-SHA256 hex digest against `X-Razorpay-Signature`.
-   - **Cashfree** (`VerifyCashfreeWebhook`): Timestamp replay-window check + HMAC-SHA256 base64 digest over `timestamp + rawBody`.
-   - **PhonePe** (`VerifyPhonePeWebhook`): SHA-256 over `base64Payload + endpoint + saltKey` + `###saltIndex` suffix verification.
+   - **Cashfree** (`VerifyCashfreeWebhook`): Mandatory positive replay-window tolerance (`tolerance <= 0` fails closed) + overflow-safe timestamp freshness check + HMAC-SHA256 base64/hex digest over `timestamp + rawBody`.
+   - **PhonePe** (`VerifyPhonePeWebhook`): SHA-256 over `base64Payload + saltKey` + `###saltIndex` suffix verification.
 3. Only after verification succeeds does application code unmarshal and mutate order state.
 
 ---
 
 ## 5. Indian Financial Year, Advance Tax & MCA Schedule III Aging Flow (`fy.go`, `aging.go`)
 
-1. `FYFromDate(t)` (or `CurrentFY()`) maps any `time.Time` (IST-aware) to India's statutory April 1 – March 31 `FinancialYear` and quarter boundaries.
+1. `FYFromDate(t)` / `FYFromDateIST(t)` (and IST-evaluated `CurrentFY()`) map any `time.Time` to India's statutory April 1 – March 31 `FinancialYear` and quarter boundaries.
 2. `AdvanceTaxDueDates(fy)` computes the statutory cumulative instalments (`15%` Jun 15, `45%` Sep 15, `75%` Dec 15, `100%` Mar 15) as `[]AdvanceTaxInstallment`.
 3. `NewAgingReport(asOf, items)` / `CategorizeAging(days)` classifies open receivables/payables into statutory buckets (`Bucket0To30`, `Bucket31To60`, `Bucket61To90`, `Bucket91To180`, `BucketAbove180`) with exact paise bucket totals.
 

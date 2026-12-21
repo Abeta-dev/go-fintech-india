@@ -12,7 +12,7 @@ This document defines the architectural invariants, domain decomposition, zero-d
    - `go.mod` contains **zero** `require` directives and no `go.sum` file.
    - Verified automatically on every PR by `./scripts/check_leaf_imports.sh` using an isolated temporary consumer `go.mod` sandbox.
 2. **Flat Single-Package Ergonomics (`package fintechin`)**:
-   - Consumers make a single import (`import fintechin "github.com/abeta-dev/go-fintech-india"`) to access all **397 exported symbols** across **26 domain files** with zero internal cross-package coupling.
+   - Consumers make a single import (`import fintechin "github.com/abeta-dev/go-fintech-india"`) to access all **403 exported symbols** across **26 domain files** with zero internal cross-package coupling.
 3. **Exact Integer Monetary Arithmetic (`int64` Paise)**:
    - Floating-point (`float32`/`float64`) currency arithmetic is strictly forbidden.
    - All money, GST tax splits, TDS deductions, and aging totals execute in exact `int64` paise (`1 INR = 100 paise`) with Hare-Niemeyer largest-remainder distribution (`Split`, `Allocate`) so sums never lose or create a single paisa.
@@ -28,7 +28,7 @@ This document defines the architectural invariants, domain decomposition, zero-d
 
 ```mermaid
 flowchart TB
-    Root["package fintechin\n(github.com/abeta-dev/go-fintech-india@v0.12.0)\n0 External Dependencies · 26 Files · 397 Exported Symbols"]
+    Root["package fintechin\n(github.com/abeta-dev/go-fintech-india@v0.12.0)\n0 External Dependencies · 26 Files · 403 Exported Symbols"]
 
     Root --> MT["1. Money, Tax & Accounting\n(@go-fintech-india-money-tax-agent)"]
     Root --> KYC["2. KYC, Statutory IDs & PII Airlock\n(@go-fintech-india-kyc-statutory-agent)"]

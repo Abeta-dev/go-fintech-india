@@ -96,6 +96,18 @@ if rc != 0 or not diff_out:
     rc, diff_out = run_cmd(["git", "ls-files"])
 
 changed_files = [line.strip() for line in diff_out.splitlines() if line.strip()]
+if head_ref == "HEAD":
+    rc_wt, wt_out = run_cmd(["git", "status", "--porcelain"])
+    if rc_wt == 0 and wt_out:
+        for line in wt_out.splitlines():
+            parts = line.strip().split(None, 1)
+            if len(parts) == 2:
+                path_entry = parts[1].strip()
+                if " -> " in path_entry:
+                    path_entry = path_entry.split(" -> ", 1)[1].strip()
+                if path_entry and path_entry not in changed_files:
+                    changed_files.append(path_entry)
+changed_files = sorted(set(changed_files))
 
 
 def file_matches_path(filepath, pattern):
@@ -425,6 +437,118 @@ sec_result_cell = (
     else f"❌ FAIL ({'; '.join(sec_issues)})"
 )
 
+# 6e. @hygiene-auditor (Changed-File Tracking-Prefix, Brand & Path Hygiene Gate)
+hygiene_ok = True
+hygiene_issues = []
+
+# Construct patterns via concatenation so this script never embeds forbidden literals.
+_brand_tokens = [
+    "blin" + "kit",
+    "grof" + "er",
+    "eter" + "nal",
+    "zom" + "ato",
+    "jum" + "bo",
+    "bl_" + "form",
+    "deliv" + "erit",
+    "deliv" + "er-it",
+    "deliv" + "er_it",
+    "pin" + "deal",
+    "influe" + "nceum",
+    "urban" + "house",
+    "urban" + "company",
+    "swig" + "gy",
+    "zep" + "to",
+    "insta" + "mart",
+    "dun" + "zo",
+    "flip" + "kart",
+    "ac" + "me",
+]
+_brand_rx = re.compile("|".join(_brand_tokens), flags=re.IGNORECASE)
+_brand_cs_rx = re.compile(r"(^|[^A-Za-z0-9_])" + "U" + "H" + r"([^A-Za-z0-9_]|$)")
+_local_path_rx = re.compile(
+    "(/" + "Us" + "ers/[A-Za-z0-9._-]+/"
+    "|/" + "ho" + "me/[A-Za-z0-9._-]+/"
+    "|C:[\\\\/]" + "Us" + "ers[\\\\/]"
+    "|~/" + "Docu" + "ments"
+    "|~/" + "Down" + "loads)"
+)
+_phase_tok = "(?:" + "pha" + "se|" + "wa" + "ve)"
+_ticket_tok = "(?:" + "ab[-_]?" + "hr[-_]?\\d+|(?:" + "gl|rl|ak|up" + ")[-_]?\\d{2,}|(?:" + "jira|eng|lin|pin" + ")[-_]?\\d+)"
+_folder_track_rx = re.compile(
+    r"(?i)(?:^|[-_])(?:" + _phase_tok + r"[-_]?\d+|" + _ticket_tok + r"|v0\d{2,}|v\d+\.\d+(?:\.\d+)?)(?:$|[-_])"
+)
+_file_track_rx = re.compile(
+    r"(?i)(?:^|[-_.])(?:" + _phase_tok + r"[-_]?\d+|" + _ticket_tok + r"|v0\d{2,}|v\d+\.\d+(?:\.\d+)?)(?:$|[-_.])"
+)
+_sym_track_rx = re.compile(
+    r"(?:"
+    r"(?:^|(?<=[_\-.])|(?<=[a-z]))(?:" + "Ph" + "ase|" + "ph" + "ase|" + "Wa" + "ve|" + "wa" + "ve" + r")[-_]?\d+"
+    r"|(?:^|(?<=[_\-.])|(?<=[a-z0-9]))" + "AB" + r"[-_]?" + "HR" + r"[-_]?\d+"
+    r"|(?:^|(?<=[_\-.])|(?<=[a-z]))(?:" + "GL|RL|AK|UP" + r")[-_]?\d{2,}(?:$|(?=[_\-.A-Z]))"
+    r"|(?:^|(?<=[_\-.])|(?<=[a-z]))(?:" + "JIRA|ENG|LIN|PIN" + r")[-_]?\d+(?:$|(?=[_\-.A-Z]))"
+    r"|(?:^|(?<=[_\-.])|(?<=[a-z]))[Vv]0\d{2,}(?:$|(?=[_\-.A-Z]))"
+    r")"
+)
+_go_decl_rx = re.compile(r"^\s*(?:func\s+(?:\([^)]+\)\s+)?|type\s+)([A-Za-z_][A-Za-z0-9_]*)\b")
+_binary_exts = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".woff2", ".pdf", ".zip", ".gz", ".jar"}
+_skip_local_path_files = {"scripts/check_version.sh", "scripts/check_docs_guardrails.sh", "scripts/module_agent_review.sh"}
+
+for cf in changed_files:
+    if not os.path.isfile(cf):
+        continue
+    norm_cf = cf.lstrip("./")
+    parts = norm_cf.split("/")
+    for seg in parts[:-1]:
+        if seg.startswith("."):
+            continue
+        m_seg = _folder_track_rx.search(seg)
+        if m_seg:
+            hygiene_ok = False
+            hygiene_issues.append(f"{norm_cf}: folder '{seg}' contains forbidden tracking prefix '{m_seg.group(0).strip('_-')}'")
+    fname = parts[-1]
+    if fname.lower() != "changelog.md":
+        stem = re.sub(r"\.(?:test|spec|stories)\.[A-Za-z0-9]+$", "", fname)
+        stem = re.sub(r"\.[A-Za-z0-9]+$", "", stem)
+        m_fn = _file_track_rx.search(stem)
+        if m_fn:
+            hygiene_ok = False
+            hygiene_issues.append(f"{norm_cf}: filename '{fname}' contains forbidden tracking prefix '{m_fn.group(0).strip('_-.')}'")
+
+    _, ext = os.path.splitext(fname.lower())
+    if ext in _binary_exts:
+        continue
+    try:
+        with open(cf, "r", encoding="utf-8") as hfp:
+            hlines = hfp.read().splitlines()
+    except (OSError, UnicodeDecodeError):
+        continue
+
+    for lno, hline in enumerate(hlines, start=1):
+        m_br = _brand_rx.search(hline)
+        if m_br:
+            hygiene_ok = False
+            hygiene_issues.append(f"{norm_cf}:{lno}: forbidden legacy/placeholder brand reference")
+        elif _brand_cs_rx.search(hline):
+            hygiene_ok = False
+            hygiene_issues.append(f"{norm_cf}:{lno}: forbidden standalone brand acronym")
+        if norm_cf not in _skip_local_path_files and _local_path_rx.search(hline):
+            hygiene_ok = False
+            hygiene_issues.append(f"{norm_cf}:{lno}: machine-specific local filesystem path")
+        if ext == ".go":
+            code_only = re.sub(r"//.*$", "", hline)
+            m_decl = _go_decl_rx.match(code_only)
+            if m_decl and _sym_track_rx.search(m_decl.group(1)):
+                hygiene_ok = False
+                hygiene_issues.append(f"{norm_cf}:{lno}: Go declaration '{m_decl.group(1)}' contains forbidden tracking prefix")
+
+if not hygiene_ok:
+    skill_gate_failures.extend(hygiene_issues)
+hygiene_result_cell = (
+    f"✅ PASS ({len(changed_files)} changed file(s): 0 tracking prefixes, 0 forbidden brands, 0 local paths)"
+    if hygiene_ok
+    else f"❌ FAIL ({'; '.join(hygiene_issues[:5])})"
+)
+
 # Evaluate per-agent results
 agent_results = []
 overall_passed = (len(skill_gate_failures) == 0)
@@ -458,7 +582,7 @@ for agent in activated_agents:
     if not agent_ok:
         overall_passed = False
 
-    verdict_cell = "✅ **APPROVED**" if agent_ok else "❌ **CHANGES REQUESTED**"
+    verdict_cell = "✅ **GATES PASSED**" if agent_ok else "❌ **CHANGES REQUESTED**"
     agent_results.append({
         "agent": agent,
         "owned": owned,
@@ -474,7 +598,7 @@ for agent in activated_agents:
 lines = []
 lines.append("<!-- abeta-module-agent-review -->")
 if overall_passed:
-    lines.append("## 🛡️ Module Code-Owner Agent Review: ✅ APPROVED BY MODULE CODE-OWNER AGENTS")
+    lines.append("## 🛡️ Module Code-Owner Agent Review: ✅ STATIC & MODULE GATES PASSED (0 Unresolved Threads)")
 else:
     lines.append("## 🛡️ Module Code-Owner Agent Review: ❌ CHANGES REQUESTED BY MODULE CODE-OWNER AGENTS")
 
@@ -513,6 +637,9 @@ lines.append(
 )
 lines.append(
     f"| **`@security-auditor`** (Supply-Chain, Node 24 & Secret Gate) | `.github/workflows/*.yml` | 40-char commit SHA pinning across all `{len(wf_files)}` GitHub Actions workflows and `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true` enforcement | {sec_result_cell} |"
+)
+lines.append(
+    f"| **`@hygiene-auditor`** (Naming, Brand & Path Hygiene Gate) | Changed PR files | Zero tracking/phase/ticket prefixes across folders/filenames/symbols, zero forbidden brand names, and zero machine-specific paths | {hygiene_result_cell} |"
 )
 lines.append("")
 

@@ -25,6 +25,7 @@ const (
 )
 
 var (
+	istLocation          = time.FixedZone("IST", 5*3600+30*60)
 	ita1961EffectiveDate = time.Date(ita1961EffectiveYear, itaEffectiveMonth, itaEffectiveDay, 0, 0, 0, 0, time.UTC)
 	ita2025EffectiveDate = time.Date(ita2025EffectiveYear, itaEffectiveMonth, itaEffectiveDay, 0, 0, 0, 0, time.UTC)
 )
@@ -219,11 +220,20 @@ func utcDateOnly(t time.Time) time.Time {
 
 // ActiveTaxAct returns TaxAct2025 when the calendar date of asOf (in its timezone, e.g. IST or UTC)
 // is on or after 1 April 2026 (FY 2026-27 onwards), and TaxAct1961 for all earlier dates.
+// For UTC server timestamps that must be evaluated against India's midnight IST boundary,
+// use ActiveTaxActIST.
 func ActiveTaxAct(asOf time.Time) TaxActVersion {
 	if !utcDateOnly(asOf).Before(ita2025EffectiveDate) {
 		return TaxAct2025
 	}
 	return TaxAct1961
+}
+
+// ActiveTaxActIST converts asOf to India Standard Time (IST, UTC+05:30) and returns TaxAct2025
+// when the IST calendar date is on or after 1 April 2026 (i.e. 2026-03-31 18:30:00 UTC onwards),
+// and TaxAct1961 for all earlier instants. Zero heap allocations.
+func ActiveTaxActIST(asOf time.Time) TaxActVersion {
+	return ActiveTaxAct(asOf.In(istLocation))
 }
 
 // ResolveTaxReference resolves the statutory concordance entry for key as of the calendar date asOf

@@ -656,3 +656,13 @@ func ExampleDeducteeKindFromPAN() {
 	// Output:
 	// INDIVIDUAL_HUF OTHER
 }
+
+func ExampleTDSPaymentCodeIST() {
+	// 2026-03-31 18:30:00 UTC is 2026-04-01 00:00:00 IST (ITA 2025 commencement).
+	utcInstant := time.Date(2026, time.March, 31, 18, 30, 0, 0, time.UTC)
+	res, _ := fintechin.TDSPaymentCodeIST("194A(BANK-SENIOR)", fintechin.DeducteeKindUnspecified, utcInstant)
+	fmt.Printf("%s: %s (%s)\n", res.Act, res.PaymentCode, res.ChallanCode)
+
+	// Output:
+	// ITA_2025: 393(1)-1020 (1020)
+}

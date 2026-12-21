@@ -34,6 +34,36 @@ func TestActiveTaxAct(t *testing.T) {
 			}
 		})
 	}
+
+	pdt := time.FixedZone("PDT", -7*3600)
+	jst := time.FixedZone("JST", 9*3600)
+	istTests := []struct {
+		name string
+		asOf time.Time
+		want TaxActVersion
+	}{
+		{"2026-03-31 18:29:59 UTC is 23:59:59 IST -> ITA 1961", time.Date(2026, time.March, 31, 18, 29, 59, 0, time.UTC), TaxAct1961},
+		{"2026-03-31 18:30:00 UTC is Apr 1 00:00:00 IST -> ITA 2025", time.Date(2026, time.March, 31, 18, 30, 0, 0, time.UTC), TaxAct2025},
+		{"2026-03-31 23:59:59 UTC is Apr 1 05:29:59 IST -> ITA 2025", time.Date(2026, time.March, 31, 23, 59, 59, 0, time.UTC), TaxAct2025},
+		{"2026-03-31 23:59:59 IST -> ITA 1961", time.Date(2026, time.March, 31, 23, 59, 59, 0, ist), TaxAct1961},
+		{"2026-04-01 00:00:00 IST -> ITA 2025", time.Date(2026, time.April, 1, 0, 0, 0, 0, ist), TaxAct2025},
+		{"PDT 11:29:59 (23:59:59 IST) -> ITA 1961", time.Date(2026, time.March, 31, 11, 29, 59, 0, pdt), TaxAct1961},
+		{"PDT 11:30:00 (00:00:00 Apr 1 IST) -> ITA 2025", time.Date(2026, time.March, 31, 11, 30, 0, 0, pdt), TaxAct2025},
+		{"JST 03:29:59 Apr 1 (23:59:59 Mar 31 IST) -> ITA 1961", time.Date(2026, time.April, 1, 3, 29, 59, 0, jst), TaxAct1961},
+		{"JST 03:30:00 Apr 1 (00:00:00 Apr 1 IST) -> ITA 2025", time.Date(2026, time.April, 1, 3, 30, 0, 0, jst), TaxAct2025},
+	}
+	for _, tt := range istTests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ActiveTaxActIST(tt.asOf); got != tt.want {
+				t.Errorf("ActiveTaxActIST(%v) = %q, want %q", tt.asOf, got, tt.want)
+			}
+		})
+	}
+	if allocs := testing.AllocsPerRun(1000, func() {
+		_ = ActiveTaxActIST(time.Date(2026, time.March, 31, 18, 30, 0, 0, time.UTC))
+	}); allocs != 0 {
+		t.Errorf("ActiveTaxActIST allocated %.2f allocs/op, want 0", allocs)
+	}
 }
 
 func TestResolveTaxReferenceAllKeys(t *testing.T) {

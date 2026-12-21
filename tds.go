@@ -522,6 +522,11 @@ var (
 	// ErrDeducteeKindRequired indicates the section's payment code depends on the deductee kind (bare Section 194C)
 	// but DeducteeKindUnspecified was supplied.
 	ErrDeducteeKindRequired = errors.New("tds: deductee kind is required for this section's payment code")
+	// ErrConflictingDeducteeKind indicates a pre-qualified section alias (such as "194C_IND" or "194C_OTH")
+	// was paired with a conflicting non-empty DeducteeKind.
+	ErrConflictingDeducteeKind = errors.New("tds: deductee kind conflicts with pre-qualified section")
+	// ErrInvalidDate indicates a required calendar date (asOf) is missing (zero time.Time).
+	ErrInvalidDate = errors.New("tds: date is required")
 )
 
 // TDSPaymentCodeResult is the resolved TDS payment code and statutory citation for a section, deductee
@@ -624,7 +629,7 @@ func buildPaymentCodeRoutes() map[string]paymentCodeRoute {
 			}
 		}
 		for _, alias := range d.aliases {
-			routes[alias] = r
+			routes[strings.ReplaceAll(alias, "_", "")] = r
 		}
 	}
 	return routes
@@ -637,7 +642,7 @@ func lookupPaymentCodeRoute(section string) (paymentCodeRoute, bool) {
 	n := 0
 	for i := 0; i < len(section); i++ {
 		c := section[i]
-		if c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v' || c == '-' {
+		if c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v' || c == '-' || c == '_' {
 			continue
 		}
 		if n >= len(buf) {
@@ -669,33 +674,26 @@ func DeducteeKindFromPAN(pan string) (DeducteeKind, error) {
 	return DeducteeKindOther, nil
 }
 
-// TDSPaymentCode resolves the TDS payment code and statutory citation for a TDS section label,
-// deductee kind, and as-of calendar date with zero heap allocations (0 allocs/op), so consumers
-// never hand-code "393(1)-xxxx" values.
+// TDSPaymentCode resolves the TDS payment code and statutory citation for a section label,
+// deductee kind, and as-of date with zero heap allocations (0 allocs/op).
 //
-// Input normalization is case-insensitive and ignores ASCII whitespace and ASCII hyphens ('-'),
-// accepting canonical statutory labels ("194C", "194-C", "194A(BANK_SENIOR)", "194A(BANK)",
-// "194A(OTHER)", "194I(a)", "194-I(b)", "194J(a)", "194J(b)", "194J(ba)", "194J(DIRECTOR)",
-// "194H", "194O", "194Q", "194R", "194R(INKIND)") as well as TDSSection constants ("194C_IND",
-// "194C_OTH", "194I_PLANT", "194I_LAND", "194J_TECH", "194J_PROF") and underscore sub-qualifier
-// aliases ("194A_BANK_SENIOR", "194A_BANK", "194A_OTHER", "194J_DIRECTOR", "194R_INKIND").
+// Input normalization is case-insensitive and ignores ASCII whitespace, '-', and '_', accepting
+// statutory labels ("194C", "194A(BANK_SENIOR)", "194A(BANK-SENIOR)", "194A(BANK)", "194A(OTHER)",
+// "194I(a)/(b)", "194J(a)/(b)/(ba)/(DIRECTOR)", "194H", "194O", "194Q", "194R", "194R(INKIND)")
+// and TDSSection constants ("194C_IND", "194C_OTH", "194I_PLANT", "194I_LAND", "194J_TECH", "194J_PROF").
 //
-// Date and statute semantics:
-//   - asOf is evaluated on its calendar date in its own timezone via ActiveTaxAct(asOf); pass an
-//     IST timestamp (UTC+05:30) when aligning with Indian midnight statutory cutoffs on 1 April 2026.
-//   - A zero time.Time{} (0001-01-01) deterministically precedes 1 April 2026 and resolves to
-//     TaxAct1961; callers should always supply an explicit payment or deduction date.
-//   - On or after 1 April 2026 (TaxAct2025), returns the Income-tax Act, 2025 Section 393(1)
-//     Challan ITNS 281N / TRACES payment code (e.g. 194A bank senior 1020, 194A bank non-senior
-//     1021, 194A non-bank/corporate/NBFC 1022, 194C Individual/HUF 1023, 194C Others 1024,
-//     194J(a) 1026, 194J(b) 1027, 194J(ba)/director 1028, 194R 1033, 194R in-kind proviso 1034).
-//   - Prior to 1 April 2026 (TaxAct1961), Challan ITNS 281 uses the section label itself, so
-//     PaymentCode and ChallanCode are empty strings and Citation references the 1961 Act section.
+// Date semantics: asOf must be non-zero (zero time fails closed with ErrInvalidDate) and is evaluated
+// in its own timezone via ActiveTaxAct(asOf); use TDSPaymentCodeIST for UTC server timestamps needing
+// India's midnight 1 April 2026 boundary. On/after 1 April 2026 returns the Section 393(1) Challan
+// ITNS 281N / TRACES payment code; earlier dates return ITA 1961 citations with empty numeric codes.
 //
-// Errors (use errors.Is): ErrUnknownTDSPaymentSection, ErrUnknownDeducteeKind, ErrAmbiguousTDSSection
-// (bare "194A", "194I", or "194J"), ErrDeducteeKindRequired (bare "194C" with DeducteeKindUnspecified).
-// Never panics and executes with 0 allocs/op across all success and error paths.
+// Errors (use errors.Is): ErrInvalidDate, ErrUnknownTDSPaymentSection, ErrUnknownDeducteeKind,
+// ErrAmbiguousTDSSection (bare 194A/194I/194J), ErrDeducteeKindRequired (bare 194C without kind),
+// and ErrConflictingDeducteeKind (e.g. "194C_IND" with DeducteeKindOther).
 func TDSPaymentCode(section string, kind DeducteeKind, asOf time.Time) (TDSPaymentCodeResult, error) {
+	if asOf.IsZero() {
+		return TDSPaymentCodeResult{}, ErrInvalidDate
+	}
 	route, ok := lookupPaymentCodeRoute(section)
 	if !ok {
 		return TDSPaymentCodeResult{}, ErrUnknownTDSPaymentSection
@@ -710,6 +708,9 @@ func TDSPaymentCode(section string, kind DeducteeKind, asOf time.Time) (TDSPayme
 		return TDSPaymentCodeResult{}, ErrDeducteeKindRequired
 	}
 	if route.impliedKind != DeducteeKindUnspecified {
+		if kind != DeducteeKindUnspecified && kind != route.impliedKind {
+			return TDSPaymentCodeResult{}, ErrConflictingDeducteeKind
+		}
 		kind = route.impliedKind
 	}
 
@@ -731,4 +732,11 @@ func TDSPaymentCode(section string, kind DeducteeKind, asOf time.Time) (TDSPayme
 	res.ChallanCode = spec.challanCode
 	res.Citation = spec.citation2025
 	return res, nil
+}
+
+// TDSPaymentCodeIST resolves the TDS payment code and statutory citation after converting asOf
+// to India Standard Time (IST, UTC+05:30), ensuring UTC timestamps align with India's midnight
+// 1 April 2026 statutory commencement boundary with zero heap allocations (0 allocs/op).
+func TDSPaymentCodeIST(section string, kind DeducteeKind, asOf time.Time) (TDSPaymentCodeResult, error) {
+	return TDSPaymentCode(section, kind, asOf.In(istLocation))
 }

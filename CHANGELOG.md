@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `ErrConflictingDeducteeKind`, `ErrInvalidDate`, `TDSPaymentCodeIST`: Fail-closed error sentinels for conflicting pre-qualified `TDSPaymentCode` deductee kinds (e.g. `"194C_IND"` paired with `DeducteeKindOther`) and missing zero `time.Time{}` dates, plus zero-allocation (`0 allocs/op`) IST-aware `TDSPaymentCodeIST` (`tds.go`).
+- `ActiveTaxActIST`, `FYFromDateIST`: Zero-allocation (`0 allocs/op`) India Standard Time (`UTC+05:30`) statutory boundary helpers aligning UTC server timestamps with India's midnight 1 April cutoff (`taxref.go`, `fy.go`).
+- `ErrInvalidUPIURL`: Error sentinel rejecting non-`http://`/`https://` or hostless `url` reference parameters (e.g. `javascript:`, `data:`) across both `GenerateUPIURI` and `ParseUPIURI` (`upi.go`).
+
+### Fixed
+- `money.go`: Eliminated silent float-to-`int64` undefined-behavior overflow in `Money.UnmarshalJSON`, `Money.Scan`, and `NewMoneyFromFloat`; plain JSON decimal numbers now parse via exact integer decimal arithmetic (`ParseINR`) without IEEE-754 rounding drift, scientific-notation/float64 inputs fail closed on `NaN`, `±Inf`, and out-of-range paise (including `float64(math.MaxInt64/100)`), and `NewMoneyFromFloat` saturates deterministically at `[math.MinInt64, math.MaxInt64]` (`0` for `NaN`).
+- `tds.go`: Fixed `TDSPaymentCode` silently overwriting explicit conflicting `DeducteeKind` values on pre-qualified aliases (`"194C_IND"`, `"194C_OTH"`), failed closed on zero `asOf` (`ErrInvalidDate`), and extended zero-allocation route normalization to strip `_` alongside `-` and ASCII whitespace so `"194A(BANK-SENIOR)"` and `"194A(BANK SENIOR)"` resolve cleanly alongside `"194A(BANK_SENIOR)"`.
+- `currency.go`: Fixed `ParseINR` accounting-parentheses sign handling so `"(+100)"` and `"(-100)"` fail closed as multiple signs instead of returning `-100.00`, and restricted comma stripping strictly to the integer rupee portion so commas inside fractional paise (`"100.5,0"`) are rejected.
+- `payroll_tds24q.go`: Fixed Section 206AA triggering on zero-tax employees covered by Section 87A rebate (`taxAfterRebatePaise > 0` instead of `slabTaxPaise > 0`) and cleared stale `HealthEducationCess` to `0` when the flat 20% Section 206AA floor supersedes normal tax per CBDT Section 192 guidance.
+- `challan.go`: Fixed `CalculateTDS201InterestRule119A` to return the accurate late calendar-month count even when truncated principal `< ₹100` yields zero interest.
+- `fy.go`: Evaluated `CurrentFY()` in India Standard Time (`UTC+05:30`) via `FYFromDateIST`.
+
+### Security
+- `upi.go`: Hardened `GenerateUPIURI` and `ParseUPIURI` to validate `am` via exact integer `ParseINR` (eliminating `float64` parsing and int64-overflowing amounts), reject raw and percent-encoded CR/LF/NUL/ASCII control bytes across all query keys and values (`ErrInvalidUPICRLF`), reject unexpected path segments (`upi://pay/evil?...`), fragments, embedded userinfo (`ErrInvalidUPIScheme`), duplicate payment parameters (`pa`, `am`, `url`), malformed query percent-encoding, and unsafe `url` values (non-`http`/`https`, empty hostname, userinfo phishing/open-redirect, backslashes, whitespace, out-of-range ports, and percent-encoded `%0d`/`%0a`/`%00`) via `ErrInvalidUPIURL`.
+- `.github/workflows/module-agent-review.yml`, `scripts/module_agent_review.sh`: Hardened Module Code-Owner Agent gate against rubber-stamp approvals (blocking on unresolved non-outdated review threads, unresolved `NEEDS FIXES`/`**[P0`/`**[P1` reviews on HEAD without newer `MERGE-READY`/`LGTM`, or active non-bot `CHANGES_REQUESTED`, dismissing stale bot approvals and posting `⏸️ HOLD — Unresolved Review Findings`) and added changed-file tracking-prefix, forbidden-brand, and machine-path hygiene checks.
+- `webhook.go`: Hardened `ValidateCashfreeWebhook` to fail closed (`ErrMalformedWebhook`) when `tolerance <= 0` instead of silently skipping timestamp replay-window checks, and eliminated `math.MinInt64` duration negation wrap-around on extreme far-future timestamps.
+
+### Documentation
+- Regenerated `docs/CODEGRAPH.md` across all 26 domain files (403 exported AST `file:line` symbol coordinates), added `ExampleTDSPaymentCodeIST` in `example_test.go`, and synchronized `AGENTS.md`, `README.md`, `docs/ARCHITECTURE.md`, `docs/FLOWS.md`, `docs/VERSIONING.md`, `docs/index.html`, `llms.txt`, `docs/llms.txt`, `skills/*/SKILL.md`, and `.github/` agent/instruction specs.
+
 ## [0.12.0] - 2026-12-18
 
 Additive release for consumers that must never hand-code TDS payment codes and for cross-language statutory conformance: a zero-allocation (`0 allocs/op`) `TDSPaymentCode(section, deducteeKind, asOf)` resolver built on an immutable Section `393(1)` Challan ITNS 281N / TRACES specification registry and ITA 1961 / ITA 2025 concordance (`TaxRefTDS194A`), plus machine-readable golden vectors (`testdata/golden_*.json`, schema v1, versioned by tax year) for GST and TDS that Go and TypeScript (`@abeta.dev/india`) test suites can both consume. 397 exported symbols across 26 domain files, `100.0%` statement coverage, zero external dependencies. No breaking changes.
