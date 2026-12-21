@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"time"
 )
 
 // FuzzValidateAadhaar fuzzes Aadhaar validation and formatting logic.
@@ -508,6 +509,58 @@ func FuzzCalculateCashRunwayAndProjection(f *testing.F) {
 				if r.FixedCostRatioBps < 0 || r.FixedCostRatioBps > 10_000 {
 					t.Fatalf("FixedCostRatioBps out of bounds: %d", r.FixedCostRatioBps)
 				}
+			}
+		}
+	})
+}
+
+// FuzzTDSPaymentCode fuzzes TDSPaymentCode and DeducteeKindFromPAN across arbitrary section labels,
+// deductee kinds, and calendar timestamps, asserting zero panics and strict output invariants.
+func FuzzTDSPaymentCode(f *testing.F) {
+	f.Add("194C", "INDIVIDUAL_HUF", int64(1775001600))
+	f.Add("194-C", "OTHER", int64(1774915200))
+	f.Add("194A", "", int64(1775001600))
+	f.Add(" 194-A (OTHER) ", "", int64(1775001600))
+	f.Add("194A(BANK_SENIOR)", "INDIVIDUAL_HUF", int64(1775001600))
+	f.Add("194J(DIRECTOR)", "", int64(1775001600))
+	f.Add("194R(INKIND)", "", int64(1775001600))
+	f.Add("194C_IND", "", int64(1775001600))
+	f.Add("194J_PROF", "BOGUS", int64(1775001600))
+	f.Add(strings.Repeat("194C-", 20), "OTHER", int64(0))
+	f.Add("ABCPE1234F", "", int64(-62135596800))
+
+	f.Fuzz(func(t *testing.T, section, kind string, unixSec int64) {
+		// Clamp timestamps to safe calendar range for time.Unix.
+		const minSec = -62135596800 // 0001-01-01
+		const maxSec = 253402300799 // 9999-12-31
+		if unixSec < minSec {
+			unixSec = minSec
+		} else if unixSec > maxSec {
+			unixSec = maxSec
+		}
+		asOf := time.Unix(unixSec, 0).UTC()
+
+		if res, err := TDSPaymentCode(section, DeducteeKind(kind), asOf); err == nil {
+			if res.Section == "" || res.Citation == "" {
+				t.Fatalf("empty section/citation for (%q,%q): %+v", section, kind, res)
+			}
+			if res.Act != ActiveTaxAct(asOf) {
+				t.Fatalf("Act mismatch: got %q want %q", res.Act, ActiveTaxAct(asOf))
+			}
+			if res.Act == TaxAct1961 {
+				if res.PaymentCode != "" || res.ChallanCode != "" {
+					t.Fatalf("1961 result must have empty codes: %+v", res)
+				}
+			} else {
+				if !strings.HasPrefix(res.PaymentCode, "393(1)-") || len(res.ChallanCode) != 4 || !strings.HasSuffix(res.PaymentCode, "-"+res.ChallanCode) {
+					t.Fatalf("invalid 2025 payment/challan code: %+v", res)
+				}
+			}
+		}
+
+		if dk, err := DeducteeKindFromPAN(section); err == nil {
+			if dk != DeducteeKindIndividualHUF && dk != DeducteeKindOther {
+				t.Fatalf("unexpected DeducteeKindFromPAN(%q) = %q", section, dk)
 			}
 		}
 	})
