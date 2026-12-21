@@ -99,15 +99,28 @@ func TestTDSPaymentCode(t *testing.T) {
 	}
 
 	// IST boundary: 2026-03-31 18:29:59 UTC (23:59:59 IST) -> ITA 1961; 2026-03-31 18:30:00 UTC (00:00:00 Apr 1 IST) -> ITA 2025.
-	utcBeforeISTCutoff := time.Date(2026, time.March, 31, 18, 29, 59, 0, time.UTC)
-	utcAtISTCutoff := time.Date(2026, time.March, 31, 18, 30, 0, 0, time.UTC)
-	preIST, err := TDSPaymentCodeIST("194C", DeducteeKindIndividualHUF, utcBeforeISTCutoff)
-	if err != nil || preIST.Act != TaxAct1961 || preIST.PaymentCode != "" {
-		t.Errorf("TDSPaymentCodeIST(2026-03-31 18:29:59 UTC) = %+v, %v; want TaxAct1961", preIST, err)
+	// Verify cutoff independence across arbitrary input timezones (UTC, UTC-07:00 PDT, UTC+09:00 JST).
+	pdt := time.FixedZone("PDT", -7*3600)
+	jst := time.FixedZone("JST", 9*3600)
+	for _, preTs := range []time.Time{
+		time.Date(2026, time.March, 31, 18, 29, 59, 0, time.UTC),
+		time.Date(2026, time.March, 31, 11, 29, 59, 0, pdt),
+		time.Date(2026, time.April, 1, 3, 29, 59, 0, jst),
+	} {
+		preIST, err := TDSPaymentCodeIST("194C", DeducteeKindIndividualHUF, preTs)
+		if err != nil || preIST.Act != TaxAct1961 || preIST.PaymentCode != "" {
+			t.Errorf("TDSPaymentCodeIST(%v) = %+v, %v; want TaxAct1961", preTs, preIST, err)
+		}
 	}
-	postIST, err := TDSPaymentCodeIST("194C", DeducteeKindIndividualHUF, utcAtISTCutoff)
-	if err != nil || postIST.Act != TaxAct2025 || postIST.PaymentCode != "393(1)-1023" {
-		t.Errorf("TDSPaymentCodeIST(2026-03-31 18:30:00 UTC) = %+v, %v; want TaxAct2025 393(1)-1023", postIST, err)
+	for _, postTs := range []time.Time{
+		time.Date(2026, time.March, 31, 18, 30, 0, 0, time.UTC),
+		time.Date(2026, time.March, 31, 11, 30, 0, 0, pdt),
+		time.Date(2026, time.April, 1, 3, 30, 0, 0, jst),
+	} {
+		postIST, err := TDSPaymentCodeIST("194C", DeducteeKindIndividualHUF, postTs)
+		if err != nil || postIST.Act != TaxAct2025 || postIST.PaymentCode != "393(1)-1023" {
+			t.Errorf("TDSPaymentCodeIST(%v) = %+v, %v; want TaxAct2025 393(1)-1023", postTs, postIST, err)
+		}
 	}
 
 	errCases := []struct {

@@ -142,26 +142,25 @@ func ParseINR(s string) (Money, error) {
 		return Money{}, err
 	}
 
-	// Remove all commas
-	cleaned = strings.ReplaceAll(cleaned, ",", "")
-
-	// Split integer rupees and fractional paise
+	// Split integer rupees and fractional paise before removing grouping commas
+	// so commas are never accepted inside the fractional paise digits.
 	parts := strings.Split(cleaned, ".")
 	if len(parts) > 2 {
 		return Money{}, fmt.Errorf("fintechin: multiple decimal points in %q", s)
 	}
-	if parts[0] == "" && (len(parts) < 2 || parts[1] == "") {
+	rupeePart := strings.ReplaceAll(parts[0], ",", "")
+	if rupeePart == "" && (len(parts) < 2 || parts[1] == "") {
 		return Money{}, fmt.Errorf("fintechin: invalid amount string: %q", s)
 	}
 
 	var rupees int64
-	if parts[0] != "" {
-		for i := 0; i < len(parts[0]); i++ {
-			if parts[0][i] < '0' || parts[0][i] > '9' {
+	if rupeePart != "" {
+		for i := 0; i < len(rupeePart); i++ {
+			if rupeePart[i] < '0' || rupeePart[i] > '9' {
 				return Money{}, fmt.Errorf("fintechin: invalid character in amount %q", s)
 			}
 		}
-		r, err := strconv.ParseInt(parts[0], 10, 64)
+		r, err := strconv.ParseInt(rupeePart, 10, 64)
 		if err != nil {
 			return Money{}, fmt.Errorf("fintechin: overflow or invalid rupees in %q: %w", s, err)
 		}

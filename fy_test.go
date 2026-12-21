@@ -96,11 +96,23 @@ func TestFYFromDate(t *testing.T) {
 	}
 
 	// FYFromDateIST: 2026-03-31 18:29:59 UTC (23:59:59 IST) -> FY 2025-26; 18:30:00 UTC (Apr 1 00:00:00 IST) -> FY 2026-27
-	if got := FYFromDateIST(time.Date(2026, time.March, 31, 18, 29, 59, 0, time.UTC)); got.Year != 2025 {
-		t.Errorf("FYFromDateIST(2026-03-31 18:29:59 UTC) = %d, want 2025", got.Year)
-	}
-	if got := FYFromDateIST(time.Date(2026, time.March, 31, 18, 30, 0, 0, time.UTC)); got.Year != 2026 {
-		t.Errorf("FYFromDateIST(2026-03-31 18:30:00 UTC) = %d, want 2026", got.Year)
+	// Verify cutoff independence across arbitrary non-UTC / non-IST input zones (UTC-07:00, UTC+09:00).
+	pdt := time.FixedZone("PDT", -7*3600)
+	jst := time.FixedZone("JST", 9*3600)
+	for _, tc := range []struct {
+		t    time.Time
+		want int
+	}{
+		{time.Date(2026, time.March, 31, 18, 29, 59, 0, time.UTC), 2025},
+		{time.Date(2026, time.March, 31, 18, 30, 0, 0, time.UTC), 2026},
+		{time.Date(2026, time.March, 31, 11, 29, 59, 0, pdt), 2025},
+		{time.Date(2026, time.March, 31, 11, 30, 0, 0, pdt), 2026},
+		{time.Date(2026, time.April, 1, 3, 29, 59, 0, jst), 2025},
+		{time.Date(2026, time.April, 1, 3, 30, 0, 0, jst), 2026},
+	} {
+		if got := FYFromDateIST(tc.t); got.Year != tc.want {
+			t.Errorf("FYFromDateIST(%v) = %d, want %d", tc.t, got.Year, tc.want)
+		}
 	}
 	if allocs := testing.AllocsPerRun(1000, func() {
 		_ = FYFromDateIST(time.Date(2026, time.March, 31, 18, 30, 0, 0, time.UTC))

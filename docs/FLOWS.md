@@ -71,7 +71,7 @@ flowchart TD
 2. Gateway-specific verifier runs constant-time cryptographic verification:
    - **Razorpay** (`VerifyRazorpayWebhook`): HMAC-SHA256 hex digest against `X-Razorpay-Signature`.
    - **Cashfree** (`VerifyCashfreeWebhook`): Mandatory positive replay-window tolerance (`tolerance <= 0` fails closed) + overflow-safe timestamp freshness check + HMAC-SHA256 base64/hex digest over `timestamp + rawBody`.
-   - **PhonePe** (`VerifyPhonePeWebhook`): SHA-256 over `base64Payload + endpoint + saltKey` + `###saltIndex` suffix verification.
+   - **PhonePe** (`VerifyPhonePeWebhook`): SHA-256 over `base64Payload + saltKey` + `###saltIndex` suffix verification.
 3. Only after verification succeeds does application code unmarshal and mutate order state.
 
 ---

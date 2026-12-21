@@ -450,6 +450,8 @@ func TestMoneyJSONMarshaling(t *testing.T) {
 		raw  string
 		want int64
 	}{
+		{`-0`, 0},
+		{`-0.00`, 0},
 		{`0.285`, 29},
 		{`-0.285`, -29},
 		{`92233720368547758.07`, math.MaxInt64},
@@ -477,6 +479,8 @@ func TestMoneyJSONMarshaling(t *testing.T) {
 		`-1e20`,
 		`1.5e20`,
 		`-1.5e20`,
+		`1e309`,
+		`1.0e309`,
 		`1e400`,
 		`92233720368547758.08`,
 		`-92233720368547758.09`,
@@ -484,6 +488,7 @@ func TestMoneyJSONMarshaling(t *testing.T) {
 		`{"inr": 1e20}`,
 		`{"inr": -1e20}`,
 		`{"inr": 1.5e20}`,
+		`{"inr": 1e309}`,
 		`{"inr": 1e400}`,
 		`{"inr": 92233720368547758.08}`,
 		`{"inr": -92233720368547758.09}`,
@@ -496,6 +501,9 @@ func TestMoneyJSONMarshaling(t *testing.T) {
 		if err := json.Unmarshal([]byte(raw), &got); err == nil {
 			t.Errorf("json.Unmarshal(%s) expected error, got nil (paise=%d)", raw, got.Paise())
 		}
+	}
+	if err := uErr.UnmarshalJSON([]byte(`12.34trailing`)); err == nil {
+		t.Fatal("expected error for trailing garbage in UnmarshalJSON")
 	}
 }
 

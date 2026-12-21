@@ -2,7 +2,6 @@ package fintechin
 
 import (
 	"errors"
-	"math"
 	"net/url"
 	"strconv"
 	"strings"
@@ -163,11 +162,11 @@ func IsKnownPSPHandle(handle string) bool {
 }
 
 // isValidUPIAmount verifies that s strictly matches positive decimal format ^\d+(\.\d{1,2})?$
-// and parses to a finite positive float64, rejecting NaN, ±Inf, scientific notation, underscores,
-// hex floats, signs, whitespace, and amounts with more than 2 decimal places.
+// and parses to a positive exact int64 paise Money value via ParseINR, rejecting NaN, ±Inf,
+// scientific notation, underscores, hex floats, signs, whitespace, int64 overflow, and amounts
+// with more than 2 decimal places.
 func isValidUPIAmount(s string) bool {
 	dotIdx := -1
-	hasNonZero := false
 	for i := 0; i < len(s); i++ {
 		c := s[i]
 		if c == '.' {
@@ -180,44 +179,73 @@ func isValidUPIAmount(s string) bool {
 		if c < '0' || c > '9' {
 			return false
 		}
-		if c != '0' {
-			hasNonZero = true
-		}
-	}
-	if !hasNonZero {
-		return false
 	}
 	if dotIdx != -1 && len(s)-dotIdx-1 > 2 {
 		return false
 	}
-	amtVal, err := strconv.ParseFloat(s, 64)
-	if err != nil || math.IsNaN(amtVal) || math.IsInf(amtVal, 0) || amtVal <= 0 {
-		return false
+	m, err := ParseINR(s)
+	return err == nil && m.IsPositive()
+}
+
+func hasControlChar(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < 0x20 || s[i] == 0x7f {
+			return true
+		}
 	}
-	return true
+	return false
 }
 
 func hasUPICRLF(params UPIParams) bool {
-	return strings.ContainsAny(params.PayeeAddress, "\r\n") ||
-		strings.ContainsAny(params.PayeeName, "\r\n") ||
-		strings.ContainsAny(params.Amount, "\r\n") ||
-		strings.ContainsAny(params.Currency, "\r\n") ||
-		strings.ContainsAny(params.Note, "\r\n") ||
-		strings.ContainsAny(params.RefID, "\r\n") ||
-		strings.ContainsAny(params.MerchantCode, "\r\n") ||
-		strings.ContainsAny(params.URL, "\r\n")
+	return hasControlChar(params.PayeeAddress) ||
+		hasControlChar(params.PayeeName) ||
+		hasControlChar(params.Amount) ||
+		hasControlChar(params.Currency) ||
+		hasControlChar(params.Note) ||
+		hasControlChar(params.RefID) ||
+		hasControlChar(params.MerchantCode) ||
+		hasControlChar(params.URL)
+}
+
+func hasQueryControlChars(q url.Values) bool {
+	for k, vals := range q {
+		if hasControlChar(k) {
+			return true
+		}
+		for _, v := range vals {
+			if hasControlChar(v) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func isValidUPIReferenceURL(raw string) bool {
+	for i := 0; i < len(raw); i++ {
+		if raw[i] <= 0x20 || raw[i] == 0x7f || raw[i] == '\\' {
+			return false
+		}
+	}
+	lower := strings.ToLower(raw)
+	if strings.Contains(lower, "%0d") || strings.Contains(lower, "%0a") || strings.Contains(lower, "%00") {
+		return false
+	}
 	parsed, err := url.Parse(raw)
-	if err != nil {
+	if err != nil || parsed.Opaque != "" || parsed.User != nil {
 		return false
 	}
 	scheme := strings.ToLower(parsed.Scheme)
-	if scheme != "http" && scheme != "https" {
+	if (scheme != "http" && scheme != "https") || parsed.Hostname() == "" {
 		return false
 	}
-	return parsed.Host != ""
+	if portStr := parsed.Port(); portStr != "" {
+		port, err := strconv.Atoi(portStr)
+		if err != nil || port < 1 || port > 65535 {
+			return false
+		}
+	}
+	return true
 }
 
 // GenerateUPIURI constructs a compliant UPI Intent / QR URI ("upi://pay?...").
@@ -280,16 +308,17 @@ func GenerateUPIURI(params UPIParams) (string, error) {
 }
 
 // ParseUPIURI parses and validates a UPI Intent / QR URI ("upi://pay?...") into UPIParams.
-// Rejects unexpected path segments (e.g. "upi://pay/evil?..."), embedded userinfo, malformed
-// query encodings, percent-encoded CR/LF in any decoded parameter, invalid 'am' amounts,
-// and non-http/https 'url' schemes (such as javascript: or data:).
+// Rejects unexpected path segments (e.g. "upi://pay/evil?..."), fragments, embedded userinfo,
+// malformed query encodings, duplicate payment parameters ('pa', 'am', 'url'), percent-encoded
+// CR/LF/NUL or ASCII control bytes in any decoded parameter, invalid 'am' amounts, and
+// non-http/https, userinfo-bearing, backslash, or CRLF/NUL-smuggled 'url' values.
 func ParseUPIURI(uriStr string) (UPIParams, error) {
 	u, err := url.Parse(uriStr)
 	if err != nil {
 		return UPIParams{}, err
 	}
 
-	if u.Scheme != "upi" || u.User != nil {
+	if u.Scheme != "upi" || u.User != nil || u.Fragment != "" {
 		return UPIParams{}, ErrInvalidUPIScheme
 	}
 	// Accept only "upi://pay?...", "upi://pay/?...", "upi:///pay?...", or "upi:///pay/?..."
@@ -304,9 +333,21 @@ func ParseUPIURI(uriStr string) (UPIParams, error) {
 	if err != nil {
 		return UPIParams{}, err
 	}
+	if hasQueryControlChars(q) {
+		return UPIParams{}, ErrInvalidUPICRLF
+	}
+	if len(q["pa"]) > 1 {
+		return UPIParams{}, ErrInvalidUPIFormat
+	}
 	pa := q.Get("pa")
 	if pa == "" {
 		return UPIParams{}, ErrInvalidUPIMissingPayee
+	}
+	if len(q["am"]) > 1 {
+		return UPIParams{}, ErrInvalidUPIAmount
+	}
+	if len(q["url"]) > 1 {
+		return UPIParams{}, ErrInvalidUPIURL
 	}
 
 	params := UPIParams{
@@ -318,10 +359,6 @@ func ParseUPIURI(uriStr string) (UPIParams, error) {
 		RefID:        q.Get("tr"),
 		MerchantCode: q.Get("mc"),
 		URL:          q.Get("url"),
-	}
-
-	if hasUPICRLF(params) {
-		return UPIParams{}, ErrInvalidUPICRLF
 	}
 
 	if err := ValidateUPI(params.PayeeAddress); err != nil {

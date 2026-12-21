@@ -524,20 +524,20 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
-| `ErrInvalidUPIFormat` | var | `upi.go:13` |
-| `ErrInvalidUPIUsername` | var | `upi.go:15` |
-| `ErrInvalidUPIHandle` | var | `upi.go:17` |
-| `ErrInvalidUPIScheme` | var | `upi.go:19` |
-| `ErrInvalidUPIMissingPayee` | var | `upi.go:21` |
-| `ErrInvalidUPICRLF` | var | `upi.go:23` |
-| `ErrInvalidUPIAmount` | var | `upi.go:25` |
-| `ErrInvalidUPIURL` | var | `upi.go:27` |
-| `UPIParams` | struct | `upi.go:75` |
-| `ValidateUPI` | func | `upi.go:92` |
-| `IsValidUPI` | func | `upi.go:154` |
-| `IsKnownPSPHandle` | func | `upi.go:159` |
-| `GenerateUPIURI` | func | `upi.go:231` |
-| `ParseUPIURI` | func | `upi.go:286` |
+| `ErrInvalidUPIFormat` | var | `upi.go:12` |
+| `ErrInvalidUPIUsername` | var | `upi.go:14` |
+| `ErrInvalidUPIHandle` | var | `upi.go:16` |
+| `ErrInvalidUPIScheme` | var | `upi.go:18` |
+| `ErrInvalidUPIMissingPayee` | var | `upi.go:20` |
+| `ErrInvalidUPICRLF` | var | `upi.go:22` |
+| `ErrInvalidUPIAmount` | var | `upi.go:24` |
+| `ErrInvalidUPIURL` | var | `upi.go:26` |
+| `UPIParams` | struct | `upi.go:74` |
+| `ValidateUPI` | func | `upi.go:91` |
+| `IsValidUPI` | func | `upi.go:153` |
+| `IsKnownPSPHandle` | func | `upi.go:158` |
+| `GenerateUPIURI` | func | `upi.go:259` |
+| `ParseUPIURI` | func | `upi.go:315` |
 
 ### `webhook.go` (9 symbols)
 
