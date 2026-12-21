@@ -1,4 +1,4 @@
-# Golden Vectors — `go-fintech-india` (`v0.12.0`)
+# Golden Vectors — `go-fintech-india` (`v0.13.0`)
 
 Machine-readable statutory conformance vectors shared by this Go library and the TypeScript package `@abeta.dev/india`. Both test suites load the same JSON files and must produce identical results.
 

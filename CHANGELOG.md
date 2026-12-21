@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-21
+
+Additive IST-aware statutory boundary helpers (`TDSPaymentCodeIST`, `ActiveTaxActIST`, `FYFromDateIST`) and fail-closed validation sentinels (`ErrConflictingDeducteeKind`, `ErrInvalidDate`, `ErrInvalidUPIURL`), paired with comprehensive overflow, parser, payroll, challan, UPI URI, Cashfree webhook, and Module Code-Owner Agent security hardening — strictly in exact `int64` paise (`Money`) with `0 allocs/op` hot paths, `100.0%` statement coverage across 26 domain files (403 exported symbols), and zero external dependencies. No breaking changes.
+
 ### Added
 - `ErrConflictingDeducteeKind`, `ErrInvalidDate`, `TDSPaymentCodeIST`: Fail-closed error sentinels for conflicting pre-qualified `TDSPaymentCode` deductee kinds (e.g. `"194C_IND"` paired with `DeducteeKindOther`) and missing zero `time.Time{}` dates, plus zero-allocation (`0 allocs/op`) IST-aware `TDSPaymentCodeIST` (`tds.go`).
 - `ActiveTaxActIST`, `FYFromDateIST`: Zero-allocation (`0 allocs/op`) India Standard Time (`UTC+05:30`) statutory boundary helpers aligning UTC server timestamps with India's midnight 1 April cutoff (`taxref.go`, `fy.go`).
@@ -26,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `webhook.go`: Hardened `ValidateCashfreeWebhook` to fail closed (`ErrMalformedWebhook`) when `tolerance <= 0` instead of silently skipping timestamp replay-window checks, and eliminated `math.MinInt64` duration negation wrap-around on extreme far-future timestamps.
 
 ### Documentation
-- Regenerated `docs/CODEGRAPH.md` across all 26 domain files (403 exported AST `file:line` symbol coordinates), added `ExampleTDSPaymentCodeIST` in `example_test.go`, and synchronized `AGENTS.md`, `README.md`, `docs/ARCHITECTURE.md`, `docs/FLOWS.md`, `docs/VERSIONING.md`, `docs/index.html`, `llms.txt`, `docs/llms.txt`, `skills/*/SKILL.md`, and `.github/` agent/instruction specs.
+- Regenerated `docs/CODEGRAPH.md` across all 26 domain files (403 exported AST `file:line` symbol coordinates), added `ExampleTDSPaymentCodeIST` in `example_test.go`, and synchronized `AGENTS.md`, `README.md`, `SECURITY.md` (`0.13.x` Active / Current), `docs/ARCHITECTURE.md`, `docs/FLOWS.md`, `docs/GOLDEN_VECTORS.md`, `docs/VERSIONING.md`, `docs/index.html`, `llms.txt`, `docs/llms.txt`, `skills/*/SKILL.md`, `scripts/check_version.sh`, and `.github/` agent/instruction/workflow specs to `v0.13.0`.
 
 ## [0.12.0] - 2026-12-18
 
