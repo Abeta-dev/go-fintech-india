@@ -2,7 +2,8 @@ package fintechin
 
 import (
 	"errors"
-	"math"
+	"strings"
+	"time"
 )
 
 // TDSSection represents an Indian Income Tax Act Section for Tax Deducted at Source (TDS).
@@ -69,60 +70,6 @@ type TDSBreakdown struct {
 	Section206AAApplied bool
 	TDSAmount           Money
 	NetPayable          Money
-}
-
-// TDSThresholdRule defines the statutory single-payment, monthly aggregate (for Section 194I
-// w.e.f. FY 2025-26), and annual aggregate TDS exemption limits along with the governing
-// statutory code for a TDSSection in an Indian FinancialYear.
-//
-// For Section 194I from FY 2025-26 onward, MonthlyAggregateLimit carries the statutory ₹50,000
-// per-month-or-part-of-a-month limit (SinglePaymentLimit mirrors ₹50,000 for backward compatibility
-// with v0.10.0 callers).
-type TDSThresholdRule struct {
-	SinglePaymentLimit    Money
-	MonthlyAggregateLimit Money
-	AnnualAggregateLimit  Money
-	StatutoryCode         string
-}
-
-// TDSThresholdInput carries the GST-exclusive payment amount, prior financial-year and
-// calendar-month aggregates, statutory section, deductee PAN, and Indian FinancialYear
-// for threshold-aware TDS evaluation via CalculateTDSWithAggregates.
-//
-// For Section 194I from FY 2025-26 onward (Finance Act 2025 / Income-tax Act 2025 Section 393(1)),
-// set PriorMonthTotal to the aggregate rent credited or paid to the same deductee earlier in the
-// same calendar month (PriorFYTotal may be left zero when only evaluating monthly rent).
-type TDSThresholdInput struct {
-	Gross           Money
-	PriorFYTotal    Money
-	PriorMonthTotal Money
-	Section         TDSSection
-	DeducteePAN     string
-	FinancialYear   FinancialYear
-}
-
-// TDSThresholdBreakdown holds the deterministic integer-paise TDS calculation result
-// evaluated against statutory single-payment, monthly aggregate, and annual aggregate
-// exemption thresholds for a specific Indian FinancialYear.
-type TDSThresholdBreakdown struct {
-	GrossAmount             Money
-	PriorFYTotal            Money
-	PriorMonthTotal         Money
-	CumulativeAmount        Money
-	MonthlyCumulativeAmount Money
-	TaxableBase             Money
-	SingleLimit             Money
-	MonthlyLimit            Money
-	AnnualLimit             Money
-	Section                 TDSSection
-	StatutoryCode           string
-	FinancialYear           FinancialYear
-	BaseRateBps             int64
-	EffectiveRateBps        int64
-	Section206AAApplied     bool
-	ThresholdExceeded       bool
-	TDSAmount               Money
-	NetPayable              Money
 }
 
 type tdsSectionSpec struct {
@@ -312,35 +259,6 @@ func TDSRateBps(section TDSSection) (int64, error) {
 	return spec.rateBps, nil
 }
 
-// TDSThreshold returns the statutory single-payment (or monthly) and annual aggregate TDS exemption limits
-// along with the governing statutory code for a TDSSection in the given Indian FinancialYear.
-//
-// Statutory schedules supported:
-//   - FY 2024-25 and earlier (fy.Year < 2025): Income Tax Act, 1961 exemption thresholds
-//     (e.g., 194J ₹30,000, 194H ₹15,000, 194I ₹2,40,000/FY).
-//   - FY 2025-26 (fy.Year == 2025, Finance Act 2025): Updated thresholds for 194J (₹50,000/FY),
-//     194H (₹20,000/FY), and 194I (₹50,000 per month or part of a month; no annual aggregate limit).
-//   - FY 2026-27 onward (fy.Year >= 2026, Income Tax Act 2025): Unified Section 393(1) table
-//     with statutory 4-digit Challan ITNS 281N / TRACES payment codes (e.g., 393(1)-1023 for 194C
-//     Individual/HUF and 393(1)-1024 for 194C Others under Table Sl. No. 6(i) — distinct from 1021,
-//     which is Section 194A interest; 393(1)-1027 for 194J professional fees; 393(1)-1033 for 194R
-//     business benefits/perquisites).
-//
-// Note for Section 194O: the returned ₹5,00,000 AnnualAggregateLimit applies only to resident
-// Individual and HUF e-commerce participants who have furnished a valid PAN (Section 194O(2) /
-// Income Tax Act 2025 Section 393(1) Table Sl. No. 8(v)); Companies, Firms, and other entities
-// have a ₹0 threshold (enforced automatically in CalculateTDSWithThreshold).
-func TDSThreshold(section TDSSection, fy FinancialYear) (TDSThresholdRule, error) {
-	if fy.Year <= 0 {
-		return TDSThresholdRule{}, ErrInvalidFinancialYear
-	}
-	spec, ok := lookupTDSSectionSpec(section)
-	if !ok {
-		return TDSThresholdRule{}, ErrUnsupportedTDSSection
-	}
-	return spec.thresholdRule(fy), nil
-}
-
 // CalculateTDS computes the statutory Tax Deducted at Source (TDS) and net payable amount in exact integer paise.
 // If deducteePAN is missing or fails ValidatePAN, Section 206AA / Income Tax Act 2025 Section 397(2) higher
 // withholding is applied: 5.00% (Section206AA194OQRateBps) for Sections 194O and 194Q per the second proviso
@@ -378,178 +296,252 @@ func CalculateTDS(gross Money, section TDSSection, deducteePAN string) (TDSBreak
 	}, nil
 }
 
-func resolveEffectiveRule(section TDSSection, spec tdsSectionSpec, deducteePAN string, fy FinancialYear) TDSThresholdRule {
-	rule := spec.thresholdRule(fy)
-	if section == TDSSection194OECommerce {
-		entity, err := EntityType(deducteePAN)
-		if err != nil || (entity != EntityTypeIndividual && entity != EntityTypeHUF) {
-			rule.AnnualAggregateLimit = NewMoney(0)
+// DeducteeKind classifies the deductee for the purpose of selecting a TDS payment code.
+// Only bare Section 194C distinguishes by kind (Individual/HUF vs all other persons); pre-qualified
+// aliases ("194C_IND", "194C_OTH") pin their respective kind, and every other supported section is
+// kind-independent and accepts any valid DeducteeKind (including DeducteeKindUnspecified).
+type DeducteeKind string
+
+const (
+	// DeducteeKindUnspecified is the zero value; it is rejected for sections whose code depends on the deductee (bare Section 194C).
+	DeducteeKindUnspecified DeducteeKind = ""
+	// DeducteeKindIndividualHUF denotes an Individual or Hindu Undivided Family deductee.
+	DeducteeKindIndividualHUF DeducteeKind = "INDIVIDUAL_HUF"
+	// DeducteeKindOther denotes any deductee other than an Individual or HUF (company, firm, LLP, AOP, trust, ...).
+	DeducteeKindOther DeducteeKind = "OTHER"
+)
+
+func (k DeducteeKind) isValid() bool {
+	return k == DeducteeKindUnspecified || k == DeducteeKindIndividualHUF || k == DeducteeKindOther
+}
+
+var (
+	// ErrUnknownTDSPaymentSection indicates the section passed to TDSPaymentCode is not a supported TDS section.
+	ErrUnknownTDSPaymentSection = errors.New("tds: unknown TDS section for payment code resolution")
+	// ErrAmbiguousTDSSection indicates the section spans several payment codes (194A, 194I, 194J) and a
+	// sub-clause such as "194A(BANK_SENIOR)" / "194A(BANK)" / "194A(OTHER)", "194I(a)" / "194I(b)", or
+	// "194J(a)" / "194J(b)" / "194J(ba)" must be supplied.
+	ErrAmbiguousTDSSection = errors.New("tds: ambiguous TDS section; supply a sub-clause (e.g. 194A(OTHER), 194I(b), 194J(b))")
+	// ErrUnknownDeducteeKind indicates the DeducteeKind is not one of the declared constants.
+	ErrUnknownDeducteeKind = errors.New("tds: unknown deductee kind")
+	// ErrDeducteeKindRequired indicates the section's payment code depends on the deductee kind (bare Section 194C)
+	// but DeducteeKindUnspecified was supplied.
+	ErrDeducteeKindRequired = errors.New("tds: deductee kind is required for this section's payment code")
+	// ErrConflictingDeducteeKind indicates a pre-qualified section alias (such as "194C_IND" or "194C_OTH")
+	// was paired with a conflicting non-empty DeducteeKind.
+	ErrConflictingDeducteeKind = errors.New("tds: deductee kind conflicts with pre-qualified section")
+	// ErrInvalidDate indicates a required calendar date (asOf) is missing (zero time.Time).
+	ErrInvalidDate = errors.New("tds: date is required")
+)
+
+// TDSPaymentCodeResult is the resolved TDS payment code and statutory citation for a section, deductee
+// kind, and as-of calendar date. Under the Income-tax Act, 2025 (as-of on or after 1 April 2026) PaymentCode
+// is the full Section 393(1) code (e.g. "393(1)-1023") and ChallanCode its 4-digit Challan ITNS 281N / TRACES
+// suffix (e.g. "1023"). Under the Income-tax Act, 1961 (pre-1 April 2026), Challan ITNS 281 identifies
+// deductions by the section label itself, so PaymentCode and ChallanCode are empty strings.
+type TDSPaymentCodeResult struct {
+	Section      string
+	DeducteeKind DeducteeKind
+	Act          TaxActVersion
+	PaymentCode  string
+	ChallanCode  string
+	Citation     string
+}
+
+type paymentCodeSpec struct {
+	paymentCode  string
+	challanCode  string
+	citation2025 string
+}
+
+type paymentCodeRoute struct {
+	canonical    string
+	citation1961 string
+	taxRef       TaxRefKey
+	direct       paymentCodeSpec
+	ind          paymentCodeSpec
+	directSec    TDSSection
+	indSec       TDSSection
+	impliedKind  DeducteeKind
+	ambiguous    bool
+	byKind       bool
+}
+
+type paymentCodeDef struct {
+	aliases     []string
+	canonical   string
+	taxRef      TaxRefKey
+	directSec   TDSSection
+	indSec      TDSSection
+	directCode  string
+	impliedKind DeducteeKind
+	ambiguous   bool
+	byKind      bool
+}
+
+func newPaymentCodeSpec(canonical, code string) paymentCodeSpec {
+	_, challan, _ := strings.Cut(code, "-")
+	return paymentCodeSpec{
+		paymentCode:  code,
+		challanCode:  challan,
+		citation2025: "Section 393(1) (" + canonical + " of the 1961 Act), Income-tax Act, 2025, payment code " + code,
+	}
+}
+
+func buildPaymentCodeRoutes() map[string]paymentCodeRoute {
+	defs := []paymentCodeDef{
+		{aliases: []string{"194A"}, canonical: "194A", taxRef: TaxRefTDS194A, ambiguous: true},
+		{aliases: []string{"194A(BANK_SENIOR)", "194A_BANK_SENIOR"}, canonical: "194A(BANK_SENIOR)", taxRef: TaxRefTDS194A, directCode: "393(1)-1020"},
+		{aliases: []string{"194A(BANK)", "194A_BANK"}, canonical: "194A(BANK)", taxRef: TaxRefTDS194A, directCode: "393(1)-1021"},
+		{aliases: []string{"194A(OTHER)", "194A_OTHER"}, canonical: "194A(OTHER)", taxRef: TaxRefTDS194A, directCode: "393(1)-1022"},
+		{aliases: []string{"194C"}, canonical: "194C", taxRef: TaxRefTDS194C, indSec: TDSSection194CIndividual, directSec: TDSSection194COther, byKind: true},
+		{aliases: []string{"194C_IND"}, canonical: "194C", taxRef: TaxRefTDS194C, directSec: TDSSection194CIndividual, impliedKind: DeducteeKindIndividualHUF},
+		{aliases: []string{"194C_OTH"}, canonical: "194C", taxRef: TaxRefTDS194C, directSec: TDSSection194COther, impliedKind: DeducteeKindOther},
+		{aliases: []string{"194H"}, canonical: "194H", taxRef: TaxRefTDS194H, directSec: TDSSection194HCommission},
+		{aliases: []string{"194I"}, canonical: "194I", taxRef: TaxRefTDS194I, ambiguous: true},
+		{aliases: []string{"194I(A)", "194I_PLANT"}, canonical: "194I(a)", taxRef: TaxRefTDS194I, directSec: TDSSection194IPlant},
+		{aliases: []string{"194I(B)", "194I_LAND"}, canonical: "194I(b)", taxRef: TaxRefTDS194I, directSec: TDSSection194ILandBuilding},
+		{aliases: []string{"194J"}, canonical: "194J", taxRef: TaxRefTDS194J, ambiguous: true},
+		{aliases: []string{"194J(A)", "194J_TECH"}, canonical: "194J(a)", taxRef: TaxRefTDS194J, directSec: TDSSection194JTechnical},
+		{aliases: []string{"194J(B)", "194J_PROF"}, canonical: "194J(b)", taxRef: TaxRefTDS194J, directSec: TDSSection194JProfessional},
+		{aliases: []string{"194J(BA)", "194J(DIRECTOR)", "194J_DIRECTOR"}, canonical: "194J(ba)", taxRef: TaxRefTDS194J, directCode: "393(1)-1028"},
+		{aliases: []string{"194O"}, canonical: "194O", taxRef: TaxRefTDS194O, directSec: TDSSection194OECommerce},
+		{aliases: []string{"194Q"}, canonical: "194Q", taxRef: TaxRefTDS194Q, directSec: TDSSection194QPurchase},
+		{aliases: []string{"194R"}, canonical: "194R", taxRef: TaxRefTDS194R, directSec: TDSSection194RBenefit},
+		{aliases: []string{"194R(INKIND)", "194R_INKIND"}, canonical: "194R(INKIND)", taxRef: TaxRefTDS194R, directCode: "393(1)-1034"},
+	}
+
+	routes := make(map[string]paymentCodeRoute, 32)
+	for _, d := range defs {
+		r := paymentCodeRoute{
+			canonical:    d.canonical,
+			citation1961: "Section " + d.canonical + ", Income-tax Act, 1961",
+			taxRef:       d.taxRef,
+			directSec:    d.directSec,
+			indSec:       d.indSec,
+			impliedKind:  d.impliedKind,
+			ambiguous:    d.ambiguous,
+			byKind:       d.byKind,
+		}
+		if !d.ambiguous {
+			code := d.directCode
+			if code == "" {
+				code = tdsSectionSpecs[d.directSec].ita2025Code
+			}
+			r.direct = newPaymentCodeSpec(d.canonical, code)
+			if d.byKind {
+				r.ind = newPaymentCodeSpec(d.canonical, tdsSectionSpecs[d.indSec].ita2025Code)
+			}
+		}
+		for _, alias := range d.aliases {
+			routes[strings.ReplaceAll(alias, "_", "")] = r
 		}
 	}
-	return rule
+	return routes
 }
 
-func resolveThresholdTaxableBase(
-	section TDSSection,
-	grossPaise, priorFYPaise, cumulativeFYPaise, annualLimitPaise int64,
-	annualExceeded bool,
-	priorMonthPaise, cumulativeMonthPaise, monthlyLimitPaise int64,
-	monthlyExceeded bool,
-) int64 {
-	switch {
-	case section == TDSSection194QPurchase:
-		return min(cumulativeFYPaise-annualLimitPaise, grossPaise)
-	case monthlyExceeded && priorMonthPaise <= monthlyLimitPaise:
-		return cumulativeMonthPaise
-	case annualExceeded && priorFYPaise <= annualLimitPaise:
-		return cumulativeFYPaise
-	default:
-		return grossPaise
+var paymentCodeRoutes = buildPaymentCodeRoutes()
+
+func lookupPaymentCodeRoute(section string) (paymentCodeRoute, bool) {
+	var buf [32]byte
+	n := 0
+	for i := 0; i < len(section); i++ {
+		c := section[i]
+		if c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v' || c == '-' || c == '_' {
+			continue
+		}
+		if n >= len(buf) {
+			return paymentCodeRoute{}, false
+		}
+		if c >= 'a' && c <= 'z' {
+			c -= 'a' - 'A'
+		}
+		buf[n] = c
+		n++
 	}
+	route, ok := paymentCodeRoutes[string(buf[:n])]
+	return route, ok
 }
 
-// CalculateTDSWithAggregates computes statutory Tax Deducted at Source (TDS) in exact integer paise
-// after evaluating single-payment, monthly aggregate (Section 194I w.e.f. FY 2025-26), and annual
-// aggregate exemption thresholds for the specified Indian FinancialYear.
-//
-// Behavior by statutory rule:
-//   - Input hygiene: Pass GST-exclusive taxable values as Gross, PriorFYTotal, and PriorMonthTotal
-//     (per CBDT Circulars 23/2017 and 12/2022 Q5 for Section 194R). Returns ErrNegativeTDSAmount for
-//     any negative amount, ErrInvalidFinancialYear for FinancialYear.Year <= 0, ErrUnsupportedTDSSection
-//     for unrecognized sections, and ErrTDSAmountOverflow if PriorFYTotal + Gross or
-//     PriorMonthTotal + Gross overflows int64 paise.
-//   - Zero gross payment: When Gross is 0, no deduction is triggered regardless of PriorFYTotal or
-//     PriorMonthTotal (ThresholdExceeded is false, Section206AAApplied is false, EffectiveRateBps is 0,
-//     TDSAmount is 0).
-//   - Historical rates (Finance (No. 2) Act, 2024 effective 1 October 2024): For FinancialYear.Year <= 2023
-//     (FY 2023-24 and earlier), Section 194H applies 5.00% (500 bps) and Section 194O applies
-//     1.00% (100 bps). From FY 2024-25 onward (FinancialYear.Year >= 2024), the reduced 2.00% / 0.10% rates
-//     apply; for pre-1-Oct-2024 H1 FY 2024-25 transactions, pass explicit rates to CalculateBaseTDS.
-//   - Below threshold: ThresholdExceeded is false, TaxableBase and TDSAmount are zero,
-//     EffectiveRateBps is 0, Section206AAApplied is false, and NetPayable equals Gross.
-//   - Section 194Q (purchase of goods): TDS is computed strictly on the excess above ₹50,00,000
-//     (min(PriorFYTotal+Gross-AnnualLimit, Gross)).
-//   - Section 194I (rent) from FY 2025-26 onward: Finance Act 2025 / Income-tax Act 2025 Section 393(1)
-//     replaced the ₹2,40,000 annual threshold with ₹50,000 per month or part of a month
-//     (MonthlyAggregateLimit = ₹50,000, SinglePaymentLimit = ₹50,000 for backward compatibility,
-//     AnnualAggregateLimit = ₹0). When PriorMonthTotal + Gross <= ₹50,000, no TDS applies. On the
-//     payment that crosses ₹50,000 in a calendar month (PriorMonthTotal <= ₹50,000 and
-//     PriorMonthTotal + Gross > ₹50,000), TaxableBase equals the full month aggregate
-//     (PriorMonthTotal + Gross) to apply statutory monthly catch-up withholding. On subsequent
-//     payments in the same month after the ₹50,000 threshold was already exceeded
-//     (PriorMonthTotal > ₹50,000), TaxableBase equals Gross only. No annual catch-up applies.
-//   - Section 194O (e-commerce): Per Section 194O(2) / Income Tax Act 2025 Section 393(1) Sl. No. 8(v),
-//     the ₹5,00,000 annual exemption applies only when DeducteePAN is a valid Individual ('P') or HUF ('H')
-//     PAN. For Companies, Firms, other entity types, or missing/invalid PAN, AnnualLimit is ₹0 and TDS
-//     applies to every positive Gross amount from Rupee 1.
-//   - Annual aggregate catch-up sections (194C, 194J, 194H, 194I pre-FY2025-26, 194R, 194O Individual/HUF):
-//     On crossing AnnualAggregateLimit (PriorFYTotal <= AnnualAggregateLimit and
-//     PriorFYTotal+Gross > AnnualAggregateLimit), TaxableBase equals the full cumulative FY
-//     amount (PriorFYTotal + Gross) to apply statutory catch-up withholding. For Section 194C,
-//     if earlier single payments exceeding ₹30,000 already had TDS deducted, subtract prior
-//     deducted TDS when settling the catch-up debit. When AnnualAggregateLimit was already exceeded
-//     earlier in the FY, or when only SinglePaymentLimit is exceeded without crossing
-//     AnnualAggregateLimit, TaxableBase equals Gross.
-//   - Section 206AA / Income Tax Act 2025 Section 397(2): When ThresholdExceeded is true and
-//     DeducteePAN is missing or fails ValidatePAN, withholding escalates to Section206AA194OQRateBps
-//     (5.00% = 500 bps) for Sections 194O and 194Q, and Section206AARateBps (20.00% = 2000 bps)
-//     for all other sections.
-//
-// NetPayable always equals Gross - TDSAmount (preserving NetPayable + TDSAmount == GrossAmount).
-// When a catch-up deduction on crossing a monthly or annual threshold exceeds Gross (or for in-kind
-// Section 194R benefits), NetPayable is negative, representing the statutory TDS shortfall
-// recoverable from the deductee.
-func CalculateTDSWithAggregates(in TDSThresholdInput) (TDSThresholdBreakdown, error) {
-	if in.Gross.Paise() < 0 || in.PriorFYTotal.Paise() < 0 || in.PriorMonthTotal.Paise() < 0 {
-		return TDSThresholdBreakdown{}, ErrNegativeTDSAmount
+// DeducteeKindFromPAN derives the DeducteeKind from the 4th (entity) character of a valid PAN:
+// Individual ('P') and HUF ('H') map to DeducteeKindIndividualHUF, every other valid ITD entity
+// code ('A', 'B', 'C', 'F', 'G', 'J', 'L', 'T') maps to DeducteeKindOther.
+// It returns the underlying PAN validation error (including ErrInvalidPANEntityType) for malformed
+// or unrecognized-entity PANs with zero heap allocations.
+func DeducteeKindFromPAN(pan string) (DeducteeKind, error) {
+	entity, err := EntityType(pan)
+	if err != nil {
+		return DeducteeKindUnspecified, err
 	}
-	if in.FinancialYear.Year <= 0 {
-		return TDSThresholdBreakdown{}, ErrInvalidFinancialYear
+	if entity == EntityTypeIndividual || entity == EntityTypeHUF {
+		return DeducteeKindIndividualHUF, nil
 	}
+	return DeducteeKindOther, nil
+}
 
-	spec, ok := lookupTDSSectionSpec(in.Section)
+// TDSPaymentCode resolves the TDS payment code and statutory citation for a section label,
+// deductee kind, and as-of date with zero heap allocations (0 allocs/op).
+//
+// Input normalization is case-insensitive and ignores ASCII whitespace, '-', and '_', accepting
+// statutory labels ("194C", "194A(BANK_SENIOR)", "194A(BANK-SENIOR)", "194A(BANK)", "194A(OTHER)",
+// "194I(a)/(b)", "194J(a)/(b)/(ba)/(DIRECTOR)", "194H", "194O", "194Q", "194R", "194R(INKIND)")
+// and TDSSection constants ("194C_IND", "194C_OTH", "194I_PLANT", "194I_LAND", "194J_TECH", "194J_PROF").
+//
+// Date semantics: asOf must be non-zero (zero time fails closed with ErrInvalidDate) and is evaluated
+// in its own timezone via ActiveTaxAct(asOf); use TDSPaymentCodeIST for UTC server timestamps needing
+// India's midnight 1 April 2026 boundary. On/after 1 April 2026 returns the Section 393(1) Challan
+// ITNS 281N / TRACES payment code; earlier dates return ITA 1961 citations with empty numeric codes.
+//
+// Errors (use errors.Is): ErrInvalidDate, ErrUnknownTDSPaymentSection, ErrUnknownDeducteeKind,
+// ErrAmbiguousTDSSection (bare 194A/194I/194J), ErrDeducteeKindRequired (bare 194C without kind),
+// and ErrConflictingDeducteeKind (e.g. "194C_IND" with DeducteeKindOther).
+func TDSPaymentCode(section string, kind DeducteeKind, asOf time.Time) (TDSPaymentCodeResult, error) {
+	if asOf.IsZero() {
+		return TDSPaymentCodeResult{}, ErrInvalidDate
+	}
+	route, ok := lookupPaymentCodeRoute(section)
 	if !ok {
-		return TDSThresholdBreakdown{}, ErrUnsupportedTDSSection
+		return TDSPaymentCodeResult{}, ErrUnknownTDSPaymentSection
+	}
+	if !kind.isValid() {
+		return TDSPaymentCodeResult{}, ErrUnknownDeducteeKind
+	}
+	if route.ambiguous {
+		return TDSPaymentCodeResult{}, ErrAmbiguousTDSSection
+	}
+	if route.byKind && kind == DeducteeKindUnspecified {
+		return TDSPaymentCodeResult{}, ErrDeducteeKindRequired
+	}
+	if route.impliedKind != DeducteeKindUnspecified {
+		if kind != DeducteeKindUnspecified && kind != route.impliedKind {
+			return TDSPaymentCodeResult{}, ErrConflictingDeducteeKind
+		}
+		kind = route.impliedKind
 	}
 
-	grossPaise := in.Gross.Paise()
-	priorFYPaise := in.PriorFYTotal.Paise()
-	priorMonthPaise := in.PriorMonthTotal.Paise()
-	if priorFYPaise > math.MaxInt64-grossPaise || priorMonthPaise > math.MaxInt64-grossPaise {
-		return TDSThresholdBreakdown{}, ErrTDSAmountOverflow
+	res := TDSPaymentCodeResult{
+		Section:      route.canonical,
+		DeducteeKind: kind,
+		Act:          ActiveTaxAct(asOf),
 	}
-	cumulativeFYPaise := priorFYPaise + grossPaise
-	cumulativeMonthPaise := priorMonthPaise + grossPaise
-
-	rule := resolveEffectiveRule(in.Section, spec, in.DeducteePAN, in.FinancialYear)
-	singleLimitPaise := rule.SinglePaymentLimit.Paise()
-	monthlyLimitPaise := rule.MonthlyAggregateLimit.Paise()
-	annualLimitPaise := rule.AnnualAggregateLimit.Paise()
-
-	singleExceeded := singleLimitPaise > 0 && grossPaise > singleLimitPaise
-	monthlyExceeded := grossPaise > 0 && monthlyLimitPaise > 0 && cumulativeMonthPaise > monthlyLimitPaise
-	annualExceeded := grossPaise > 0 && annualLimitPaise > 0 && cumulativeFYPaise > annualLimitPaise
-	noLimitTriggered := grossPaise > 0 && singleLimitPaise == 0 && monthlyLimitPaise == 0 && annualLimitPaise == 0
-
-	baseRate := spec.baseRateBps(in.FinancialYear)
-	breakdown := TDSThresholdBreakdown{
-		GrossAmount:             in.Gross,
-		PriorFYTotal:            in.PriorFYTotal,
-		PriorMonthTotal:         in.PriorMonthTotal,
-		CumulativeAmount:        NewMoney(cumulativeFYPaise),
-		MonthlyCumulativeAmount: NewMoney(cumulativeMonthPaise),
-		SingleLimit:             rule.SinglePaymentLimit,
-		MonthlyLimit:            rule.MonthlyAggregateLimit,
-		AnnualLimit:             rule.AnnualAggregateLimit,
-		Section:                 in.Section,
-		StatutoryCode:           rule.StatutoryCode,
-		FinancialYear:           in.FinancialYear,
-		BaseRateBps:             baseRate,
-		NetPayable:              in.Gross,
+	if res.Act == TaxAct1961 {
+		res.Citation = route.citation1961
+		return res, nil
 	}
 
-	if !singleExceeded && !monthlyExceeded && !annualExceeded && !noLimitTriggered {
-		return breakdown, nil
+	spec := route.direct
+	if route.byKind && kind == DeducteeKindIndividualHUF {
+		spec = route.ind
 	}
-
-	effectiveRate := baseRate
-	section206AA := false
-	if ValidatePAN(in.DeducteePAN) != nil {
-		effectiveRate = spec.noPANRateBps
-		section206AA = true
-	}
-
-	taxableBasePaise := resolveThresholdTaxableBase(
-		in.Section, grossPaise,
-		priorFYPaise, cumulativeFYPaise, annualLimitPaise, annualExceeded,
-		priorMonthPaise, cumulativeMonthPaise, monthlyLimitPaise, monthlyExceeded,
-	)
-	tdsPaise := mulDivBpsHalfUp(taxableBasePaise, effectiveRate)
-
-	breakdown.TaxableBase = NewMoney(taxableBasePaise)
-	breakdown.EffectiveRateBps = effectiveRate
-	breakdown.Section206AAApplied = section206AA
-	breakdown.ThresholdExceeded = true
-	breakdown.TDSAmount = NewMoney(tdsPaise)
-	breakdown.NetPayable = NewMoney(grossPaise - tdsPaise)
-
-	return breakdown, nil
+	res.PaymentCode = spec.paymentCode
+	res.ChallanCode = spec.challanCode
+	res.Citation = spec.citation2025
+	return res, nil
 }
 
-// CalculateTDSWithThreshold computes statutory Tax Deducted at Source (TDS) in exact integer paise
-// after evaluating single-payment (or monthly) and annual aggregate exemption thresholds for the
-// specified Indian FinancialYear.
-//
-// It delegates to CalculateTDSWithAggregates with a zero PriorMonthTotal. For split Section 194I
-// rent payments in the same calendar month from FY 2025-26 onward, use CalculateTDSWithAggregates
-// with PriorMonthTotal populated so split payments crossing ₹50,000/month trigger statutory monthly
-// catch-up withholding while preserving NetPayable = Gross - TDSAmount.
-func CalculateTDSWithThreshold(gross, priorFYTotal Money, section TDSSection, deducteePAN string, fy FinancialYear) (TDSThresholdBreakdown, error) {
-	return CalculateTDSWithAggregates(TDSThresholdInput{
-		Gross:         gross,
-		PriorFYTotal:  priorFYTotal,
-		Section:       section,
-		DeducteePAN:   deducteePAN,
-		FinancialYear: fy,
-	})
+// TDSPaymentCodeIST resolves the TDS payment code and statutory citation after converting asOf
+// to India Standard Time (IST, UTC+05:30), ensuring UTC timestamps align with India's midnight
+// 1 April 2026 statutory commencement boundary with zero heap allocations (0 allocs/op).
+func TDSPaymentCodeIST(section string, kind DeducteeKind, asOf time.Time) (TDSPaymentCodeResult, error) {
+	return TDSPaymentCode(section, kind, asOf.In(istLocation))
 }

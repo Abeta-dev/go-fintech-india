@@ -102,6 +102,27 @@ func gvStr(t *testing.T, m map[string]any, key string) string {
 
 func gvOut(m Money) string { return fmt.Sprintf("%d", m.Paise()) }
 
+func gvTDSBreakdown(b TDSThresholdBreakdown, includeMonthlyCum bool) map[string]any {
+	out := map[string]any{
+		"threshold_exceeded":      b.ThresholdExceeded,
+		"cumulative_amount_paise": gvOut(b.CumulativeAmount),
+		"single_limit_paise":      gvOut(b.SingleLimit),
+		"monthly_limit_paise":     gvOut(b.MonthlyLimit),
+		"annual_limit_paise":      gvOut(b.AnnualLimit),
+		"taxable_base_paise":      gvOut(b.TaxableBase),
+		"base_rate_bps":           b.BaseRateBps,
+		"effective_rate_bps":      b.EffectiveRateBps,
+		"section_206aa_applied":   b.Section206AAApplied,
+		"tds_paise":               gvOut(b.TDSAmount),
+		"net_payable_paise":       gvOut(b.NetPayable),
+		"statutory_code":          b.StatutoryCode,
+	}
+	if includeMonthlyCum {
+		out["monthly_cumulative_amount_paise"] = gvOut(b.MonthlyCumulativeAmount)
+	}
+	return out
+}
+
 // goldenActual executes the library function named by the vector and returns the actual
 // result in the same JSON shape as Vector.Expected.
 func goldenActual(t *testing.T, v goldenVector) map[string]any {
@@ -134,20 +155,7 @@ func goldenActual(t *testing.T, v goldenVector) map[string]any {
 	case "tds_threshold":
 		var b TDSThresholdBreakdown
 		b, err = CalculateTDSWithThreshold(gvPaise(t, in, "gross_paise"), gvPaise(t, in, "prior_fy_total_paise"), TDSSection(gvStr(t, in, "section")), gvStr(t, in, "pan"), FinancialYear{Year: int(gvInt(t, in, "fy_start_year"))})
-		out = map[string]any{
-			"threshold_exceeded":      b.ThresholdExceeded,
-			"cumulative_amount_paise": gvOut(b.CumulativeAmount),
-			"single_limit_paise":      gvOut(b.SingleLimit),
-			"monthly_limit_paise":     gvOut(b.MonthlyLimit),
-			"annual_limit_paise":      gvOut(b.AnnualLimit),
-			"taxable_base_paise":      gvOut(b.TaxableBase),
-			"base_rate_bps":           b.BaseRateBps,
-			"effective_rate_bps":      b.EffectiveRateBps,
-			"section_206aa_applied":   b.Section206AAApplied,
-			"tds_paise":               gvOut(b.TDSAmount),
-			"net_payable_paise":       gvOut(b.NetPayable),
-			"statutory_code":          b.StatutoryCode,
-		}
+		out = gvTDSBreakdown(b, false)
 	case "tds_aggregates":
 		var b TDSThresholdBreakdown
 		b, err = CalculateTDSWithAggregates(TDSThresholdInput{
@@ -158,21 +166,7 @@ func goldenActual(t *testing.T, v goldenVector) map[string]any {
 			DeducteePAN:     gvStr(t, in, "pan"),
 			FinancialYear:   FinancialYear{Year: int(gvInt(t, in, "fy_start_year"))},
 		})
-		out = map[string]any{
-			"threshold_exceeded":              b.ThresholdExceeded,
-			"cumulative_amount_paise":         gvOut(b.CumulativeAmount),
-			"monthly_cumulative_amount_paise": gvOut(b.MonthlyCumulativeAmount),
-			"single_limit_paise":              gvOut(b.SingleLimit),
-			"monthly_limit_paise":             gvOut(b.MonthlyLimit),
-			"annual_limit_paise":              gvOut(b.AnnualLimit),
-			"taxable_base_paise":              gvOut(b.TaxableBase),
-			"base_rate_bps":                   b.BaseRateBps,
-			"effective_rate_bps":              b.EffectiveRateBps,
-			"section_206aa_applied":           b.Section206AAApplied,
-			"tds_paise":                       gvOut(b.TDSAmount),
-			"net_payable_paise":               gvOut(b.NetPayable),
-			"statutory_code":                  b.StatutoryCode,
-		}
+		out = gvTDSBreakdown(b, true)
 	case "tds_payment_code":
 		asOf, perr := time.Parse("2006-01-02", gvStr(t, in, "as_of"))
 		if perr != nil {

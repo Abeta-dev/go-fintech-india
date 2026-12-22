@@ -54,7 +54,7 @@
 /gst_tax_test.go            @umesh0492
 /tds.go                     @umesh0492
 /tds_test.go                @umesh0492
-/tds_paymentcode.go         @umesh0492
+/tds_threshold.go           @umesh0492
 /tds_paymentcode_test.go    @umesh0492
 /golden_vectors_test.go     @umesh0492
 /testdata/                  @umesh0492

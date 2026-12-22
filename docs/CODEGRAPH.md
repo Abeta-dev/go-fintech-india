@@ -475,57 +475,57 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `ResolveTaxReference` | func | `taxref.go:244` |
 | `ListTaxReferences` | func | `taxref.go:276` |
 
-### `tds.go` (28 symbols)
+### `tds.go` (36 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
-| `TDSSection` | type | `tds.go:9` |
-| `TDSSection194CIndividual` | const | `tds.go:15` |
-| `TDSSection194COther` | const | `tds.go:19` |
-| `TDSSection194JTechnical` | const | `tds.go:21` |
-| `TDSSection194JProfessional` | const | `tds.go:23` |
-| `TDSSection194HCommission` | const | `tds.go:25` |
-| `TDSSection194IPlant` | const | `tds.go:27` |
-| `TDSSection194ILandBuilding` | const | `tds.go:29` |
-| `TDSSection194QPurchase` | const | `tds.go:31` |
-| `TDSSection194OECommerce` | const | `tds.go:33` |
-| `TDSSection194RBenefit` | const | `tds.go:35` |
-| `Section206AARateBps` | const | `tds.go:42` |
-| `Section206AA194OQRateBps` | const | `tds.go:47` |
-| `ErrUnsupportedTDSSection` | var | `tds.go:52` |
-| `ErrNegativeTDSAmount` | var | `tds.go:54` |
-| `ErrTDSAmountOverflow` | var | `tds.go:56` |
-| `ErrInvalidFinancialYear` | var | `tds.go:58` |
-| `ErrInvalidTDSRate` | var | `tds.go:60` |
-| `TDSBreakdown` | struct | `tds.go:64` |
-| `TDSThresholdRule` | struct | `tds.go:81` |
-| `TDSThresholdInput` | struct | `tds.go:95` |
-| `TDSThresholdBreakdown` | struct | `tds.go:107` |
-| `CalculateBaseTDS` | func | `tds.go:294` |
-| `TDSRateBps` | func | `tds.go:307` |
-| `TDSThreshold` | func | `tds.go:333` |
-| `CalculateTDS` | func | `tds.go:350` |
-| `CalculateTDSWithAggregates` | func | `tds.go:462` |
-| `CalculateTDSWithThreshold` | func | `tds.go:547` |
+| `TDSSection` | type | `tds.go:10` |
+| `TDSSection194CIndividual` | const | `tds.go:16` |
+| `TDSSection194COther` | const | `tds.go:20` |
+| `TDSSection194JTechnical` | const | `tds.go:22` |
+| `TDSSection194JProfessional` | const | `tds.go:24` |
+| `TDSSection194HCommission` | const | `tds.go:26` |
+| `TDSSection194IPlant` | const | `tds.go:28` |
+| `TDSSection194ILandBuilding` | const | `tds.go:30` |
+| `TDSSection194QPurchase` | const | `tds.go:32` |
+| `TDSSection194OECommerce` | const | `tds.go:34` |
+| `TDSSection194RBenefit` | const | `tds.go:36` |
+| `Section206AARateBps` | const | `tds.go:43` |
+| `Section206AA194OQRateBps` | const | `tds.go:48` |
+| `ErrUnsupportedTDSSection` | var | `tds.go:53` |
+| `ErrNegativeTDSAmount` | var | `tds.go:55` |
+| `ErrTDSAmountOverflow` | var | `tds.go:57` |
+| `ErrInvalidFinancialYear` | var | `tds.go:59` |
+| `ErrInvalidTDSRate` | var | `tds.go:61` |
+| `TDSBreakdown` | struct | `tds.go:65` |
+| `CalculateBaseTDS` | func | `tds.go:241` |
+| `TDSRateBps` | func | `tds.go:254` |
+| `CalculateTDS` | func | `tds.go:268` |
+| `DeducteeKind` | type | `tds.go:303` |
+| `DeducteeKindUnspecified` | const | `tds.go:307` |
+| `DeducteeKindIndividualHUF` | const | `tds.go:309` |
+| `DeducteeKindOther` | const | `tds.go:311` |
+| `ErrUnknownTDSPaymentSection` | var | `tds.go:320` |
+| `ErrAmbiguousTDSSection` | var | `tds.go:324` |
+| `ErrUnknownDeducteeKind` | var | `tds.go:326` |
+| `ErrDeducteeKindRequired` | var | `tds.go:329` |
+| `ErrConflictingDeducteeKind` | var | `tds.go:332` |
+| `ErrInvalidDate` | var | `tds.go:334` |
+| `TDSPaymentCodeResult` | struct | `tds.go:342` |
+| `DeducteeKindFromPAN` | func | `tds.go:471` |
+| `TDSPaymentCode` | func | `tds.go:498` |
+| `TDSPaymentCodeIST` | func | `tds.go:545` |
 
-### `tds_paymentcode.go` (14 symbols)
+### `tds_threshold.go` (6 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
-| `DeducteeKind` | type | `tds_paymentcode.go:13` |
-| `DeducteeKindUnspecified` | const | `tds_paymentcode.go:17` |
-| `DeducteeKindIndividualHUF` | const | `tds_paymentcode.go:19` |
-| `DeducteeKindOther` | const | `tds_paymentcode.go:21` |
-| `ErrUnknownTDSPaymentSection` | var | `tds_paymentcode.go:30` |
-| `ErrAmbiguousTDSSection` | var | `tds_paymentcode.go:34` |
-| `ErrUnknownDeducteeKind` | var | `tds_paymentcode.go:36` |
-| `ErrDeducteeKindRequired` | var | `tds_paymentcode.go:39` |
-| `ErrConflictingDeducteeKind` | var | `tds_paymentcode.go:42` |
-| `ErrInvalidDate` | var | `tds_paymentcode.go:44` |
-| `TDSPaymentCodeResult` | struct | `tds_paymentcode.go:52` |
-| `DeducteeKindFromPAN` | func | `tds_paymentcode.go:181` |
-| `TDSPaymentCode` | func | `tds_paymentcode.go:208` |
-| `TDSPaymentCodeIST` | func | `tds_paymentcode.go:255` |
+| `TDSThresholdRule` | struct | `tds_threshold.go:12` |
+| `TDSThresholdInput` | struct | `tds_threshold.go:35` |
+| `TDSThresholdBreakdown` | struct | `tds_threshold.go:51` |
+| `TDSThreshold` | func | `tds_threshold.go:91` |
+| `CalculateTDSWithAggregates` | func | `tds_threshold.go:214` |
+| `CalculateTDSWithThreshold` | func | `tds_threshold.go:292` |
 
 ### `upi.go` (14 symbols)
 
