@@ -2,7 +2,7 @@
 
 Machine-readable statutory conformance vectors shared by this Go library and the TypeScript package `@abeta.dev/india`. Both test suites load the same JSON files and must produce identical results.
 
-- Location: `testdata/golden_<domain>_fy<YYYY>-<YY>.json` (`gst`, `tds`), one file per domain and tax year.
+- Location: `testdata/golden_<domain>_fy<YYYY>-<YY>.json` (`gst`, `tds`) for frozen cross-repo `india-tax-kyc-v1` shared fixtures, plus additive `testdata/golden_tds_aggregates_fy<YYYY>-<YY>.json` fixtures for `tds_aggregates` (`CalculateTDSWithAggregates`, `library_min_version: v0.14.0`).
 - Go consumer: `TestGoldenVectors` in `golden_vectors_test.go` loads every `testdata/golden_*.json`.
 - Other languages: copy the `testdata/golden_*.json` files verbatim (pin the `library_min_version`) and implement the small dispatcher below.
 
@@ -41,9 +41,10 @@ Machine-readable statutory conformance vectors shared by this Go library and the
 | `gst_by_state` | `CalculateGSTByState` | `taxable_paise`, `rate_bps`, `seller_state`, `buyer_state` | `supply_type`, `cgst_paise`, `sgst_paise`, `igst_paise`, `total_tax_paise`, `total_invoice_paise` |
 | `round_to_nearest_rupee` | `RoundToNearestRupee` | `paise` | `paise` |
 | `tds_threshold` | `CalculateTDSWithThreshold` | `section` (`194C_IND`, `194J_PROF`, ...), `gross_paise`, `prior_fy_total_paise`, `pan` (empty = missing; valid fixtures satisfy ITD entity charset `[ABCFGHLJPT]`), `fy_start_year` | `threshold_exceeded`, `cumulative_amount_paise`, `single_limit_paise`, `monthly_limit_paise`, `annual_limit_paise`, `taxable_base_paise`, `base_rate_bps`, `effective_rate_bps`, `section_206aa_applied`, `tds_paise`, `net_payable_paise`, `statutory_code` |
+| `tds_aggregates` | `CalculateTDSWithAggregates` | `section` (`194I_LAND`, `194I_PLANT`, ...), `gross_paise`, `prior_fy_total_paise`, `prior_month_total_paise`, `pan` (empty = missing; valid fixtures satisfy ITD entity charset `[ABCFGHLJPT]`), `fy_start_year` | `threshold_exceeded`, `cumulative_amount_paise`, `monthly_cumulative_amount_paise`, `single_limit_paise`, `monthly_limit_paise`, `annual_limit_paise`, `taxable_base_paise`, `base_rate_bps`, `effective_rate_bps`, `section_206aa_applied`, `tds_paise`, `net_payable_paise`, `statutory_code` |
 | `tds_payment_code` | `TDSPaymentCode` | `section` (`194C`, `194A(BANK_SENIOR)`, `194A(BANK)`, `194A(OTHER)`, `194J(a)`, `194J(b)`, `194J(DIRECTOR)`, `194R(INKIND)`, hyphenated forms, or `TDSSection` aliases like `194C_IND`/`194J_PROF`), `deductee_kind` (`INDIVIDUAL_HUF`, `OTHER`, empty), `as_of` (`YYYY-MM-DD`) | `section`, `deductee_kind`, `act`, `payment_code`, `challan_code`, `citation` |
 
-Error names: `ErrNegativeTaxableAmount`, `ErrInvalidGSTRate`, `ErrGSTAmountOverflow`, `ErrInvalidStateCode`, `ErrNegativeTDSAmount`, `ErrTDSAmountOverflow`, `ErrInvalidFinancialYear`, `ErrUnsupportedTDSSection`, `ErrAmbiguousTDSSection`, `ErrDeducteeKindRequired`, `ErrUnknownTDSPaymentSection`, `ErrUnknownDeducteeKind`. Non-Go consumers only need to match the error *name* to their own error type.
+Error names: `ErrNegativeTaxableAmount`, `ErrInvalidGSTRate`, `ErrGSTAmountOverflow`, `ErrInvalidStateCode`, `ErrNegativeTDSAmount`, `ErrTDSAmountOverflow`, `ErrInvalidFinancialYear`, `ErrUnsupportedTDSSection`, `ErrAmbiguousTDSSection`, `ErrDeducteeKindRequired`, `ErrConflictingDeducteeKind`, `ErrInvalidDate`, `ErrUnknownTDSPaymentSection`, `ErrUnknownDeducteeKind`. Non-Go consumers only need to match the error *name* to their own error type.
 
 ## Verification honesty
 

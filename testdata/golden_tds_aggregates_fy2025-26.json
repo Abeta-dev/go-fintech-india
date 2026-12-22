@@ -1,0 +1,359 @@
+{
+  "schema_version": 1,
+  "domain": "tds",
+  "tax_year": "FY2025-26",
+  "tax_year_start": "2025-04-01",
+  "tax_year_end": "2026-03-31",
+  "governing_act": "ITA_1961",
+  "library": "github.com/abeta-dev/go-fintech-india",
+  "library_min_version": "v0.14.0",
+  "amount_unit": "paise",
+  "amount_encoding": "decimal string (int64-safe in JavaScript; parse with BigInt)",
+  "rate_unit": "basis points (100 bps = 1.00%)",
+  "verification_levels": {
+    "library": "Value is implemented by this library at the stated version; not independently cross-checked against an official publication.",
+    "secondary": "Value corroborated by published secondary sources (professional/advisory commentary located via web search) on the stated date; the official gazette/notification text was not retrieved by the fixture author.",
+    "official": "Value cross-checked against the official gazette, notification, CBDT/CBIC circular or portal text (none in v1 of these fixtures).",
+    "unverified": "Value could not be verified; do NOT rely on it for filings. Consumers may skip these vectors.",
+    "arithmetic": "Pure integer arithmetic property (rounding/overflow); the statutory rule fixes the method, the numbers are derived with exact big-integer reference arithmetic."
+  },
+  "note": "Additive Section 194I monthly-aggregate (tds_aggregates) statutory conformance fixtures for Finance Act, 2025 (FY 2025-26). Kept separate from frozen india-tax-kyc-v1 shared golden_tds_fy2025-26.json until downstream TS consumers adopt tds_aggregates.",
+  "vectors": [
+    {
+      "id": "tds-aggregates-fy2025-26-194i-below-1p",
+      "function": "tds_aggregates",
+      "description": "194I_LAND single rent of Rs 49,999.99 (1 paisa below Rs 50,000/month) stays exempt",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194I(b) rate 10%; Rs 50,000 per month or part of a month per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "Rent 1 paisa below the Rs 50,000 monthly threshold is exempt under Section 194I w.e.f. FY 2025-26"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194I_LAND",
+        "gross_paise": "4999999",
+        "prior_fy_total_paise": "0",
+        "prior_month_total_paise": "0",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": false,
+        "cumulative_amount_paise": "4999999",
+        "monthly_cumulative_amount_paise": "4999999",
+        "single_limit_paise": "5000000",
+        "monthly_limit_paise": "5000000",
+        "annual_limit_paise": "0",
+        "taxable_base_paise": "0",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 0,
+        "section_206aa_applied": false,
+        "tds_paise": "0",
+        "net_payable_paise": "4999999",
+        "statutory_code": "194I(b)"
+      }
+    },
+    {
+      "id": "tds-aggregates-fy2025-26-194i-split-01",
+      "function": "tds_aggregates",
+      "description": "194I_LAND split payment 1 of Rs 30,000 in calendar month is exempt below Rs 50,000/month",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194I(b) rate 10%; Rs 50,000 per month or part of a month per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "Aggregate rent paid or credited in a calendar month not exceeding Rs 50,000 is exempt under Section 194I w.e.f. FY 2025-26"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194I_LAND",
+        "gross_paise": "3000000",
+        "prior_fy_total_paise": "0",
+        "prior_month_total_paise": "0",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": false,
+        "cumulative_amount_paise": "3000000",
+        "monthly_cumulative_amount_paise": "3000000",
+        "single_limit_paise": "5000000",
+        "monthly_limit_paise": "5000000",
+        "annual_limit_paise": "0",
+        "taxable_base_paise": "0",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 0,
+        "section_206aa_applied": false,
+        "tds_paise": "0",
+        "net_payable_paise": "3000000",
+        "statutory_code": "194I(b)"
+      }
+    },
+    {
+      "id": "tds-aggregates-fy2025-26-194i-split-02",
+      "function": "tds_aggregates",
+      "description": "194I_LAND split payment 2 (Rs 30,000 + Rs 30,000 in same month) crosses Rs 50,000 and catches up Rs 60,000 @ 10%",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194I(b) rate 10%; Rs 50,000 per month or part of a month per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "When split rent payments to the same landlord in one calendar month cross Rs 50,000, TDS applies to the full month aggregate with NetPayable = gross - TDS"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194I_LAND",
+        "gross_paise": "3000000",
+        "prior_fy_total_paise": "3000000",
+        "prior_month_total_paise": "3000000",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "6000000",
+        "monthly_cumulative_amount_paise": "6000000",
+        "single_limit_paise": "5000000",
+        "monthly_limit_paise": "5000000",
+        "annual_limit_paise": "0",
+        "taxable_base_paise": "6000000",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 1000,
+        "section_206aa_applied": false,
+        "tds_paise": "600000",
+        "net_payable_paise": "2400000",
+        "statutory_code": "194I(b)"
+      }
+    },
+    {
+      "id": "tds-aggregates-fy2025-26-194i-split-03",
+      "function": "tds_aggregates",
+      "description": "194I_LAND 3rd payment in same month (Rs 15,000 after Rs 60,000 already crossed) deducts 10% on gross only",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194I(b) rate 10%; Rs 50,000 per month or part of a month per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "Once the Rs 50,000 monthly threshold has already been exceeded earlier in the same month, subsequent rent payments in that month deduct TDS on current gross only"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194I_LAND",
+        "gross_paise": "1500000",
+        "prior_fy_total_paise": "6000000",
+        "prior_month_total_paise": "6000000",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "7500000",
+        "monthly_cumulative_amount_paise": "7500000",
+        "single_limit_paise": "5000000",
+        "monthly_limit_paise": "5000000",
+        "annual_limit_paise": "0",
+        "taxable_base_paise": "1500000",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 1000,
+        "section_206aa_applied": false,
+        "tds_paise": "150000",
+        "net_payable_paise": "1350000",
+        "statutory_code": "194I(b)"
+      }
+    },
+    {
+      "id": "tds-aggregates-fy2025-26-194i-boundary",
+      "function": "tds_aggregates",
+      "description": "194I_LAND exact Rs 50,000 split boundary (Rs 25,000 + Rs 25,000) stays exempt",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194I(b) rate 10%; Rs 50,000 per month or part of a month per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "Aggregate rent exactly equal to Rs 50,000 in a calendar month does not exceed the statutory threshold"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194I_LAND",
+        "gross_paise": "2500000",
+        "prior_fy_total_paise": "2500000",
+        "prior_month_total_paise": "2500000",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": false,
+        "cumulative_amount_paise": "5000000",
+        "monthly_cumulative_amount_paise": "5000000",
+        "single_limit_paise": "5000000",
+        "monthly_limit_paise": "5000000",
+        "annual_limit_paise": "0",
+        "taxable_base_paise": "0",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 0,
+        "section_206aa_applied": false,
+        "tds_paise": "0",
+        "net_payable_paise": "2500000",
+        "statutory_code": "194I(b)"
+      }
+    },
+    {
+      "id": "tds-aggregates-fy2025-26-194i-split-1p-cross",
+      "function": "tds_aggregates",
+      "description": "194I_LAND split payment crossing Rs 50,000 by 1 paisa (Rs 49,999.99 + Rs 0.02) catches up Rs 50,000.01 @ 10%",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194I(b) rate 10%; Rs 50,000 per month or part of a month per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "Crossing Rs 50,000 in a calendar month by even 1 paisa triggers monthly catch-up withholding on the full month aggregate with exact accounting conservation"
+      },
+      "verification": "arithmetic",
+      "input": {
+        "section": "194I_LAND",
+        "gross_paise": "2",
+        "prior_fy_total_paise": "4999999",
+        "prior_month_total_paise": "4999999",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "5000001",
+        "monthly_cumulative_amount_paise": "5000001",
+        "single_limit_paise": "5000000",
+        "monthly_limit_paise": "5000000",
+        "annual_limit_paise": "0",
+        "taxable_base_paise": "5000001",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 1000,
+        "section_206aa_applied": false,
+        "tds_paise": "500000",
+        "net_payable_paise": "-499998",
+        "statutory_code": "194I(b)"
+      }
+    },
+    {
+      "id": "tds-aggregates-fy2025-26-194i-already-exceeded-1p",
+      "function": "tds_aggregates",
+      "description": "194I_LAND subsequent payment after prior month already exceeded Rs 50,000 by 1 paisa deducts on gross only",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194I(b) rate 10%; Rs 50,000 per month or part of a month per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "When prior monthly rent already strictly exceeded Rs 50,000 (even by 1 paisa), subsequent payments in that month deduct TDS on current gross only"
+      },
+      "verification": "arithmetic",
+      "input": {
+        "section": "194I_LAND",
+        "gross_paise": "100000",
+        "prior_fy_total_paise": "5000001",
+        "prior_month_total_paise": "5000001",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "5100001",
+        "monthly_cumulative_amount_paise": "5100001",
+        "single_limit_paise": "5000000",
+        "monthly_limit_paise": "5000000",
+        "annual_limit_paise": "0",
+        "taxable_base_paise": "100000",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 1000,
+        "section_206aa_applied": false,
+        "tds_paise": "10000",
+        "net_payable_paise": "90000",
+        "statutory_code": "194I(b)"
+      }
+    },
+    {
+      "id": "tds-aggregates-fy2025-26-194i-plant-split",
+      "function": "tds_aggregates",
+      "description": "194I_PLANT split payment crossing Rs 50,000 catches up Rs 60,000 @ 2%",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194I(a) rate 2%; Rs 50,000 per month or part of a month per Finance Act, 2025",
+        "rule": "",
+        "notification": "",
+        "text": "Plant and machinery rent crossing Rs 50,000 in a calendar month via split payments triggers 2% withholding on the full month aggregate"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194I_PLANT",
+        "gross_paise": "3000000",
+        "prior_fy_total_paise": "3000000",
+        "prior_month_total_paise": "3000000",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "6000000",
+        "monthly_cumulative_amount_paise": "6000000",
+        "single_limit_paise": "5000000",
+        "monthly_limit_paise": "5000000",
+        "annual_limit_paise": "0",
+        "taxable_base_paise": "6000000",
+        "base_rate_bps": 200,
+        "effective_rate_bps": 200,
+        "section_206aa_applied": false,
+        "tds_paise": "120000",
+        "net_payable_paise": "2880000",
+        "statutory_code": "194I(a)"
+      }
+    },
+    {
+      "id": "tds-aggregates-fy2025-26-negative-prior-month",
+      "function": "tds_aggregates",
+      "description": "Negative prior_month_total_paise fails closed with ErrNegativeTDSAmount",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194I",
+        "rule": "",
+        "notification": "",
+        "text": "Gross payment, prior FY total, and prior calendar month total must be non-negative; negative values fail closed with ErrNegativeTDSAmount"
+      },
+      "verification": "library",
+      "input": {
+        "section": "194I_LAND",
+        "gross_paise": "3000000",
+        "prior_fy_total_paise": "0",
+        "prior_month_total_paise": "-1",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "error": "ErrNegativeTDSAmount"
+      }
+    },
+    {
+      "id": "tds-aggregates-fy2025-26-monthly-overflow",
+      "function": "tds_aggregates",
+      "description": "Monthly aggregate prior_month_total + gross overflowing int64 fails closed",
+      "citation": {
+        "act": "Income-tax Act, 1961",
+        "section": "Section 194I",
+        "rule": "",
+        "notification": "",
+        "text": "Monthly aggregate rent (prior_month_total + gross) exceeding signed int64 paise fails closed with ErrTDSAmountOverflow"
+      },
+      "verification": "arithmetic",
+      "input": {
+        "section": "194I_LAND",
+        "gross_paise": "1",
+        "prior_fy_total_paise": "0",
+        "prior_month_total_paise": "9223372036854775807",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2025
+      },
+      "expected": {
+        "error": "ErrTDSAmountOverflow"
+      }
+    }
+  ]
+}

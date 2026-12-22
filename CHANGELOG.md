@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `TDSThresholdInput`, `CalculateTDSWithAggregates`: Zero-allocation (`0 allocs/op`), overflow-safe statutory TDS threshold evaluator accepting GST-exclusive `Gross`, `PriorFYTotal`, and `PriorMonthTotal` in exact integer paise (`Money`), implementing Section 194I FY 2025-26+ / Income-tax Act 2025 Section `393(1)` Table Sl. No. 2(ii) ₹50,000 per-month-or-part-of-a-month aggregate rent withholding (exempt up to `₹50,000`, full-month aggregate catch-up on the crossing payment while preserving `NetPayable = Gross - TDSAmount`, and gross-only deduction on subsequent payments in the same month) alongside `PriorMonthTotal` and `MonthlyCumulativeAmount` fields on `TDSThresholdBreakdown`; `CalculateTDSWithThreshold` remains 100% backward-compatible by delegating with a zero `PriorMonthTotal` (`tds_threshold.go`).
+
+### Changed
+- `tds_threshold.go`, `tds.go`: Extracted FY and monthly-aggregate threshold evaluation (`TDSThresholdRule`, `TDSThresholdInput`, `TDSThresholdBreakdown`, `TDSThreshold`, `CalculateTDSWithAggregates`, `CalculateTDSWithThreshold`) into dedicated `tds_threshold.go` (same `package fintechin`, zero breaking changes) while keeping Section `393(1)` payment-code resolution (`TDSPaymentCode`, `TDSPaymentCodeIST`, `DeducteeKindFromPAN`) in `tds.go` for cross-repo `india-tax-kyc-v1` wire-parity continuity and `<= 750` LOC cohesion per file.
+
+### Documentation
+- Added dedicated additive `tds_aggregates` statutory conformance fixtures in `testdata/golden_tds_aggregates_fy2025-26.json` and `testdata/golden_tds_aggregates_fy2026-27.json` (preserving byte-for-byte SHA-256 `india-tax-kyc-v1` parity on frozen `testdata/golden_tds_fy2025-26.json` and `testdata/golden_tds_fy2026-27.json`; documented in `docs/GOLDEN_VECTORS.md`), added runnable `ExampleCalculateTDSWithAggregates` in `example_test.go`, added independent `FuzzCalculateTDSWithAggregates` in `fuzz_test.go`, added `TestCalculateTDSWithAggregatesZeroAllocs`, regenerated `docs/CODEGRAPH.md` across all 27 domain files (405 exported AST `file:line` symbol coordinates), and synchronized `AGENTS.md`, `README.md`, `doc.go`, `docs/ARCHITECTURE.md`, `docs/FLOWS.md`, `docs/VERSIONING.md`, `docs/index.html`, `llms.txt`, `docs/llms.txt`, `skills/*/SKILL.md`, and `.github/` governance/agent specs.
+
 ## [0.13.0] - 2026-12-21
 
 Additive IST-aware statutory boundary helpers (`TDSPaymentCodeIST`, `ActiveTaxActIST`, `FYFromDateIST`) and fail-closed validation sentinels (`ErrConflictingDeducteeKind`, `ErrInvalidDate`, `ErrInvalidUPIURL`), paired with comprehensive overflow, parser, payroll, challan, UPI URI, Cashfree webhook, and Module Code-Owner Agent security hardening — strictly in exact `int64` paise (`Money`) with `0 allocs/op` hot paths, `100.0%` statement coverage across 26 domain files (403 exported symbols), and zero external dependencies. No breaking changes.

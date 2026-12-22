@@ -1,0 +1,275 @@
+{
+  "schema_version": 1,
+  "domain": "tds",
+  "tax_year": "FY2026-27",
+  "tax_year_start": "2026-04-01",
+  "tax_year_end": "2027-03-31",
+  "governing_act": "ITA_2025",
+  "library": "github.com/abeta-dev/go-fintech-india",
+  "library_min_version": "v0.14.0",
+  "amount_unit": "paise",
+  "amount_encoding": "decimal string (int64-safe in JavaScript; parse with BigInt)",
+  "rate_unit": "basis points (100 bps = 1.00%)",
+  "verification_levels": {
+    "library": "Value is implemented by this library at the stated version; not independently cross-checked against an official publication.",
+    "secondary": "Value corroborated by published secondary sources (professional/advisory commentary located via web search) on the stated date; the official gazette/notification text was not retrieved by the fixture author.",
+    "official": "Value cross-checked against the official gazette, notification, CBDT/CBIC circular or portal text (none in v1 of these fixtures).",
+    "unverified": "Value could not be verified; do NOT rely on it for filings. Consumers may skip these vectors.",
+    "arithmetic": "Pure integer arithmetic property (rounding/overflow); the statutory rule fixes the method, the numbers are derived with exact big-integer reference arithmetic."
+  },
+  "note": "Additive Section 393(1) Table Sl. No. 2(ii) (legacy Section 194I) monthly-aggregate (tds_aggregates) statutory conformance fixtures for FY 2026-27 (Income-tax Act, 2025). Kept separate from frozen india-tax-kyc-v1 shared golden_tds_fy2026-27.json until downstream TS consumers adopt tds_aggregates.",
+  "vectors": [
+    {
+      "id": "tds-aggregates-fy2026-27-194i-split-01",
+      "function": "tds_aggregates",
+      "description": "194I_LAND split payment 1 of Rs 30,000 in calendar month is exempt below Rs 50,000/month (Code 393(1)-1009)",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1) Table Sl. No. 2(ii) (legacy Section 194I(b)); rate 10%, monthly threshold Rs 50,000 (no annual catch-up)",
+        "rule": "",
+        "notification": "",
+        "text": "Aggregate rent paid or credited in a calendar month not exceeding Rs 50,000 is exempt under Section 393(1)"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194I_LAND",
+        "gross_paise": "3000000",
+        "prior_fy_total_paise": "0",
+        "prior_month_total_paise": "0",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": false,
+        "cumulative_amount_paise": "3000000",
+        "monthly_cumulative_amount_paise": "3000000",
+        "single_limit_paise": "5000000",
+        "monthly_limit_paise": "5000000",
+        "annual_limit_paise": "0",
+        "taxable_base_paise": "0",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 0,
+        "section_206aa_applied": false,
+        "tds_paise": "0",
+        "net_payable_paise": "3000000",
+        "statutory_code": "393(1)-1009"
+      }
+    },
+    {
+      "id": "tds-aggregates-fy2026-27-194i-split-02",
+      "function": "tds_aggregates",
+      "description": "194I_LAND split payment 2 (Rs 30,000 + Rs 30,000 in same month) crosses Rs 50,000 and catches up Rs 60,000 @ 10% (Code 393(1)-1009)",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1) Table Sl. No. 2(ii) (legacy Section 194I(b)); rate 10%, monthly threshold Rs 50,000 (no annual catch-up)",
+        "rule": "",
+        "notification": "",
+        "text": "When split rent payments to the same landlord in one calendar month cross Rs 50,000, TDS applies to the full month aggregate with NetPayable = gross - TDS"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194I_LAND",
+        "gross_paise": "3000000",
+        "prior_fy_total_paise": "3000000",
+        "prior_month_total_paise": "3000000",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "6000000",
+        "monthly_cumulative_amount_paise": "6000000",
+        "single_limit_paise": "5000000",
+        "monthly_limit_paise": "5000000",
+        "annual_limit_paise": "0",
+        "taxable_base_paise": "6000000",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 1000,
+        "section_206aa_applied": false,
+        "tds_paise": "600000",
+        "net_payable_paise": "2400000",
+        "statutory_code": "393(1)-1009"
+      }
+    },
+    {
+      "id": "tds-aggregates-fy2026-27-194i-split-03",
+      "function": "tds_aggregates",
+      "description": "194I_LAND 3rd payment in same month (Rs 15,000 after Rs 60,000 already crossed) deducts 10% on gross only (Code 393(1)-1009)",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1) Table Sl. No. 2(ii) (legacy Section 194I(b)); rate 10%, monthly threshold Rs 50,000 (no annual catch-up)",
+        "rule": "",
+        "notification": "",
+        "text": "Once the Rs 50,000 monthly threshold has already been exceeded earlier in the same month, subsequent rent payments in that month deduct TDS on current gross only"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194I_LAND",
+        "gross_paise": "1500000",
+        "prior_fy_total_paise": "6000000",
+        "prior_month_total_paise": "6000000",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "7500000",
+        "monthly_cumulative_amount_paise": "7500000",
+        "single_limit_paise": "5000000",
+        "monthly_limit_paise": "5000000",
+        "annual_limit_paise": "0",
+        "taxable_base_paise": "1500000",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 1000,
+        "section_206aa_applied": false,
+        "tds_paise": "150000",
+        "net_payable_paise": "1350000",
+        "statutory_code": "393(1)-1009"
+      }
+    },
+    {
+      "id": "tds-aggregates-fy2026-27-194i-single-1p-above",
+      "function": "tds_aggregates",
+      "description": "194I_LAND single payment 1 paisa above Rs 50,000 (Rs 50,000.01) triggers 10% TDS (Code 393(1)-1009)",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1) Table Sl. No. 2(ii) (legacy Section 194I(b)); rate 10%, monthly threshold Rs 50,000 (no annual catch-up)",
+        "rule": "",
+        "notification": "",
+        "text": "Single monthly rent 1 paisa above Rs 50,000 triggers 10% TDS with exact half-up integer paise rounding"
+      },
+      "verification": "arithmetic",
+      "input": {
+        "section": "194I_LAND",
+        "gross_paise": "5000001",
+        "prior_fy_total_paise": "0",
+        "prior_month_total_paise": "0",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "5000001",
+        "monthly_cumulative_amount_paise": "5000001",
+        "single_limit_paise": "5000000",
+        "monthly_limit_paise": "5000000",
+        "annual_limit_paise": "0",
+        "taxable_base_paise": "5000001",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 1000,
+        "section_206aa_applied": false,
+        "tds_paise": "500000",
+        "net_payable_paise": "4500001",
+        "statutory_code": "393(1)-1009"
+      }
+    },
+    {
+      "id": "tds-aggregates-fy2026-27-194i-plant-split",
+      "function": "tds_aggregates",
+      "description": "194I_PLANT split payment crossing Rs 50,000 catches up Rs 60,000 @ 2% (Code 393(1)-1008)",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1) Table Sl. No. 2(ii) (legacy Section 194I(a)); rate 2%, monthly threshold Rs 50,000 (no annual catch-up)",
+        "rule": "",
+        "notification": "",
+        "text": "Plant and machinery rent crossing Rs 50,000 in a calendar month via split payments triggers 2% withholding on the full month aggregate"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194I_PLANT",
+        "gross_paise": "3000000",
+        "prior_fy_total_paise": "3000000",
+        "prior_month_total_paise": "3000000",
+        "pan": "ABCCE1234F",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "6000000",
+        "monthly_cumulative_amount_paise": "6000000",
+        "single_limit_paise": "5000000",
+        "monthly_limit_paise": "5000000",
+        "annual_limit_paise": "0",
+        "taxable_base_paise": "6000000",
+        "base_rate_bps": 200,
+        "effective_rate_bps": 200,
+        "section_206aa_applied": false,
+        "tds_paise": "120000",
+        "net_payable_paise": "2880000",
+        "statutory_code": "393(1)-1008"
+      }
+    },
+    {
+      "id": "tds-aggregates-fy2026-27-194i-plant-split-206aa",
+      "function": "tds_aggregates",
+      "description": "194I_PLANT split payment crossing Rs 50,000 with missing PAN escalates 2% to 20% (Section 397(2)) on Rs 60,000",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1) Table Sl. No. 2(ii) (legacy Section 194I(a)) and Section 397(2) (legacy Section 206AA)",
+        "rule": "",
+        "notification": "",
+        "text": "Plant and machinery rent crossing Rs 50,000/month without a valid PAN escalates from 2% to 20% on the full month catch-up aggregate"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194I_PLANT",
+        "gross_paise": "3000000",
+        "prior_fy_total_paise": "3000000",
+        "prior_month_total_paise": "3000000",
+        "pan": "",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "6000000",
+        "monthly_cumulative_amount_paise": "6000000",
+        "single_limit_paise": "5000000",
+        "monthly_limit_paise": "5000000",
+        "annual_limit_paise": "0",
+        "taxable_base_paise": "6000000",
+        "base_rate_bps": 200,
+        "effective_rate_bps": 2000,
+        "section_206aa_applied": true,
+        "tds_paise": "1200000",
+        "net_payable_paise": "1800000",
+        "statutory_code": "393(1)-1008"
+      }
+    },
+    {
+      "id": "tds-aggregates-fy2026-27-194i-shortfall-206aa",
+      "function": "tds_aggregates",
+      "description": "194I_LAND crossing from Rs 50,000 with Rs 1,000 payment and missing PAN escalates to 20% (Section 397(2)) with shortfall",
+      "citation": {
+        "act": "Income-tax Act, 2025",
+        "section": "Section 393(1) Table Sl. No. 2(ii) (legacy Section 194I(b)) and Section 397(2) (legacy Section 206AA)",
+        "rule": "",
+        "notification": "",
+        "text": "Crossing Rs 50,000 monthly rent without a valid PAN triggers 20% withholding on the full month aggregate; negative NetPayable represents recoverable statutory TDS shortfall"
+      },
+      "verification": "secondary",
+      "input": {
+        "section": "194I_LAND",
+        "gross_paise": "100000",
+        "prior_fy_total_paise": "5000000",
+        "prior_month_total_paise": "5000000",
+        "pan": "",
+        "fy_start_year": 2026
+      },
+      "expected": {
+        "threshold_exceeded": true,
+        "cumulative_amount_paise": "5100000",
+        "monthly_cumulative_amount_paise": "5100000",
+        "single_limit_paise": "5000000",
+        "monthly_limit_paise": "5000000",
+        "annual_limit_paise": "0",
+        "taxable_base_paise": "5100000",
+        "base_rate_bps": 1000,
+        "effective_rate_bps": 2000,
+        "section_206aa_applied": true,
+        "tds_paise": "1020000",
+        "net_payable_paise": "-920000",
+        "statutory_code": "393(1)-1009"
+      }
+    }
+  ]
+}

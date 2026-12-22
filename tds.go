@@ -2,7 +2,6 @@ package fintechin
 
 import (
 	"errors"
-	"math"
 	"strings"
 	"time"
 )
@@ -52,9 +51,9 @@ const (
 var (
 	// ErrUnsupportedTDSSection indicates the provided TDSSection is not recognized.
 	ErrUnsupportedTDSSection = errors.New("tds: unsupported statutory TDS section")
-	// ErrNegativeTDSAmount indicates a payment or prior financial year total amount in paise is negative.
+	// ErrNegativeTDSAmount indicates a payment, prior financial year total, or prior calendar month total amount in paise is negative.
 	ErrNegativeTDSAmount = errors.New("tds: gross payment amount cannot be negative")
-	// ErrTDSAmountOverflow indicates that summing prior financial year total and gross payment overflows int64 paise.
+	// ErrTDSAmountOverflow indicates that summing a prior financial year or calendar month total and gross payment overflows int64 paise.
 	ErrTDSAmountOverflow = errors.New("tds: cumulative amount overflows int64 paise")
 	// ErrInvalidFinancialYear indicates the provided FinancialYear has a non-positive starting year.
 	ErrInvalidFinancialYear = errors.New("tds: financial year must be positive")
@@ -69,42 +68,6 @@ type TDSBreakdown struct {
 	BaseRateBps         int64
 	EffectiveRateBps    int64
 	Section206AAApplied bool
-	TDSAmount           Money
-	NetPayable          Money
-}
-
-// TDSThresholdRule defines the statutory single-payment, monthly aggregate (for Section 194I
-// w.e.f. FY 2025-26), and annual aggregate TDS exemption limits along with the governing
-// statutory code for a TDSSection in an Indian FinancialYear.
-//
-// For Section 194I from FY 2025-26 onward, MonthlyAggregateLimit carries the statutory ₹50,000
-// per-month-or-part-of-a-month limit (SinglePaymentLimit mirrors ₹50,000 for backward compatibility
-// with v0.10.0 callers).
-type TDSThresholdRule struct {
-	SinglePaymentLimit    Money
-	MonthlyAggregateLimit Money
-	AnnualAggregateLimit  Money
-	StatutoryCode         string
-}
-
-// TDSThresholdBreakdown holds the deterministic integer-paise TDS calculation result
-// evaluated against statutory single-payment, monthly aggregate, and annual aggregate
-// exemption thresholds for a specific Indian FinancialYear.
-type TDSThresholdBreakdown struct {
-	GrossAmount         Money
-	PriorFYTotal        Money
-	CumulativeAmount    Money
-	TaxableBase         Money
-	SingleLimit         Money
-	MonthlyLimit        Money
-	AnnualLimit         Money
-	Section             TDSSection
-	StatutoryCode       string
-	FinancialYear       FinancialYear
-	BaseRateBps         int64
-	EffectiveRateBps    int64
-	Section206AAApplied bool
-	ThresholdExceeded   bool
 	TDSAmount           Money
 	NetPayable          Money
 }
@@ -296,35 +259,6 @@ func TDSRateBps(section TDSSection) (int64, error) {
 	return spec.rateBps, nil
 }
 
-// TDSThreshold returns the statutory single-payment (or monthly) and annual aggregate TDS exemption limits
-// along with the governing statutory code for a TDSSection in the given Indian FinancialYear.
-//
-// Statutory schedules supported:
-//   - FY 2024-25 and earlier (fy.Year < 2025): Income Tax Act, 1961 exemption thresholds
-//     (e.g., 194J ₹30,000, 194H ₹15,000, 194I ₹2,40,000/FY).
-//   - FY 2025-26 (fy.Year == 2025, Finance Act 2025): Updated thresholds for 194J (₹50,000/FY),
-//     194H (₹20,000/FY), and 194I (₹50,000 per month or part of a month; no annual aggregate limit).
-//   - FY 2026-27 onward (fy.Year >= 2026, Income Tax Act 2025): Unified Section 393(1) table
-//     with statutory 4-digit Challan ITNS 281N / TRACES payment codes (e.g., 393(1)-1023 for 194C
-//     Individual/HUF and 393(1)-1024 for 194C Others under Table Sl. No. 6(i) — distinct from 1021,
-//     which is Section 194A interest; 393(1)-1027 for 194J professional fees; 393(1)-1033 for 194R
-//     business benefits/perquisites).
-//
-// Note for Section 194O: the returned ₹5,00,000 AnnualAggregateLimit applies only to resident
-// Individual and HUF e-commerce participants who have furnished a valid PAN (Section 194O(2) /
-// Income Tax Act 2025 Section 393(1) Table Sl. No. 8(v)); Companies, Firms, and other entities
-// have a ₹0 threshold (enforced automatically in CalculateTDSWithThreshold).
-func TDSThreshold(section TDSSection, fy FinancialYear) (TDSThresholdRule, error) {
-	if fy.Year <= 0 {
-		return TDSThresholdRule{}, ErrInvalidFinancialYear
-	}
-	spec, ok := lookupTDSSectionSpec(section)
-	if !ok {
-		return TDSThresholdRule{}, ErrUnsupportedTDSSection
-	}
-	return spec.thresholdRule(fy), nil
-}
-
 // CalculateTDS computes the statutory Tax Deducted at Source (TDS) and net payable amount in exact integer paise.
 // If deducteePAN is missing or fails ValidatePAN, Section 206AA / Income Tax Act 2025 Section 397(2) higher
 // withholding is applied: 5.00% (Section206AA194OQRateBps) for Sections 194O and 194Q per the second proviso
@@ -360,135 +294,6 @@ func CalculateTDS(gross Money, section TDSSection, deducteePAN string) (TDSBreak
 		TDSAmount:           NewMoney(tdsPaise),
 		NetPayable:          NewMoney(netPaise),
 	}, nil
-}
-
-func resolveThresholdTaxableBase(section TDSSection, grossPaise, priorPaise, cumulativePaise, annualLimitPaise int64, annualExceeded bool) int64 {
-	switch {
-	case section == TDSSection194QPurchase:
-		return min(cumulativePaise-annualLimitPaise, grossPaise)
-	case annualExceeded && priorPaise <= annualLimitPaise:
-		return cumulativePaise
-	default:
-		return grossPaise
-	}
-}
-
-// CalculateTDSWithThreshold computes statutory Tax Deducted at Source (TDS) in exact integer paise
-// after evaluating single-payment (or monthly) and annual aggregate exemption thresholds for the
-// specified Indian FinancialYear.
-//
-// Behavior by statutory rule:
-//   - Input hygiene: Pass GST-exclusive taxable values as gross and priorFYTotal (per CBDT Circular
-//     23/2017 and CBDT Circular 12/2022 Q5 for Section 194R). Returns ErrNegativeTDSAmount for
-//     negative amounts, ErrInvalidFinancialYear for fy.Year <= 0, ErrUnsupportedTDSSection for
-//     unrecognized sections, and ErrTDSAmountOverflow if priorFYTotal + gross overflows int64 paise.
-//   - Zero gross payment: When gross is 0, no deduction is triggered regardless of priorFYTotal
-//     (ThresholdExceeded is false, Section206AAApplied is false, EffectiveRateBps is 0, TDSAmount is 0).
-//   - Historical rates (Finance (No. 2) Act, 2024 effective 1 October 2024): For fy.Year <= 2023
-//     (FY 2023-24 and earlier), Section 194H applies 5.00% (500 bps) and Section 194O applies
-//     1.00% (100 bps). From FY 2024-25 onward (fy.Year >= 2024), the reduced 2.00% / 0.10% rates
-//     apply; for pre-1-Oct-2024 H1 FY 2024-25 transactions, pass explicit rates to CalculateBaseTDS.
-//   - Below threshold: ThresholdExceeded is false, TaxableBase and TDSAmount are zero,
-//     EffectiveRateBps is 0, Section206AAApplied is false, and NetPayable equals gross.
-//   - Section 194Q (purchase of goods): TDS is computed strictly on the excess above ₹50,00,000
-//     (min(priorFYTotal+gross-AnnualLimit, gross)).
-//   - Section 194I (rent) from FY 2025-26 onward: Finance Act 2025 replaced the ₹2,40,000 annual
-//     threshold with ₹50,000 per month or part of a month (MonthlyAggregateLimit = ₹50,000,
-//     SinglePaymentLimit = ₹50,000 for backward compatibility, AnnualAggregateLimit = ₹0).
-//     Pass the month's aggregate rent as gross; no annual catch-up applies.
-//   - Section 194O (e-commerce): Per Section 194O(2) / Income Tax Act 2025 Section 393(1) Sl. No. 8(v),
-//     the ₹5,00,000 annual exemption applies only when deducteePAN is a valid Individual ('P') or HUF ('H')
-//     PAN. For Companies, Firms, other entity types, or missing/invalid PAN, AnnualLimit is ₹0 and TDS
-//     applies to every positive gross amount from Rupee 1.
-//   - Aggregate catch-up sections (194C, 194J, 194H, 194I pre-FY2025-26, 194R, 194O Individual/HUF):
-//   - On crossing AnnualAggregateLimit (priorFYTotal <= AnnualAggregateLimit and
-//     priorFYTotal+gross > AnnualAggregateLimit), TaxableBase equals the full cumulative FY
-//     amount (priorFYTotal + gross) to apply statutory catch-up withholding. For Section 194C,
-//     if earlier single payments exceeding ₹30,000 already had TDS deducted, subtract prior
-//     deducted TDS when settling the catch-up debit.
-//   - When AnnualAggregateLimit was already exceeded earlier in the FY, or when only
-//     SinglePaymentLimit is exceeded without crossing AnnualAggregateLimit, TaxableBase
-//     equals gross.
-//   - Section 206AA / Income Tax Act 2025 Section 397(2): When ThresholdExceeded is true and
-//     deducteePAN is missing or fails ValidatePAN, withholding escalates to Section206AA194OQRateBps
-//     (5.00% = 500 bps) for Sections 194O and 194Q, and Section206AARateBps (20.00% = 2000 bps)
-//     for all other sections.
-//
-// NetPayable always equals gross - TDSAmount (preserving NetPayable + TDSAmount == GrossAmount).
-// When a catch-up deduction on crossing an annual threshold exceeds gross (or for in-kind Section 194R
-// benefits), NetPayable is negative, representing the statutory TDS shortfall recoverable from the deductee.
-func CalculateTDSWithThreshold(gross, priorFYTotal Money, section TDSSection, deducteePAN string, fy FinancialYear) (TDSThresholdBreakdown, error) {
-	if gross.Paise() < 0 || priorFYTotal.Paise() < 0 {
-		return TDSThresholdBreakdown{}, ErrNegativeTDSAmount
-	}
-	if fy.Year <= 0 {
-		return TDSThresholdBreakdown{}, ErrInvalidFinancialYear
-	}
-
-	spec, ok := lookupTDSSectionSpec(section)
-	if !ok {
-		return TDSThresholdBreakdown{}, ErrUnsupportedTDSSection
-	}
-
-	grossPaise := gross.Paise()
-	priorPaise := priorFYTotal.Paise()
-	if priorPaise > math.MaxInt64-grossPaise {
-		return TDSThresholdBreakdown{}, ErrTDSAmountOverflow
-	}
-	cumulativePaise := priorPaise + grossPaise
-
-	rule := spec.thresholdRule(fy)
-	if section == TDSSection194OECommerce {
-		entity, err := EntityType(deducteePAN)
-		if err != nil || (entity != EntityTypeIndividual && entity != EntityTypeHUF) {
-			rule.AnnualAggregateLimit = NewMoney(0)
-		}
-	}
-
-	periodLimitPaise := max(rule.SinglePaymentLimit.Paise(), rule.MonthlyAggregateLimit.Paise())
-	annualLimitPaise := rule.AnnualAggregateLimit.Paise()
-
-	periodExceeded := periodLimitPaise > 0 && grossPaise > periodLimitPaise
-	annualExceeded := grossPaise > 0 && annualLimitPaise > 0 && cumulativePaise > annualLimitPaise
-	noLimitTriggered := grossPaise > 0 && periodLimitPaise == 0 && annualLimitPaise == 0
-
-	baseRate := spec.baseRateBps(fy)
-	breakdown := TDSThresholdBreakdown{
-		GrossAmount:      gross,
-		PriorFYTotal:     priorFYTotal,
-		CumulativeAmount: NewMoney(cumulativePaise),
-		SingleLimit:      rule.SinglePaymentLimit,
-		MonthlyLimit:     rule.MonthlyAggregateLimit,
-		AnnualLimit:      rule.AnnualAggregateLimit,
-		Section:          section,
-		StatutoryCode:    rule.StatutoryCode,
-		FinancialYear:    fy,
-		BaseRateBps:      baseRate,
-		NetPayable:       gross,
-	}
-
-	if !periodExceeded && !annualExceeded && !noLimitTriggered {
-		return breakdown, nil
-	}
-
-	effectiveRate := baseRate
-	section206AA := false
-	if ValidatePAN(deducteePAN) != nil {
-		effectiveRate = spec.noPANRateBps
-		section206AA = true
-	}
-
-	taxableBasePaise := resolveThresholdTaxableBase(section, grossPaise, priorPaise, cumulativePaise, annualLimitPaise, annualExceeded)
-	tdsPaise := mulDivBpsHalfUp(taxableBasePaise, effectiveRate)
-
-	breakdown.TaxableBase = NewMoney(taxableBasePaise)
-	breakdown.EffectiveRateBps = effectiveRate
-	breakdown.Section206AAApplied = section206AA
-	breakdown.ThresholdExceeded = true
-	breakdown.TDSAmount = NewMoney(tdsPaise)
-	breakdown.NetPayable = NewMoney(grossPaise - tdsPaise)
-
-	return breakdown, nil
 }
 
 // DeducteeKind classifies the deductee for the purpose of selecting a TDS payment code.

@@ -501,6 +501,47 @@ func ExampleCalculateTDSWithThreshold() {
 	// 194Q (393(1)-1031): Base=500000.00 TDS=500.00 Net=1499500.00
 }
 
+func ExampleCalculateTDSWithAggregates() {
+	fy26 := fintechin.FinancialYear{Year: 2026}
+
+	// Payment 1 in month: ₹30,000 rent is below ₹50,000/month limit
+	p1, _ := fintechin.CalculateTDSWithAggregates(fintechin.TDSThresholdInput{
+		Gross:         fintechin.NewMoneyFromRupees(30000),
+		Section:       fintechin.TDSSection194ILandBuilding,
+		DeducteePAN:   "ABCCE1234F",
+		FinancialYear: fy26,
+	})
+	fmt.Printf("Payment 1: Exceeded=%t MonthCum=%s TDS=%s Net=%s\n",
+		p1.ThresholdExceeded, p1.MonthlyCumulativeAmount, p1.TDSAmount, p1.NetPayable)
+
+	// Payment 2 in same month: ₹30,000 + ₹30,000 crosses ₹50,000 -> monthly catch-up on ₹60,000
+	p2, _ := fintechin.CalculateTDSWithAggregates(fintechin.TDSThresholdInput{
+		Gross:           fintechin.NewMoneyFromRupees(30000),
+		PriorMonthTotal: fintechin.NewMoneyFromRupees(30000),
+		Section:         fintechin.TDSSection194ILandBuilding,
+		DeducteePAN:     "ABCCE1234F",
+		FinancialYear:   fy26,
+	})
+	fmt.Printf("Payment 2 (%s): Base=%s TDS=%s Net=%s\n",
+		p2.StatutoryCode, p2.TaxableBase, p2.TDSAmount, p2.NetPayable)
+
+	// Payment 3 in same month: ₹15,000 after ₹60,000 already crossed -> deduct on gross only
+	p3, _ := fintechin.CalculateTDSWithAggregates(fintechin.TDSThresholdInput{
+		Gross:           fintechin.NewMoneyFromRupees(15000),
+		PriorMonthTotal: fintechin.NewMoneyFromRupees(60000),
+		Section:         fintechin.TDSSection194ILandBuilding,
+		DeducteePAN:     "ABCCE1234F",
+		FinancialYear:   fy26,
+	})
+	fmt.Printf("Payment 3 (%s): Base=%s TDS=%s Net=%s\n",
+		p3.StatutoryCode, p3.TaxableBase, p3.TDSAmount, p3.NetPayable)
+
+	// Output:
+	// Payment 1: Exceeded=false MonthCum=30000.00 TDS=0.00 Net=30000.00
+	// Payment 2 (393(1)-1009): Base=60000.00 TDS=6000.00 Net=24000.00
+	// Payment 3 (393(1)-1009): Base=15000.00 TDS=1500.00 Net=13500.00
+}
+
 func ExampleRedactText() {
 	transcript := "PAN BNZPM2501F, Aadhaar 9999 4105 7058, Mobile +91 98765-43210, UPI rohan@okhdfcbank, OTP is 482910."
 

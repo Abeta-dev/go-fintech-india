@@ -59,6 +59,7 @@
         "gst_tax_test.go",
         "tds.go",
         "tds_test.go",
+        "tds_threshold.go",
         "tds_paymentcode_test.go",
         "golden_vectors_test.go",
         "testdata/",

@@ -2,6 +2,7 @@ package fintechin
 
 import (
 	"encoding/json"
+	"errors"
 	"math"
 	"strings"
 	"testing"
@@ -368,6 +369,90 @@ func FuzzCalculateTDS(f *testing.F) {
 			}
 			if res.NetPayable.Add(res.TDSAmount) != gross {
 				t.Fatalf("CalculateTDSWithThreshold accounting violation: net=%d + tds=%d != gross=%d", res.NetPayable.Paise(), res.TDSAmount.Paise(), grossPaise)
+			}
+		}
+	})
+}
+
+// FuzzCalculateTDSWithAggregates fuzzes CalculateTDSWithAggregates with independent PriorFYTotal
+// and PriorMonthTotal inputs across extreme int64 paise boundaries, asserting zero panics,
+// overflow safety, exact accounting conservation, Section 194I monthly exemption invariants,
+// and exact equivalence with CalculateTDSWithThreshold when PriorMonthTotal is zero.
+func FuzzCalculateTDSWithAggregates(f *testing.F) {
+	sections := []TDSSection{
+		TDSSection194CIndividual,
+		TDSSection194COther,
+		TDSSection194JTechnical,
+		TDSSection194JProfessional,
+		TDSSection194HCommission,
+		TDSSection194IPlant,
+		TDSSection194ILandBuilding,
+		TDSSection194RBenefit,
+		TDSSection194QPurchase,
+		TDSSection194OECommerce,
+		TDSSection("UNKNOWN"),
+	}
+
+	f.Add(int64(0), int64(0), int64(0), 2026, "ABCPE1234F", 0)
+	f.Add(int64(3000000), int64(43000000), int64(3000000), 2026, "ABCCE1234F", 6)
+	f.Add(int64(3000000), int64(0), int64(3000000), 2025, "ABCCE1234F", 5)
+	f.Add(int64(1), int64(0), int64(4999999), 2026, "ABCCE1234F", 6)
+	f.Add(int64(2), int64(0), int64(4999999), 2026, "ABCCE1234F", 6)
+	f.Add(int64(100000), int64(50000000), int64(5000001), 2026, "ABCCE1234F", 6)
+	f.Add(int64(100), int64(0), int64(-1), 2026, "ABCCE1234F", 6)
+	f.Add(int64(1), int64(0), int64(math.MaxInt64), 2026, "ABCCE1234F", 6)
+	f.Add(int64(1), int64(math.MaxInt64), int64(0), 2026, "ABCCE1234F", 6)
+	f.Add(int64(math.MaxInt64-3000000), int64(3000000), int64(3000000), 2026, "", 6)
+	f.Add(int64(5000000), int64(20000000), int64(3000000), 2024, "ABCCE1234F", 6)
+
+	f.Fuzz(func(t *testing.T, grossPaise, priorFYPaise, priorMonthPaise int64, fyYear int, pan string, secIdx int) {
+		sec := sections[int(uint(secIdx)%uint(len(sections)))]
+		gross := NewMoney(grossPaise)
+		priorFY := NewMoney(priorFYPaise)
+		priorMonth := NewMoney(priorMonthPaise)
+		fy := FinancialYear{Year: fyYear}
+
+		res, err := CalculateTDSWithAggregates(TDSThresholdInput{
+			Gross:           gross,
+			PriorFYTotal:    priorFY,
+			PriorMonthTotal: priorMonth,
+			Section:         sec,
+			DeducteePAN:     pan,
+			FinancialYear:   fy,
+		})
+
+		if priorMonthPaise == 0 {
+			legacyRes, legacyErr := CalculateTDSWithThreshold(gross, priorFY, sec, pan, fy)
+			if !errors.Is(err, legacyErr) || (err == nil && res != legacyRes) {
+				t.Fatalf("PriorMonthTotal=0 diverged from CalculateTDSWithThreshold: agg=(%+v,%v) legacy=(%+v,%v)", res, err, legacyRes, legacyErr)
+			}
+		}
+
+		if err != nil {
+			return
+		}
+
+		if res.TDSAmount.Paise() < 0 || res.CumulativeAmount.Paise() < 0 || res.MonthlyCumulativeAmount.Paise() < 0 {
+			t.Fatalf("negative aggregate output: tds=%d cum=%d monthCum=%d", res.TDSAmount.Paise(), res.CumulativeAmount.Paise(), res.MonthlyCumulativeAmount.Paise())
+		}
+		if res.NetPayable.Add(res.TDSAmount) != gross {
+			t.Fatalf("accounting conservation violation: net=%d + tds=%d != gross=%d", res.NetPayable.Paise(), res.TDSAmount.Paise(), grossPaise)
+		}
+		if grossPaise == 0 && (res.ThresholdExceeded || res.Section206AAApplied || res.TDSAmount.Paise() != 0) {
+			t.Fatalf("zero-gross false trigger: %+v", res)
+		}
+		if !res.ThresholdExceeded {
+			if res.TaxableBase.Paise() != 0 || res.TDSAmount.Paise() != 0 || res.EffectiveRateBps != 0 || res.Section206AAApplied || res.NetPayable != gross {
+				t.Fatalf("below-threshold invariant violation: %+v", res)
+			}
+		}
+		if (sec == TDSSection194IPlant || sec == TDSSection194ILandBuilding) && fyYear >= 2025 {
+			const monthlyLimitPaise int64 = 5000000
+			if res.MonthlyLimit.Paise() != monthlyLimitPaise || res.AnnualLimit.Paise() != 0 {
+				t.Fatalf("194I FY%d limits mismatch: monthly=%d annual=%d", fyYear, res.MonthlyLimit.Paise(), res.AnnualLimit.Paise())
+			}
+			if res.MonthlyCumulativeAmount.Paise() <= monthlyLimitPaise && res.ThresholdExceeded {
+				t.Fatalf("194I FY%d falsely exceeded monthly limit: monthCum=%d priorFY=%d", fyYear, res.MonthlyCumulativeAmount.Paise(), priorFYPaise)
 			}
 		}
 	})
