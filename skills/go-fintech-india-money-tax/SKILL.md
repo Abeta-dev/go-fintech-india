@@ -1,9 +1,9 @@
 ---
 name: go-fintech-india-money-tax
-description: Exact integer-paise Money arithmetic, overflow-safe GST tax-split & inclusive extraction/state-split (CalculateGSTAmount, CalculateTaxableFromInclusive, CalculateGSTFromInclusiveByState, CalculateGSTFromInclusive, GSTSlab025, GSTSlab3, CGST + SGST vs IGST), stateless base TDS & FY/monthly-aggregate statutory TDS calculator (CalculateBaseTDS, CalculateTDSWithThreshold, CalculateTDSWithAggregates, TDSThresholdInput, 194C-194R, Section 194I monthly rent aggregate, Finance Act 2025, ITA 2025 Section 393(1), Section 206AA/397(2)), ITA 1961/2025 statutory section & form concordance, Section 80G/133 cash donation ceiling validator, exact-paise cash runway & multi-FY cashflow projections, Indian Lakh/Crore formatting, Rupee amount-in-words, Indian Financial Year (FY) & Advance Tax calendars, AR/AP invoice aging, EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance, and Tally Prime XML vouchers using github.com/abeta-dev/go-fintech-india (v0.14.0).
+description: Exact integer-paise Money arithmetic, overflow-safe GST tax-split & inclusive extraction/state-split (CalculateGSTAmount, CalculateTaxableFromInclusive, CalculateGSTFromInclusiveByState, CalculateGSTFromInclusive, GSTSlab025, GSTSlab3, CGST + SGST vs IGST), stateless base TDS & FY/monthly-aggregate statutory TDS calculator (CalculateBaseTDS, CalculateTDSWithThreshold, CalculateTDSWithAggregates, TDSThresholdInput, 194C-194R, Section 194I monthly rent aggregate, Finance Act 2025, ITA 2025 Section 393(1), Section 206AA/397(2)), ITA 1961/2025 statutory section & form concordance, Section 80G/133 cash donation ceiling validator, exact-paise cash runway & multi-FY cashflow projections, Indian Lakh/Crore formatting, Rupee amount-in-words, Indian Financial Year (FY) & Advance Tax calendars, AR/AP invoice aging, EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance, and Tally Prime XML vouchers using github.com/abeta-dev/go-fintech-india (v0.15.0).
 ---
 
-# `go-fintech-india-money-tax` Subskill (`v0.14.0`)
+# `go-fintech-india-money-tax` Subskill (`v0.15.0`)
 
 Import: `fintech "github.com/abeta-dev/go-fintech-india"`
 

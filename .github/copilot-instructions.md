@@ -1,6 +1,6 @@
 # GitHub Copilot Instructions — `go-fintech-india`
 
-Repository: `github.com/abeta-dev/go-fintech-india` (`v0.14.0`, `Go 1.26.0`, `package fintechin`, `27` domain files, `406` exported symbols, `0` external dependencies, `100.0%` statement coverage).
+Repository: `github.com/abeta-dev/go-fintech-india` (`v0.15.0`, `Go 1.26.0`, `package fintechin`, `27` domain files, `406` exported symbols, `0` external dependencies, `100.0%` statement coverage).
 
 ## Mandatory 6-Step Grounding Order
 
