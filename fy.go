@@ -8,6 +8,11 @@ import (
 	"time"
 )
 
+const (
+	minFYBoundsYear = 1
+	maxFYBoundsYear = 9998
+)
+
 // FinancialYear represents an Indian Financial Year starting on April 1 and ending on March 31.
 // The Year field represents the starting calendar year (e.g. 2024 for FY 2024-25).
 type FinancialYear struct {
@@ -35,6 +40,35 @@ func (fy FinancialYear) StartDate() time.Time {
 // EndDate returns March 31 00:00:00 UTC of the subsequent calendar year.
 func (fy FinancialYear) EndDate() time.Time {
 	return time.Date(fy.Year+1, time.March, 31, 0, 0, 0, 0, time.UTC)
+}
+
+// BoundsUTCIST returns the half-open UTC interval [startUTC, endUTC) spanning
+// the Indian Financial Year in India Standard Time (IST, UTC+05:30):
+// [Apr 1 00:00:00 IST of fy.Year, Apr 1 00:00:00 IST of fy.Year+1), converted
+// to UTC (Mar 31 18:30:00 UTC of fy.Year inclusive through Mar 31 18:30:00 UTC
+// of fy.Year+1 exclusive) with zero heap allocations.
+//
+// Because [startUTC, endUTC) is half-open, database and ledger range filters
+// (created_at >= startUTC && created_at < endUTC) capture every IST nanosecond
+// of the financial year — including March 31 23:59:59.999999999 IST — without
+// double-counting April 1 00:00:00 IST of the following year.
+//
+// Unlike StartDate and EndDate (which represent midnight UTC calendar dates),
+// BoundsUTCIST aligns identically with FYFromDateIST: for any valid year in
+// [1, 9998] and any instant t, FYFromDateIST(t) == fy if and only if
+// !t.Before(startUTC) && t.Before(endUTC).
+//
+// BoundsUTCIST fails closed with (time.Time{}, time.Time{}) (both zero UTC
+// timestamps forming a mathematically empty half-open interval) when fy.Year is
+// outside [1, 9998], preventing zero/negative financial years, signed integer
+// overflow on fy.Year+1, and RFC 3339 [0001, 9999] year serialization errors.
+func (fy FinancialYear) BoundsUTCIST() (startUTC, endUTC time.Time) {
+	if fy.Year < minFYBoundsYear || fy.Year > maxFYBoundsYear {
+		return time.Time{}, time.Time{}
+	}
+	startUTC = time.Date(fy.Year, time.April, 1, 0, 0, 0, 0, istLocation).UTC()
+	endUTC = time.Date(fy.Year+1, time.April, 1, 0, 0, 0, 0, istLocation).UTC()
+	return startUTC, endUTC
 }
 
 // Quarter returns the Indian financial year quarter (1 to 4) for a given date:

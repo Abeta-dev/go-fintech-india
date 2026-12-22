@@ -37,7 +37,7 @@ Engineered with pure Go standard library primitives, zero heap allocations on ve
   - Income-tax Act, 1961 ↔ Income-tax Act, 2025 / Income-tax Rules, 2026 statutory concordance (`ActiveTaxAct`, `ResolveTaxReference`, `ListTaxReferences`) with zero-allocation date-aware active labels and dual cross-reference labels (`Section 393 (194C of the 1961 Act)`, `Form 140 (Form 26Q)`, `Form 114 (Form 10BE)`).
   - Section 80G(5D) / Section 133 statutory cash donation ceiling enforcement (`CashDonation80GLimit` ₹2,000.00, `IsCashDonationOver80GCap`, `EvaluateDonation80G`) with optional donor PAN verification, exact integer-paise 50%/100% deductions, and date-aware Form 10BE/114 & Form 10BD/113 tags.
   - Overflow-safe exact integer-paise treasury cash runway (`CalculateCashRunway`) and 1–10 year Indian Financial Year cashflow/surplus/fixed-cost-ratio scenario projector (`ProjectCashflow`).
-  - Indian Financial Year (April 1 to March 31) and Assessment Year resolution.
+  - Indian Financial Year (April 1 to March 31) and Assessment Year resolution, including zero-allocation half-open IST-to-UTC bounds (`FinancialYear.BoundsUTCIST`) for database and ledger range filters.
   - Advance Tax installment due dates and statutory cumulative percentages (Section 211).
   - MCA Schedule III Trade Receivables aging bucketing (`0-30`, `31-60`, `61-90`, `91-180`, `>180` days).
 - 🧾 **Statutory Payroll, Gratuity & Challan Compliance (`docs/PAYROLL_STATUTORY.md`)**:
@@ -266,6 +266,11 @@ func main() {
 	fmt.Printf("Current: %s (%s)\n", fy.Label(), fy.AssessmentYear())
 	// Output: Current: FY 2025-26 (AY 2026-27)
 
+	// Half-open UTC interval [startUTC, endUTC) matching India's Apr 1 00:00:00 IST boundary
+	startUTC, endUTC := fy.BoundsUTCIST()
+	fmt.Printf("UTC Bounds (IST FY): [%s, %s)\n", startUTC.Format(time.RFC3339), endUTC.Format(time.RFC3339))
+	// Output: UTC Bounds (IST FY): [2025-03-31T18:30:00Z, 2026-03-31T18:30:00Z)
+
 	// Statutory advance tax schedule under Section 211
 	installments := fy.AdvanceTaxDueDates()
 	for _, inst := range installments {
@@ -478,8 +483,8 @@ All algorithms are optimized for zero or minimal heap allocations. Benchmarks ru
 
 | Skill | Path | Covered Capabilities |
 | :--- | :--- | :--- |
-| **`go-fintech-india` (Umbrella)** | [`skills/go-fintech-india/SKILL.md`](skills/go-fintech-india/SKILL.md) | 405-symbol catalog router across 27 domain files, zero-dependency invariants, and truth gates |
-| **`go-fintech-india-money-tax`** | [`skills/go-fintech-india-money-tax/SKILL.md`](skills/go-fintech-india-money-tax/SKILL.md) | Exact `int64` paise `Money`, `Split`, overflow-safe `Allocate`, GST tax-split & stateless/inclusive helpers (`CalculateGST`, `CalculateGSTByState`, `CalculateGSTAmount`, `CalculateTaxableFromInclusive`, `CalculateGSTFromInclusive`, `CalculateGSTFromInclusiveByState`, `GSTSlab025`, `GSTSlab3`), statutory & stateless TDS (`CalculateBaseTDS`, `CalculateTDS`, `CalculateTDSWithThreshold`, `CalculateTDSWithAggregates`, `TDSThresholdInput`, `TDSThreshold`, `TDSRateBps`, Section `194I` monthly aggregate, Section `194R`, ITA 2025 Section `393(1)`), ITA 1961/2025 concordance (`ResolveTaxReference`, `ActiveTaxAct`), Section 80G/133 cash donation validator (`EvaluateDonation80G`), treasury cash runway & cashflow projections (`CalculateCashRunway`, `ProjectCashflow`), Lakh/Crore `FormatINR`/`AppendINR`, `InWords`, `FinancialYear`, `AdvanceTaxDueDates`, `AgingReport`, EPF/ESIC/Form 24Q/Gratuity/Challan (`CalculateEPFWithOptions`, `CalculateESICWithOptions`, `CalculateTDS24Q`, `CalculateGratuity`, `StatutoryChallanDueDate`, `CalculateTDS201Interest`), and Tally Prime XML |
+| **`go-fintech-india` (Umbrella)** | [`skills/go-fintech-india/SKILL.md`](skills/go-fintech-india/SKILL.md) | 406-symbol catalog router across 27 domain files, zero-dependency invariants, and truth gates |
+| **`go-fintech-india-money-tax`** | [`skills/go-fintech-india-money-tax/SKILL.md`](skills/go-fintech-india-money-tax/SKILL.md) | Exact `int64` paise `Money`, `Split`, overflow-safe `Allocate`, GST tax-split & stateless/inclusive helpers (`CalculateGST`, `CalculateGSTByState`, `CalculateGSTAmount`, `CalculateTaxableFromInclusive`, `CalculateGSTFromInclusive`, `CalculateGSTFromInclusiveByState`, `GSTSlab025`, `GSTSlab3`), statutory & stateless TDS (`CalculateBaseTDS`, `CalculateTDS`, `CalculateTDSWithThreshold`, `CalculateTDSWithAggregates`, `TDSThresholdInput`, `TDSThreshold`, `TDSRateBps`, Section `194I` monthly aggregate, Section `194R`, ITA 2025 Section `393(1)`), ITA 1961/2025 concordance (`ResolveTaxReference`, `ActiveTaxAct`), Section 80G/133 cash donation validator (`EvaluateDonation80G`), treasury cash runway & cashflow projections (`CalculateCashRunway`, `ProjectCashflow`), Lakh/Crore `FormatINR`/`AppendINR`, `InWords`, `FinancialYear` (`BoundsUTCIST`), `AdvanceTaxDueDates`, `AgingReport`, EPF/ESIC/Form 24Q/Gratuity/Challan (`CalculateEPFWithOptions`, `CalculateESICWithOptions`, `CalculateTDS24Q`, `CalculateGratuity`, `StatutoryChallanDueDate`, `CalculateTDS201Interest`), and Tally Prime XML |
 | **`go-fintech-india-kyc-statutory`** | [`skills/go-fintech-india-kyc-statutory/SKILL.md`](skills/go-fintech-india-kyc-statutory/SKILL.md) | `ScanText`/`RedactText` bulk Indian PII airlock, `ValidateGSTIN` (mod-36) & `StateCodeFromAbbrev`, `ValidatePAN`, `ValidateAadhaar` (Verhoeff D5 & `MaskAadhaar`), `ValidateIFSC` + `NewOfflineIFSCResolver`, `ValidateMICR`, `ValidateMobile`, `ValidateBankAccount` |
 | **`go-fintech-india-payments-upi`** | [`skills/go-fintech-india-payments-upi/SKILL.md`](skills/go-fintech-india-payments-upi/SKILL.md) | `ValidateUPI`, `IsKnownPSPHandle`, `GenerateUPIURI`/`ParseUPIURI`, and constant-time Razorpay/Cashfree/PhonePe webhook verifiers |
 

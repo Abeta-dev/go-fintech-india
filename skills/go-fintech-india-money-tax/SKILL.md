@@ -102,6 +102,11 @@ fy := fintech.FYFromDate(time.Date(2026, time.May, 15, 0, 0, 0, 0, time.UTC))
 // fy.Label() == "FY 2026-27"
 // fy.AssessmentYear() == "AY 2027-28"
 
+startUTC, endUTC := fy.BoundsUTCIST()
+// Half-open [2026-03-31 18:30:00 UTC, 2027-03-31 18:30:00 UTC) for DB range filters
+// (created_at >= startUTC && created_at < endUTC), aligned with FYFromDateIST (0 allocs/op;
+// fails closed with zero UTC timestamps outside [1, 9998])
+
 q := fy.Quarter(time.Date(2026, time.May, 15, 0, 0, 0, 0, time.UTC))
 // q == 1 (Q1: Apr–Jun, Q2: Jul–Sep, Q3: Oct–Dec, Q4: Jan–Mar)
 

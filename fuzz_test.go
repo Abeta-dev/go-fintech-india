@@ -657,3 +657,56 @@ func FuzzTDSPaymentCode(f *testing.F) {
 		}
 	})
 }
+
+// FuzzFinancialYearBoundsUTCIST fuzzes FinancialYear.BoundsUTCIST across the full int
+// domain, verifying fail-closed zero UTC intervals outside [1, 9998] and exact UTC location,
+// RFC 3339 serializability, 365/366-day IST duration, contiguity, and FYFromDateIST partition
+// inside [1, 9998].
+func FuzzFinancialYearBoundsUTCIST(f *testing.F) {
+	for _, y := range []int{math.MinInt, -2025, -1, 0, 1, 1999, 2000, 2023, 2024, 2025, 2026, 2027, 2099, 2400, 9998, 9999, math.MaxInt} {
+		f.Add(y)
+	}
+
+	f.Fuzz(func(t *testing.T, year int) {
+		fy := FinancialYear{Year: year}
+		startUTC, endUTC := fy.BoundsUTCIST()
+
+		if startUTC.Location() != time.UTC || endUTC.Location() != time.UTC {
+			t.Fatalf("non-UTC locations for year %d: (%v, %v)", year, startUTC.Location(), endUTC.Location())
+		}
+		if year < minFYBoundsYear || year > maxFYBoundsYear {
+			if !startUTC.IsZero() || !endUTC.IsZero() {
+				t.Fatalf("out-of-range year %d did not fail closed: (%v, %v)", year, startUTC, endUTC)
+			}
+			if !startUTC.Before(startUTC) && startUTC.Before(endUTC) {
+				t.Fatalf("out-of-range year %d produced non-empty half-open interval", year)
+			}
+			return
+		}
+		if _, err := startUTC.MarshalJSON(); err != nil {
+			t.Fatalf("startUTC.MarshalJSON failed for year %d: %v", year, err)
+		}
+		if _, err := endUTC.MarshalJSON(); err != nil {
+			t.Fatalf("endUTC.MarshalJSON failed for year %d: %v", year, err)
+		}
+		dur := endUTC.Sub(startUTC)
+		if dur != 365*24*time.Hour && dur != 366*24*time.Hour {
+			t.Fatalf("unexpected FY duration for year %d: %v", year, dur)
+		}
+		if FYFromDateIST(startUTC.Add(-time.Nanosecond)).Year != year-1 {
+			t.Fatalf("startUTC-1ns mapped outside previous FY for year %d", year)
+		}
+		if FYFromDateIST(startUTC) != fy || FYFromDateIST(endUTC.Add(-time.Nanosecond)) != fy {
+			t.Fatalf("boundary instant mapped outside FY %d", year)
+		}
+		if FYFromDateIST(endUTC).Year != year+1 {
+			t.Fatalf("endUTC mapped outside next FY for year %d", year)
+		}
+		if year < maxFYBoundsYear {
+			nextStartUTC, _ := (FinancialYear{Year: year + 1}).BoundsUTCIST()
+			if endUTC != nextStartUTC {
+				t.Fatalf("non-contiguous bounds between %d and %d: %v != %v", year, year+1, endUTC, nextStartUTC)
+			}
+		}
+	})
+}
