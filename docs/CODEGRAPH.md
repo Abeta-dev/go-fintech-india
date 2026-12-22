@@ -132,22 +132,22 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
-| `FinancialYear` | struct | `fy.go:13` |
-| `FinancialYear.Label` | method | `fy.go:18` |
-| `FinancialYear.AssessmentYear` | method | `fy.go:24` |
-| `FinancialYear.StartDate` | method | `fy.go:31` |
-| `FinancialYear.EndDate` | method | `fy.go:36` |
-| `FinancialYear.BoundsUTCIST` | method | `fy.go:54` |
-| `FinancialYear.Quarter` | method | `fy.go:62` |
-| `FinancialYear.Contains` | method | `fy.go:67` |
-| `FinancialYear.AdvanceTaxDueDates` | method | `fy.go:75` |
-| `Quarter` | func | `fy.go:81` |
-| `FYFromDate` | func | `fy.go:96` |
-| `FYFromDateIST` | func | `fy.go:106` |
-| `CurrentFY` | func | `fy.go:111` |
-| `ParseFY` | func | `fy.go:117` |
-| `AdvanceTaxInstallment` | struct | `fy.go:185` |
-| `AdvanceTaxDueDates` | func | `fy.go:197` |
+| `FinancialYear` | struct | `fy.go:18` |
+| `FinancialYear.Label` | method | `fy.go:23` |
+| `FinancialYear.AssessmentYear` | method | `fy.go:29` |
+| `FinancialYear.StartDate` | method | `fy.go:36` |
+| `FinancialYear.EndDate` | method | `fy.go:41` |
+| `FinancialYear.BoundsUTCIST` | method | `fy.go:65` |
+| `FinancialYear.Quarter` | method | `fy.go:76` |
+| `FinancialYear.Contains` | method | `fy.go:81` |
+| `FinancialYear.AdvanceTaxDueDates` | method | `fy.go:89` |
+| `Quarter` | func | `fy.go:95` |
+| `FYFromDate` | func | `fy.go:110` |
+| `FYFromDateIST` | func | `fy.go:120` |
+| `CurrentFY` | func | `fy.go:125` |
+| `ParseFY` | func | `fy.go:131` |
+| `AdvanceTaxInstallment` | struct | `fy.go:199` |
+| `AdvanceTaxDueDates` | func | `fy.go:211` |
 
 ### `gratuity.go` (4 symbols)
 

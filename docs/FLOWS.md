@@ -78,7 +78,7 @@ flowchart TD
 
 ## 5. Indian Financial Year, Advance Tax & MCA Schedule III Aging Flow (`fy.go`, `aging.go`)
 
-1. `FYFromDate(t)` / `FYFromDateIST(t)` (and IST-evaluated `CurrentFY()`) map any `time.Time` to India's statutory April 1 – March 31 `FinancialYear` and quarter boundaries, while `fy.BoundsUTCIST()` returns the zero-allocation half-open UTC interval `[Apr 1 00:00:00 IST, next Apr 1 00:00:00 IST)` (`[Mar 31 18:30:00 UTC, next Mar 31 18:30:00 UTC)`) for database range filters aligned identically with `FYFromDateIST`.
+1. `FYFromDate(t)` / `FYFromDateIST(t)` (and IST-evaluated `CurrentFY()`) map any `time.Time` to India's statutory April 1 – March 31 `FinancialYear` and quarter boundaries, while `fy.BoundsUTCIST()` returns the zero-allocation half-open UTC interval `[Apr 1 00:00:00 IST, next Apr 1 00:00:00 IST)` (`[Mar 31 18:30:00 UTC, next Mar 31 18:30:00 UTC)`) for database range filters aligned identically with `FYFromDateIST` (failing closed with empty zero UTC timestamps when `fy.Year` is outside `[1, 9998]`).
 2. `AdvanceTaxDueDates(fy)` computes the statutory cumulative instalments (`15%` Jun 15, `45%` Sep 15, `75%` Dec 15, `100%` Mar 15) as `[]AdvanceTaxInstallment`.
 3. `NewAgingReport(asOf, items)` / `CategorizeAging(days)` classifies open receivables/payables into statutory buckets (`Bucket0To30`, `Bucket31To60`, `Bucket61To90`, `Bucket91To180`, `BucketAbove180`) with exact paise bucket totals.
 

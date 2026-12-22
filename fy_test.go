@@ -1,6 +1,7 @@
 package fintechin
 
 import (
+	"math"
 	"testing"
 	"time"
 )
@@ -250,9 +251,11 @@ func assertFYBoundsPartition(t *testing.T, fy FinancialYear, startUTC, endUTC ti
 		}
 	}
 
-	nextStartUTC, _ := (FinancialYear{Year: fy.Year + 1}).BoundsUTCIST()
-	if !endUTC.Equal(nextStartUTC) || endUTC != nextStartUTC {
-		t.Fatalf("endUTC (%v) != nextStartUTC (%v)", endUTC, nextStartUTC)
+	if fy.Year < maxFYBoundsYear {
+		nextStartUTC, _ := (FinancialYear{Year: fy.Year + 1}).BoundsUTCIST()
+		if !endUTC.Equal(nextStartUTC) || endUTC != nextStartUTC {
+			t.Fatalf("endUTC (%v) != nextStartUTC (%v)", endUTC, nextStartUTC)
+		}
 	}
 }
 
@@ -262,6 +265,7 @@ func TestFinancialYearBoundsUTCIST(t *testing.T) {
 		year     int
 		wantDays int
 	}{
+		{"min valid RFC 3339 FY 0001-02", 1, 365},
 		{"400-year leap FY 1999-00", 1999, 366},
 		{"leap FY 2023-24", 2023, 366},
 		{"standard FY 2024-25", 2024, 365},
@@ -269,6 +273,7 @@ func TestFinancialYearBoundsUTCIST(t *testing.T) {
 		{"standard FY 2026-27", 2026, 365},
 		{"leap FY 2027-28", 2027, 366},
 		{"century non-leap FY 2099-00", 2099, 365},
+		{"max valid RFC 3339 FY 9998-99", 9998, 365},
 	}
 
 	for _, tc := range cases {
@@ -288,10 +293,56 @@ func TestFinancialYearBoundsUTCIST(t *testing.T) {
 			if gotDur, wantDur := endUTC.Sub(startUTC), time.Duration(tc.wantDays)*24*time.Hour; gotDur != wantDur {
 				t.Fatalf("duration = %v, want %v (%d days)", gotDur, wantDur, tc.wantDays)
 			}
+			if _, err := startUTC.MarshalJSON(); err != nil {
+				t.Fatalf("startUTC.MarshalJSON() failed: %v", err)
+			}
+			if _, err := endUTC.MarshalJSON(); err != nil {
+				t.Fatalf("endUTC.MarshalJSON() failed: %v", err)
+			}
 
 			assertFYBoundsISTAlignment(t, fy, startUTC, endUTC)
 			assertFYBoundsPartition(t, fy, startUTC, endUTC)
 		})
+	}
+}
+
+func TestFinancialYearBoundsUTCISTInvalid(t *testing.T) {
+	invalidYears := []int{
+		math.MinInt,
+		-100000,
+		-2025,
+		-1,
+		0,
+		9999,
+		10000,
+		math.MaxInt - 1,
+		math.MaxInt,
+	}
+	probes := []time.Time{
+		{},
+		time.Date(1, time.January, 1, 0, 0, 0, 0, time.UTC),
+		time.Date(2026, time.April, 1, 0, 0, 0, 0, time.UTC),
+	}
+
+	for _, y := range invalidYears {
+		startUTC, endUTC := (FinancialYear{Year: y}).BoundsUTCIST()
+		if !startUTC.IsZero() || !endUTC.IsZero() {
+			t.Fatalf("FinancialYear{Year: %d}.BoundsUTCIST() = (%v, %v), want (zero, zero)", y, startUTC, endUTC)
+		}
+		if startUTC.Location() != time.UTC || endUTC.Location() != time.UTC {
+			t.Fatalf("FinancialYear{Year: %d} locations = (%v, %v), want (UTC, UTC)", y, startUTC.Location(), endUTC.Location())
+		}
+		if _, err := startUTC.MarshalJSON(); err != nil {
+			t.Fatalf("invalid year %d startUTC.MarshalJSON() failed: %v", y, err)
+		}
+		if _, err := endUTC.MarshalJSON(); err != nil {
+			t.Fatalf("invalid year %d endUTC.MarshalJSON() failed: %v", y, err)
+		}
+		for _, p := range probes {
+			if !p.Before(startUTC) && p.Before(endUTC) {
+				t.Fatalf("invalid year %d half-open interval falsely contained %v", y, p)
+			}
+		}
 	}
 }
 
@@ -301,11 +352,12 @@ var (
 )
 
 func TestFinancialYearBoundsUTCISTZeroAllocs(t *testing.T) {
-	fy := FinancialYear{Year: 2026}
-	if allocs := testing.AllocsPerRun(1000, func() {
-		benchmarkFYBoundsStartSink, benchmarkFYBoundsEndSink = fy.BoundsUTCIST()
-	}); allocs != 0 {
-		t.Fatalf("FinancialYear.BoundsUTCIST allocated %.2f allocs/op, want 0", allocs)
+	for _, fy := range []FinancialYear{{Year: 2026}, {}, {Year: math.MaxInt}} {
+		if allocs := testing.AllocsPerRun(1000, func() {
+			benchmarkFYBoundsStartSink, benchmarkFYBoundsEndSink = fy.BoundsUTCIST()
+		}); allocs != 0 {
+			t.Fatalf("FinancialYear{Year: %d}.BoundsUTCIST allocated %.2f allocs/op, want 0", fy.Year, allocs)
+		}
 	}
 }
 
