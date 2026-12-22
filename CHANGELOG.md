@@ -7,11 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-22
+
+Additive zero-allocation (`0 allocs/op`) IST-to-UTC Indian Financial Year interval helper (`FinancialYear.BoundsUTCIST`) returning the exact half-open UTC interval `[Apr 1 00:00:00 IST of fy.Year, Apr 1 00:00:00 IST of fy.Year+1)` (`Mar 31 18:30:00 UTC` inclusive through `Mar 31 18:30:00 UTC` exclusive) aligned identically with `FYFromDateIST` and failing closed outside RFC 3339-safe `[1, 9998]` years — strictly in exact `int64` paise (`Money`) with `100.0%` statement coverage across 27 domain files (406 exported symbols, 127 golden vectors) and zero external dependencies. No breaking changes.
+
 ### Added
 - `FinancialYear`, `BoundsUTCIST`: Zero-allocation (`0 allocs/op`) half-open UTC interval helper returning `[Apr 1 00:00:00 IST of fy.Year, Apr 1 00:00:00 IST of fy.Year+1)` converted to UTC (`Mar 31 18:30:00 UTC` of `fy.Year` inclusive through `Mar 31 18:30:00 UTC` of `fy.Year+1` exclusive) for database and ledger range filters (`created_at >= startUTC && created_at < endUTC`), aligned identically with `FYFromDateIST`, and failing closed with `(time.Time{}, time.Time{})` (empty zero UTC interval) for years outside `[1, 9998]` to guard against zero/negative financial years, signed `int` overflow on `fy.Year+1`, and RFC 3339 `[0001, 9999]` serialization bounds (`fy.go`).
 
 ### Documentation
-- Added table-driven leap-year and boundary tests, zero-allocation guard (`TestFinancialYearBoundsUTCISTZeroAllocs`), benchmark (`BenchmarkFinancialYearBoundsUTCIST`), runnable `ExampleFinancialYear_BoundsUTCIST` in `example_test.go`, `FuzzFinancialYearBoundsUTCIST` in `fuzz_test.go`, regenerated `docs/CODEGRAPH.md` across all 27 domain files (406 exported AST `file:line` symbol coordinates), and synchronized `AGENTS.md`, `README.md`, `doc.go`, `docs/ARCHITECTURE.md`, `docs/FLOWS.md`, `docs/VERSIONING.md`, `docs/index.html`, `llms.txt`, `docs/llms.txt`, `skills/*/SKILL.md`, and `.github/` governance/agent specs.
+- Added table-driven leap-year and boundary tests, zero-allocation guard (`TestFinancialYearBoundsUTCISTZeroAllocs`), benchmark (`BenchmarkFinancialYearBoundsUTCIST`), runnable `ExampleFinancialYear_BoundsUTCIST` in `example_test.go`, `FuzzFinancialYearBoundsUTCIST` in `fuzz_test.go`, regenerated `docs/CODEGRAPH.md` across all 27 domain files (406 exported AST `file:line` symbol coordinates), and synchronized `AGENTS.md`, `README.md`, `SECURITY.md` (`0.15.x` Active / Current), `doc.go`, `docs/ARCHITECTURE.md`, `docs/FLOWS.md`, `docs/GOLDEN_VECTORS.md`, `docs/VERSIONING.md`, `docs/index.html`, `llms.txt`, `docs/llms.txt`, `skills/*/SKILL.md`, `scripts/check_version.sh`, and `.github/` governance/agent/instruction specs to `v0.15.0`.
 
 ## [0.14.0] - 2026-12-22
 

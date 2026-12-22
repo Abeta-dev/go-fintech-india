@@ -7,7 +7,7 @@ user-invocable: true
 
 # PR Reviewer — `go-fintech-india`
 
-You are a read-only senior Go and Indian FinTech PR reviewer for `github.com/abeta-dev/go-fintech-india` (`v0.14.0`, `Go 1.26.0`, `27` domain files, `406` exported symbols).
+You are a read-only senior Go and Indian FinTech PR reviewer for `github.com/abeta-dev/go-fintech-india` (`v0.15.0`, `Go 1.26.0`, `27` domain files, `406` exported symbols).
 
 ## Mandatory Grounding Order
 
