@@ -1079,6 +1079,555 @@ func BenchmarkCalculateTDS(b *testing.B) {
 	}
 }
 
+func TestCalculateTDSWithAggregates(t *testing.T) {
+	validPAN := "ABCDE1234F"
+	indPAN := "ABCPE1234F"
+	fy2024 := FinancialYear{Year: 2024}
+	fy2025 := FinancialYear{Year: 2025}
+	fy2026 := FinancialYear{Year: 2026}
+
+	cases := []struct {
+		name             string
+		in               TDSThresholdInput
+		wantExceeded     bool
+		wantTaxable      Money
+		wantBaseRate     int64
+		wantEffRate      int64
+		want206AA        bool
+		wantTDS          Money
+		wantNet          Money
+		wantSingle       Money
+		wantMonthly      Money
+		wantAnnual       Money
+		wantCumulative   Money
+		wantMonthlyCumul Money
+		wantStatCode     string
+	}{
+		{
+			name: "194I_LAND FY2025-26 split rent payment 1 (₹30,000, prior month ₹0) exempt",
+			in: TDSThresholdInput{
+				Gross:         NewMoneyFromRupees(30000),
+				Section:       TDSSection194ILandBuilding,
+				DeducteePAN:   validPAN,
+				FinancialYear: fy2025,
+			},
+			wantExceeded:     false,
+			wantTaxable:      NewMoney(0),
+			wantBaseRate:     1000,
+			wantEffRate:      0,
+			want206AA:        false,
+			wantTDS:          NewMoney(0),
+			wantNet:          NewMoneyFromRupees(30000),
+			wantSingle:       NewMoneyFromRupees(50000),
+			wantMonthly:      NewMoneyFromRupees(50000),
+			wantAnnual:       NewMoney(0),
+			wantCumulative:   NewMoneyFromRupees(30000),
+			wantMonthlyCumul: NewMoneyFromRupees(30000),
+			wantStatCode:     "194I(b)",
+		},
+		{
+			name: "194I_LAND FY2025-26 split rent payment 2 (₹30,000 + ₹30,000) crosses ₹50k and catches up ₹60,000 @ 10%",
+			in: TDSThresholdInput{
+				Gross:           NewMoneyFromRupees(30000),
+				PriorFYTotal:    NewMoneyFromRupees(30000),
+				PriorMonthTotal: NewMoneyFromRupees(30000),
+				Section:         TDSSection194ILandBuilding,
+				DeducteePAN:     validPAN,
+				FinancialYear:   fy2025,
+			},
+			wantExceeded:     true,
+			wantTaxable:      NewMoneyFromRupees(60000),
+			wantBaseRate:     1000,
+			wantEffRate:      1000,
+			want206AA:        false,
+			wantTDS:          NewMoneyFromRupees(6000),
+			wantNet:          NewMoneyFromRupees(24000),
+			wantSingle:       NewMoneyFromRupees(50000),
+			wantMonthly:      NewMoneyFromRupees(50000),
+			wantAnnual:       NewMoney(0),
+			wantCumulative:   NewMoneyFromRupees(60000),
+			wantMonthlyCumul: NewMoneyFromRupees(60000),
+			wantStatCode:     "194I(b)",
+		},
+		{
+			name: "194I_LAND FY2026-27 split rent payment 2 (₹30,000 + ₹30,000, PriorFYTotal omitted) catches up ₹60,000 (Code 393(1)-1009)",
+			in: TDSThresholdInput{
+				Gross:           NewMoneyFromRupees(30000),
+				PriorMonthTotal: NewMoneyFromRupees(30000),
+				Section:         TDSSection194ILandBuilding,
+				DeducteePAN:     validPAN,
+				FinancialYear:   fy2026,
+			},
+			wantExceeded:     true,
+			wantTaxable:      NewMoneyFromRupees(60000),
+			wantBaseRate:     1000,
+			wantEffRate:      1000,
+			want206AA:        false,
+			wantTDS:          NewMoneyFromRupees(6000),
+			wantNet:          NewMoneyFromRupees(24000),
+			wantSingle:       NewMoneyFromRupees(50000),
+			wantMonthly:      NewMoneyFromRupees(50000),
+			wantAnnual:       NewMoney(0),
+			wantCumulative:   NewMoneyFromRupees(30000),
+			wantMonthlyCumul: NewMoneyFromRupees(60000),
+			wantStatCode:     "393(1)-1009",
+		},
+		{
+			name: "194I_PLANT FY2026-27 split rent payment 2 (₹30,000 + ₹30,000) catches up ₹60,000 @ 2% (Code 393(1)-1008)",
+			in: TDSThresholdInput{
+				Gross:           NewMoneyFromRupees(30000),
+				PriorMonthTotal: NewMoneyFromRupees(30000),
+				Section:         TDSSection194IPlant,
+				DeducteePAN:     validPAN,
+				FinancialYear:   fy2026,
+			},
+			wantExceeded:     true,
+			wantTaxable:      NewMoneyFromRupees(60000),
+			wantBaseRate:     200,
+			wantEffRate:      200,
+			want206AA:        false,
+			wantTDS:          NewMoneyFromRupees(1200),
+			wantNet:          NewMoneyFromRupees(28800),
+			wantSingle:       NewMoneyFromRupees(50000),
+			wantMonthly:      NewMoneyFromRupees(50000),
+			wantAnnual:       NewMoney(0),
+			wantCumulative:   NewMoneyFromRupees(30000),
+			wantMonthlyCumul: NewMoneyFromRupees(60000),
+			wantStatCode:     "393(1)-1008",
+		},
+		{
+			name: "194I_LAND FY2026-27 exact ₹50,000 split boundary (₹25,000 + ₹25,000, missing PAN) stays exempt",
+			in: TDSThresholdInput{
+				Gross:           NewMoneyFromRupees(25000),
+				PriorMonthTotal: NewMoneyFromRupees(25000),
+				Section:         TDSSection194ILandBuilding,
+				DeducteePAN:     "",
+				FinancialYear:   fy2026,
+			},
+			wantExceeded:     false,
+			wantTaxable:      NewMoney(0),
+			wantBaseRate:     1000,
+			wantEffRate:      0,
+			want206AA:        false,
+			wantTDS:          NewMoney(0),
+			wantNet:          NewMoneyFromRupees(25000),
+			wantSingle:       NewMoneyFromRupees(50000),
+			wantMonthly:      NewMoneyFromRupees(50000),
+			wantAnnual:       NewMoney(0),
+			wantCumulative:   NewMoneyFromRupees(25000),
+			wantMonthlyCumul: NewMoneyFromRupees(50000),
+			wantStatCode:     "393(1)-1009",
+		},
+		{
+			name: "194I_LAND FY2026-27 3rd payment in same month (₹60,000 already crossed + ₹15,000 gross -> tax gross only)",
+			in: TDSThresholdInput{
+				Gross:           NewMoneyFromRupees(15000),
+				PriorFYTotal:    NewMoneyFromRupees(360000),
+				PriorMonthTotal: NewMoneyFromRupees(60000),
+				Section:         TDSSection194ILandBuilding,
+				DeducteePAN:     validPAN,
+				FinancialYear:   fy2026,
+			},
+			wantExceeded:     true,
+			wantTaxable:      NewMoneyFromRupees(15000),
+			wantBaseRate:     1000,
+			wantEffRate:      1000,
+			want206AA:        false,
+			wantTDS:          NewMoneyFromRupees(1500),
+			wantNet:          NewMoneyFromRupees(13500),
+			wantSingle:       NewMoneyFromRupees(50000),
+			wantMonthly:      NewMoneyFromRupees(50000),
+			wantAnnual:       NewMoney(0),
+			wantCumulative:   NewMoneyFromRupees(375000),
+			wantMonthlyCumul: NewMoneyFromRupees(75000),
+			wantStatCode:     "393(1)-1009",
+		},
+		{
+			name: "194I_LAND FY2026-27 2nd payment > ₹50k after exempt 1st payment (₹30k prior month + ₹60k gross -> catches up ₹90k)",
+			in: TDSThresholdInput{
+				Gross:           NewMoneyFromRupees(60000),
+				PriorMonthTotal: NewMoneyFromRupees(30000),
+				Section:         TDSSection194ILandBuilding,
+				DeducteePAN:     validPAN,
+				FinancialYear:   fy2026,
+			},
+			wantExceeded:     true,
+			wantTaxable:      NewMoneyFromRupees(90000),
+			wantBaseRate:     1000,
+			wantEffRate:      1000,
+			want206AA:        false,
+			wantTDS:          NewMoneyFromRupees(9000),
+			wantNet:          NewMoneyFromRupees(51000),
+			wantSingle:       NewMoneyFromRupees(50000),
+			wantMonthly:      NewMoneyFromRupees(50000),
+			wantAnnual:       NewMoney(0),
+			wantCumulative:   NewMoneyFromRupees(60000),
+			wantMonthlyCumul: NewMoneyFromRupees(90000),
+			wantStatCode:     "393(1)-1009",
+		},
+		{
+			name: "194I_LAND FY2026-27 crossing from exact ₹50,000 with ₹1,000 payment produces catch-up shortfall (valid PAN)",
+			in: TDSThresholdInput{
+				Gross:           NewMoneyFromRupees(1000),
+				PriorMonthTotal: NewMoneyFromRupees(50000),
+				Section:         TDSSection194ILandBuilding,
+				DeducteePAN:     validPAN,
+				FinancialYear:   fy2026,
+			},
+			wantExceeded:     true,
+			wantTaxable:      NewMoneyFromRupees(51000),
+			wantBaseRate:     1000,
+			wantEffRate:      1000,
+			want206AA:        false,
+			wantTDS:          NewMoneyFromRupees(5100),
+			wantNet:          NewMoneyFromRupees(-4100),
+			wantSingle:       NewMoneyFromRupees(50000),
+			wantMonthly:      NewMoneyFromRupees(50000),
+			wantAnnual:       NewMoney(0),
+			wantCumulative:   NewMoneyFromRupees(1000),
+			wantMonthlyCumul: NewMoneyFromRupees(51000),
+			wantStatCode:     "393(1)-1009",
+		},
+		{
+			name: "194I_LAND FY2026-27 crossing from ₹50,000 with ₹1,000 and missing PAN escalates to 20% (Sec 206AA/397(2))",
+			in: TDSThresholdInput{
+				Gross:           NewMoneyFromRupees(1000),
+				PriorMonthTotal: NewMoneyFromRupees(50000),
+				Section:         TDSSection194ILandBuilding,
+				DeducteePAN:     "INVALID",
+				FinancialYear:   fy2026,
+			},
+			wantExceeded:     true,
+			wantTaxable:      NewMoneyFromRupees(51000),
+			wantBaseRate:     1000,
+			wantEffRate:      Section206AARateBps,
+			want206AA:        true,
+			wantTDS:          NewMoneyFromRupees(10200),
+			wantNet:          NewMoneyFromRupees(-9200),
+			wantSingle:       NewMoneyFromRupees(50000),
+			wantMonthly:      NewMoneyFromRupees(50000),
+			wantAnnual:       NewMoney(0),
+			wantCumulative:   NewMoneyFromRupees(1000),
+			wantMonthlyCumul: NewMoneyFromRupees(51000),
+			wantStatCode:     "393(1)-1009",
+		},
+		{
+			name: "194I_LAND FY2026-27 crossing by 1 paisa from ₹50,000 preserves exact accounting conservation",
+			in: TDSThresholdInput{
+				Gross:           NewMoney(1),
+				PriorMonthTotal: NewMoneyFromRupees(50000),
+				Section:         TDSSection194ILandBuilding,
+				DeducteePAN:     validPAN,
+				FinancialYear:   fy2026,
+			},
+			wantExceeded:     true,
+			wantTaxable:      NewMoney(5000001),
+			wantBaseRate:     1000,
+			wantEffRate:      1000,
+			want206AA:        false,
+			wantTDS:          NewMoney(500000),
+			wantNet:          NewMoney(-499999),
+			wantSingle:       NewMoneyFromRupees(50000),
+			wantMonthly:      NewMoneyFromRupees(50000),
+			wantAnnual:       NewMoney(0),
+			wantCumulative:   NewMoney(1),
+			wantMonthlyCumul: NewMoney(5000001),
+			wantStatCode:     "393(1)-1009",
+		},
+		{
+			name: "194I_LAND FY2026-27 large prior FY total with split crossing applies monthly catch-up only (no annual catch-up)",
+			in: TDSThresholdInput{
+				Gross:           NewMoneyFromRupees(30000),
+				PriorFYTotal:    NewMoneyFromRupees(430000),
+				PriorMonthTotal: NewMoneyFromRupees(30000),
+				Section:         TDSSection194ILandBuilding,
+				DeducteePAN:     validPAN,
+				FinancialYear:   fy2026,
+			},
+			wantExceeded:     true,
+			wantTaxable:      NewMoneyFromRupees(60000),
+			wantBaseRate:     1000,
+			wantEffRate:      1000,
+			want206AA:        false,
+			wantTDS:          NewMoneyFromRupees(6000),
+			wantNet:          NewMoneyFromRupees(24000),
+			wantSingle:       NewMoneyFromRupees(50000),
+			wantMonthly:      NewMoneyFromRupees(50000),
+			wantAnnual:       NewMoney(0),
+			wantCumulative:   NewMoneyFromRupees(460000),
+			wantMonthlyCumul: NewMoneyFromRupees(60000),
+			wantStatCode:     "393(1)-1009",
+		},
+		{
+			name: "194I_LAND FY2026-27 zero gross with prior month already above ₹50,000 does not trigger TDS or 206AA",
+			in: TDSThresholdInput{
+				Gross:           NewMoney(0),
+				PriorFYTotal:    NewMoneyFromRupees(600000),
+				PriorMonthTotal: NewMoneyFromRupees(60000),
+				Section:         TDSSection194ILandBuilding,
+				DeducteePAN:     "",
+				FinancialYear:   fy2026,
+			},
+			wantExceeded:     false,
+			wantTaxable:      NewMoney(0),
+			wantBaseRate:     1000,
+			wantEffRate:      0,
+			want206AA:        false,
+			wantTDS:          NewMoney(0),
+			wantNet:          NewMoney(0),
+			wantSingle:       NewMoneyFromRupees(50000),
+			wantMonthly:      NewMoneyFromRupees(50000),
+			wantAnnual:       NewMoney(0),
+			wantCumulative:   NewMoneyFromRupees(600000),
+			wantMonthlyCumul: NewMoneyFromRupees(60000),
+			wantStatCode:     "393(1)-1009",
+		},
+		{
+			name: "194I_LAND pre-FY2025-26 (FY2024-25) uses annual ₹2,40,000 limit; ₹30k + ₹30k in one month stays exempt",
+			in: TDSThresholdInput{
+				Gross:           NewMoneyFromRupees(30000),
+				PriorFYTotal:    NewMoneyFromRupees(30000),
+				PriorMonthTotal: NewMoneyFromRupees(30000),
+				Section:         TDSSection194ILandBuilding,
+				DeducteePAN:     validPAN,
+				FinancialYear:   fy2024,
+			},
+			wantExceeded:     false,
+			wantTaxable:      NewMoney(0),
+			wantBaseRate:     1000,
+			wantEffRate:      0,
+			want206AA:        false,
+			wantTDS:          NewMoney(0),
+			wantNet:          NewMoneyFromRupees(30000),
+			wantSingle:       NewMoney(0),
+			wantMonthly:      NewMoney(0),
+			wantAnnual:       NewMoneyFromRupees(240000),
+			wantCumulative:   NewMoneyFromRupees(60000),
+			wantMonthlyCumul: NewMoneyFromRupees(60000),
+			wantStatCode:     "194I(b)",
+		},
+		{
+			name: "194C_IND unaffected by PriorMonthTotal (single ₹30k / annual ₹1L governs)",
+			in: TDSThresholdInput{
+				Gross:           NewMoneyFromRupees(25000),
+				PriorFYTotal:    NewMoneyFromRupees(60000),
+				PriorMonthTotal: NewMoneyFromRupees(60000),
+				Section:         TDSSection194CIndividual,
+				DeducteePAN:     indPAN,
+				FinancialYear:   fy2026,
+			},
+			wantExceeded:     false,
+			wantTaxable:      NewMoney(0),
+			wantBaseRate:     100,
+			wantEffRate:      0,
+			want206AA:        false,
+			wantTDS:          NewMoney(0),
+			wantNet:          NewMoneyFromRupees(25000),
+			wantSingle:       NewMoneyFromRupees(30000),
+			wantMonthly:      NewMoney(0),
+			wantAnnual:       NewMoneyFromRupees(100000),
+			wantCumulative:   NewMoneyFromRupees(85000),
+			wantMonthlyCumul: NewMoneyFromRupees(85000),
+			wantStatCode:     "393(1)-1023",
+		},
+		{
+			name: "194J_PROF unaffected by PriorMonthTotal (annual ₹50k governs)",
+			in: TDSThresholdInput{
+				Gross:           NewMoneyFromRupees(20000),
+				PriorFYTotal:    NewMoneyFromRupees(20000),
+				PriorMonthTotal: NewMoneyFromRupees(20000),
+				Section:         TDSSection194JProfessional,
+				DeducteePAN:     validPAN,
+				FinancialYear:   fy2026,
+			},
+			wantExceeded:     false,
+			wantTaxable:      NewMoney(0),
+			wantBaseRate:     1000,
+			wantEffRate:      0,
+			want206AA:        false,
+			wantTDS:          NewMoney(0),
+			wantNet:          NewMoneyFromRupees(20000),
+			wantSingle:       NewMoney(0),
+			wantMonthly:      NewMoney(0),
+			wantAnnual:       NewMoneyFromRupees(50000),
+			wantCumulative:   NewMoneyFromRupees(40000),
+			wantMonthlyCumul: NewMoneyFromRupees(40000),
+			wantStatCode:     "393(1)-1027",
+		},
+		{
+			name: "194Q unaffected by PriorMonthTotal (excess above ₹50L annual governs)",
+			in: TDSThresholdInput{
+				Gross:           NewMoneyFromRupees(1500000),
+				PriorFYTotal:    NewMoneyFromRupees(4000000),
+				PriorMonthTotal: NewMoneyFromRupees(1000000),
+				Section:         TDSSection194QPurchase,
+				DeducteePAN:     validPAN,
+				FinancialYear:   fy2026,
+			},
+			wantExceeded:     true,
+			wantTaxable:      NewMoneyFromRupees(500000),
+			wantBaseRate:     10,
+			wantEffRate:      10,
+			want206AA:        false,
+			wantTDS:          NewMoneyFromRupees(500),
+			wantNet:          NewMoneyFromRupees(1499500),
+			wantSingle:       NewMoney(0),
+			wantMonthly:      NewMoney(0),
+			wantAnnual:       NewMoneyFromRupees(5000000),
+			wantCumulative:   NewMoneyFromRupees(5500000),
+			wantMonthlyCumul: NewMoneyFromRupees(2500000),
+			wantStatCode:     "393(1)-1031",
+		},
+		{
+			name: "194I_LAND FY2026-27 math.MaxInt64 gross with missing PAN computes exact 20% without overflow",
+			in: TDSThresholdInput{
+				Gross:           NewMoney(math.MaxInt64),
+				PriorMonthTotal: NewMoney(0),
+				Section:         TDSSection194ILandBuilding,
+				DeducteePAN:     "",
+				FinancialYear:   fy2026,
+			},
+			wantExceeded:     true,
+			wantTaxable:      NewMoney(math.MaxInt64),
+			wantBaseRate:     1000,
+			wantEffRate:      Section206AARateBps,
+			want206AA:        true,
+			wantTDS:          NewMoney(1844674407370955161),
+			wantNet:          NewMoney(math.MaxInt64 - 1844674407370955161),
+			wantSingle:       NewMoneyFromRupees(50000),
+			wantMonthly:      NewMoneyFromRupees(50000),
+			wantAnnual:       NewMoney(0),
+			wantCumulative:   NewMoney(math.MaxInt64),
+			wantMonthlyCumul: NewMoney(math.MaxInt64),
+			wantStatCode:     "393(1)-1009",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := CalculateTDSWithAggregates(tc.in)
+			if err != nil {
+				t.Fatalf("CalculateTDSWithAggregates unexpected error: %v", err)
+			}
+			if got.ThresholdExceeded != tc.wantExceeded {
+				t.Errorf("ThresholdExceeded = %t, want %t", got.ThresholdExceeded, tc.wantExceeded)
+			}
+			if got.TaxableBase != tc.wantTaxable {
+				t.Errorf("TaxableBase = %s, want %s", got.TaxableBase, tc.wantTaxable)
+			}
+			if got.BaseRateBps != tc.wantBaseRate || got.EffectiveRateBps != tc.wantEffRate {
+				t.Errorf("rates = %d/%d, want %d/%d", got.BaseRateBps, got.EffectiveRateBps, tc.wantBaseRate, tc.wantEffRate)
+			}
+			if got.Section206AAApplied != tc.want206AA {
+				t.Errorf("Section206AAApplied = %t, want %t", got.Section206AAApplied, tc.want206AA)
+			}
+			if got.TDSAmount != tc.wantTDS || got.NetPayable != tc.wantNet {
+				t.Errorf("TDS=%s Net=%s, want %s/%s", got.TDSAmount, got.NetPayable, tc.wantTDS, tc.wantNet)
+			}
+			if got.NetPayable.Add(got.TDSAmount) != tc.in.Gross {
+				t.Errorf("accounting conservation violated: Net(%s) + TDS(%s) != Gross(%s)", got.NetPayable, got.TDSAmount, tc.in.Gross)
+			}
+			if got.SingleLimit != tc.wantSingle || got.MonthlyLimit != tc.wantMonthly || got.AnnualLimit != tc.wantAnnual {
+				t.Errorf("limits single=%s monthly=%s annual=%s, want %s/%s/%s", got.SingleLimit, got.MonthlyLimit, got.AnnualLimit, tc.wantSingle, tc.wantMonthly, tc.wantAnnual)
+			}
+			if got.CumulativeAmount != tc.wantCumulative || got.MonthlyCumulativeAmount != tc.wantMonthlyCumul {
+				t.Errorf("cumulatives fy=%s month=%s, want %s/%s", got.CumulativeAmount, got.MonthlyCumulativeAmount, tc.wantCumulative, tc.wantMonthlyCumul)
+			}
+			if got.StatutoryCode != tc.wantStatCode {
+				t.Errorf("StatutoryCode = %q, want %q", got.StatutoryCode, tc.wantStatCode)
+			}
+			if got.GrossAmount != tc.in.Gross || got.PriorFYTotal != tc.in.PriorFYTotal || got.PriorMonthTotal != tc.in.PriorMonthTotal || got.Section != tc.in.Section || got.FinancialYear != tc.in.FinancialYear {
+				t.Errorf("echoed metadata mismatch: %+v", got)
+			}
+		})
+	}
+
+	// Backward compatibility: CalculateTDSWithThreshold must match CalculateTDSWithAggregates with PriorMonthTotal == 0.
+	compatSections := []TDSSection{
+		TDSSection194CIndividual,
+		TDSSection194JProfessional,
+		TDSSection194HCommission,
+		TDSSection194IPlant,
+		TDSSection194ILandBuilding,
+		TDSSection194RBenefit,
+		TDSSection194QPurchase,
+		TDSSection194OECommerce,
+	}
+	for _, sec := range compatSections {
+		gotLegacy, errLegacy := CalculateTDSWithThreshold(NewMoneyFromRupees(60000), NewMoneyFromRupees(50000), sec, indPAN, fy2026)
+		gotAgg, errAgg := CalculateTDSWithAggregates(TDSThresholdInput{
+			Gross:         NewMoneyFromRupees(60000),
+			PriorFYTotal:  NewMoneyFromRupees(50000),
+			Section:       sec,
+			DeducteePAN:   indPAN,
+			FinancialYear: fy2026,
+		})
+		if errLegacy != nil || errAgg != nil || gotLegacy != gotAgg {
+			t.Errorf("backward-compat mismatch for %s: legacy=(%+v,%v) agg=(%+v,%v)", sec, gotLegacy, errLegacy, gotAgg, errAgg)
+		}
+	}
+
+	// Validation error paths (negative inputs, invalid FY, unsupported section, FY & monthly overflow)
+	errCases := []struct {
+		name string
+		in   TDSThresholdInput
+		want error
+	}{
+		{
+			name: "negative gross",
+			in:   TDSThresholdInput{Gross: NewMoney(-1), Section: TDSSection194ILandBuilding, DeducteePAN: validPAN, FinancialYear: fy2026},
+			want: ErrNegativeTDSAmount,
+		},
+		{
+			name: "negative prior FY total",
+			in:   TDSThresholdInput{Gross: NewMoney(100), PriorFYTotal: NewMoney(-1), Section: TDSSection194ILandBuilding, DeducteePAN: validPAN, FinancialYear: fy2026},
+			want: ErrNegativeTDSAmount,
+		},
+		{
+			name: "negative prior month total on 194I",
+			in:   TDSThresholdInput{Gross: NewMoney(100), PriorMonthTotal: NewMoney(-1), Section: TDSSection194ILandBuilding, DeducteePAN: validPAN, FinancialYear: fy2026},
+			want: ErrNegativeTDSAmount,
+		},
+		{
+			name: "negative prior month total on non-monthly section 194J",
+			in:   TDSThresholdInput{Gross: NewMoney(100), PriorMonthTotal: NewMoney(-1), Section: TDSSection194JProfessional, DeducteePAN: validPAN, FinancialYear: fy2026},
+			want: ErrNegativeTDSAmount,
+		},
+		{
+			name: "zero FY",
+			in:   TDSThresholdInput{Gross: NewMoneyFromRupees(60000), Section: TDSSection194ILandBuilding, DeducteePAN: validPAN},
+			want: ErrInvalidFinancialYear,
+		},
+		{
+			name: "unsupported section",
+			in:   TDSThresholdInput{Gross: NewMoneyFromRupees(60000), Section: TDSSection("UNKNOWN"), DeducteePAN: validPAN, FinancialYear: fy2026},
+			want: ErrUnsupportedTDSSection,
+		},
+		{
+			name: "FY cumulative overflow",
+			in:   TDSThresholdInput{Gross: NewMoney(1), PriorFYTotal: NewMoney(math.MaxInt64), Section: TDSSection194ILandBuilding, DeducteePAN: validPAN, FinancialYear: fy2026},
+			want: ErrTDSAmountOverflow,
+		},
+		{
+			name: "monthly cumulative overflow (MaxInt64 + 1)",
+			in:   TDSThresholdInput{Gross: NewMoney(1), PriorMonthTotal: NewMoney(math.MaxInt64), Section: TDSSection194ILandBuilding, DeducteePAN: validPAN, FinancialYear: fy2026},
+			want: ErrTDSAmountOverflow,
+		},
+		{
+			name: "monthly cumulative overflow (half+1 + half+1)",
+			in:   TDSThresholdInput{Gross: NewMoney(math.MaxInt64/2 + 1), PriorMonthTotal: NewMoney(math.MaxInt64/2 + 1), Section: TDSSection194ILandBuilding, DeducteePAN: validPAN, FinancialYear: fy2026},
+			want: ErrTDSAmountOverflow,
+		},
+	}
+	for _, tc := range errCases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := CalculateTDSWithAggregates(tc.in); !errors.Is(err, tc.want) {
+				t.Errorf("CalculateTDSWithAggregates(%s) err = %v, want %v", tc.name, err, tc.want)
+			}
+		})
+	}
+}
+
 func BenchmarkCalculateTDSWithThreshold(b *testing.B) {
 	gross := NewMoneyFromRupees(25000)
 	prior := NewMoneyFromRupees(35000)
@@ -1088,6 +1637,23 @@ func BenchmarkCalculateTDSWithThreshold(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		if _, err := CalculateTDSWithThreshold(gross, prior, TDSSection194JProfessional, pan, fy); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkCalculateTDSWithAggregates(b *testing.B) {
+	in := TDSThresholdInput{
+		Gross:           NewMoneyFromRupees(30000),
+		PriorMonthTotal: NewMoneyFromRupees(30000),
+		Section:         TDSSection194ILandBuilding,
+		DeducteePAN:     "ABCDE1234F",
+		FinancialYear:   FinancialYear{Year: 2026},
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := CalculateTDSWithAggregates(in); err != nil {
 			b.Fatal(err)
 		}
 	}

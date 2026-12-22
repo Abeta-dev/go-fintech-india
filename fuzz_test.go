@@ -370,6 +370,25 @@ func FuzzCalculateTDS(f *testing.F) {
 				t.Fatalf("CalculateTDSWithThreshold accounting violation: net=%d + tds=%d != gross=%d", res.NetPayable.Paise(), res.TDSAmount.Paise(), grossPaise)
 			}
 		}
+
+		if res, err := CalculateTDSWithAggregates(TDSThresholdInput{
+			Gross:           gross,
+			PriorFYTotal:    prior,
+			PriorMonthTotal: prior,
+			Section:         sec,
+			DeducteePAN:     pan,
+			FinancialYear:   FinancialYear{Year: fyYear},
+		}); err == nil {
+			if res.TDSAmount.Paise() < 0 || res.CumulativeAmount.Paise() < 0 || res.MonthlyCumulativeAmount.Paise() < 0 {
+				t.Fatalf("CalculateTDSWithAggregates negative output: tds=%d cum=%d monthCum=%d", res.TDSAmount.Paise(), res.CumulativeAmount.Paise(), res.MonthlyCumulativeAmount.Paise())
+			}
+			if grossPaise == 0 && (res.ThresholdExceeded || res.Section206AAApplied || res.TDSAmount.Paise() != 0) {
+				t.Fatalf("CalculateTDSWithAggregates zero-gross false trigger: %+v", res)
+			}
+			if res.NetPayable.Add(res.TDSAmount) != gross {
+				t.Fatalf("CalculateTDSWithAggregates accounting violation: net=%d + tds=%d != gross=%d", res.NetPayable.Paise(), res.TDSAmount.Paise(), grossPaise)
+			}
+		}
 	})
 }
 

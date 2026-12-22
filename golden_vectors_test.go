@@ -148,6 +148,31 @@ func goldenActual(t *testing.T, v goldenVector) map[string]any {
 			"net_payable_paise":       gvOut(b.NetPayable),
 			"statutory_code":          b.StatutoryCode,
 		}
+	case "tds_aggregates":
+		var b TDSThresholdBreakdown
+		b, err = CalculateTDSWithAggregates(TDSThresholdInput{
+			Gross:           gvPaise(t, in, "gross_paise"),
+			PriorFYTotal:    gvPaise(t, in, "prior_fy_total_paise"),
+			PriorMonthTotal: gvPaise(t, in, "prior_month_total_paise"),
+			Section:         TDSSection(gvStr(t, in, "section")),
+			DeducteePAN:     gvStr(t, in, "pan"),
+			FinancialYear:   FinancialYear{Year: int(gvInt(t, in, "fy_start_year"))},
+		})
+		out = map[string]any{
+			"threshold_exceeded":              b.ThresholdExceeded,
+			"cumulative_amount_paise":         gvOut(b.CumulativeAmount),
+			"monthly_cumulative_amount_paise": gvOut(b.MonthlyCumulativeAmount),
+			"single_limit_paise":              gvOut(b.SingleLimit),
+			"monthly_limit_paise":             gvOut(b.MonthlyLimit),
+			"annual_limit_paise":              gvOut(b.AnnualLimit),
+			"taxable_base_paise":              gvOut(b.TaxableBase),
+			"base_rate_bps":                   b.BaseRateBps,
+			"effective_rate_bps":              b.EffectiveRateBps,
+			"section_206aa_applied":           b.Section206AAApplied,
+			"tds_paise":                       gvOut(b.TDSAmount),
+			"net_payable_paise":               gvOut(b.NetPayable),
+			"statutory_code":                  b.StatutoryCode,
+		}
 	case "tds_payment_code":
 		asOf, perr := time.Parse("2006-01-02", gvStr(t, in, "as_of"))
 		if perr != nil {
@@ -251,7 +276,7 @@ func TestGoldenVectors(t *testing.T) {
 					t.Fatalf("placeholder citation text forbidden: %q", c.Text)
 				}
 				// Ensure every valid-PAN fixture uses a valid ITD entity PAN ([ABCFGHLJPT] at position 4).
-				if v.Function == "tds_threshold" && v.Expected["section_206aa_applied"] == false {
+				if (v.Function == "tds_threshold" || v.Function == "tds_aggregates") && v.Expected["section_206aa_applied"] == false {
 					if pan, ok := v.Input["pan"].(string); ok && pan != "" {
 						if _, perr := EntityType(pan); perr != nil {
 							t.Fatalf("fixture %q valid-PAN input %q must pass EntityType: %v", v.ID, pan, perr)
@@ -265,7 +290,7 @@ func TestGoldenVectors(t *testing.T) {
 			})
 		}
 	}
-	for _, fn := range []string{"gst_amount", "gst_inclusive", "gst_by_state", "round_to_nearest_rupee", "tds_threshold", "tds_payment_code"} {
+	for _, fn := range []string{"gst_amount", "gst_inclusive", "gst_by_state", "round_to_nearest_rupee", "tds_threshold", "tds_aggregates", "tds_payment_code"} {
 		if !functions[fn] {
 			t.Errorf("no golden vector exercises %s", fn)
 		}
