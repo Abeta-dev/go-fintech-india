@@ -11,7 +11,7 @@ This deterministic AST index maps every production package, internal/external de
 | **Module** | `github.com/abeta-dev/go-fintech-india` (`v0.14.0`) |
 | **Indexed Go Packages** | `1` (`1` Depth-0 internal leaf packages) |
 | **Domain Source Files** | `27` |
-| **Exported AST Symbols** | `405` (types, interfaces, structs, functions, methods, consts, vars) |
+| **Exported AST Symbols** | `406` (types, interfaces, structs, functions, methods, consts, vars) |
 | **Distinct External Packages Imported** | `0` |
 | **Local Semantic Graph (Optional)** | `graphify-out/GRAPH_REPORT.md` & `graphify-out/graph.json` (gitignored local cache) |
 
@@ -21,7 +21,7 @@ Zero third-party imports across the root package (`100%` Go standard library; ve
 
 | Package | DAG Depth | Internal Imports | External Imports | Stdlib Imports | Exported Symbols |
 | :--- | :---: | :--- | :--- | :---: | :---: |
-| `.` | 0 | _none_ | _stdlib only_ | 26 | 405 |
+| `.` | 0 | _none_ | _stdlib only_ | 26 | 406 |
 
 ## 3. Exported Symbol Coordinates (`file:line`)
 
@@ -128,7 +128,7 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `IsCashDonationOver80GCap` | func | `donation80g.go:121` |
 | `EvaluateDonation80G` | func | `donation80g.go:141` |
 
-### `fy.go` (15 symbols)
+### `fy.go` (16 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
@@ -137,16 +137,17 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `FinancialYear.AssessmentYear` | method | `fy.go:24` |
 | `FinancialYear.StartDate` | method | `fy.go:31` |
 | `FinancialYear.EndDate` | method | `fy.go:36` |
-| `FinancialYear.Quarter` | method | `fy.go:42` |
-| `FinancialYear.Contains` | method | `fy.go:47` |
-| `FinancialYear.AdvanceTaxDueDates` | method | `fy.go:55` |
-| `Quarter` | func | `fy.go:61` |
-| `FYFromDate` | func | `fy.go:76` |
-| `FYFromDateIST` | func | `fy.go:86` |
-| `CurrentFY` | func | `fy.go:91` |
-| `ParseFY` | func | `fy.go:97` |
-| `AdvanceTaxInstallment` | struct | `fy.go:165` |
-| `AdvanceTaxDueDates` | func | `fy.go:177` |
+| `FinancialYear.BoundsUTCIST` | method | `fy.go:54` |
+| `FinancialYear.Quarter` | method | `fy.go:62` |
+| `FinancialYear.Contains` | method | `fy.go:67` |
+| `FinancialYear.AdvanceTaxDueDates` | method | `fy.go:75` |
+| `Quarter` | func | `fy.go:81` |
+| `FYFromDate` | func | `fy.go:96` |
+| `FYFromDateIST` | func | `fy.go:106` |
+| `CurrentFY` | func | `fy.go:111` |
+| `ParseFY` | func | `fy.go:117` |
+| `AdvanceTaxInstallment` | struct | `fy.go:185` |
+| `AdvanceTaxDueDates` | func | `fy.go:197` |
 
 ### `gratuity.go` (4 symbols)
 

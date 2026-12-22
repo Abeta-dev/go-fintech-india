@@ -657,3 +657,42 @@ func FuzzTDSPaymentCode(f *testing.F) {
 		}
 	})
 }
+
+// FuzzFinancialYearBoundsUTCIST fuzzes FinancialYear.BoundsUTCIST across calendar years,
+// verifying UTC location, 365/366-day IST duration, contiguity, and exact FYFromDateIST partition.
+func FuzzFinancialYearBoundsUTCIST(f *testing.F) {
+	for _, y := range []int{1999, 2000, 2023, 2024, 2025, 2026, 2027, 2099, 2400} {
+		f.Add(y)
+	}
+
+	f.Fuzz(func(t *testing.T, year int) {
+		if year < 1 {
+			year = 1
+		} else if year > 9998 {
+			year = 9998
+		}
+		fy := FinancialYear{Year: year}
+		startUTC, endUTC := fy.BoundsUTCIST()
+
+		if startUTC.Location() != time.UTC || endUTC.Location() != time.UTC {
+			t.Fatalf("non-UTC locations for year %d: (%v, %v)", year, startUTC.Location(), endUTC.Location())
+		}
+		dur := endUTC.Sub(startUTC)
+		if dur != 365*24*time.Hour && dur != 366*24*time.Hour {
+			t.Fatalf("unexpected FY duration for year %d: %v", year, dur)
+		}
+		if FYFromDateIST(startUTC.Add(-time.Nanosecond)).Year != year-1 {
+			t.Fatalf("startUTC-1ns mapped outside previous FY for year %d", year)
+		}
+		if FYFromDateIST(startUTC) != fy || FYFromDateIST(endUTC.Add(-time.Nanosecond)) != fy {
+			t.Fatalf("boundary instant mapped outside FY %d", year)
+		}
+		if FYFromDateIST(endUTC).Year != year+1 {
+			t.Fatalf("endUTC mapped outside next FY for year %d", year)
+		}
+		nextStartUTC, _ := (FinancialYear{Year: year + 1}).BoundsUTCIST()
+		if endUTC != nextStartUTC {
+			t.Fatalf("non-contiguous bounds between %d and %d: %v != %v", year, year+1, endUTC, nextStartUTC)
+		}
+	})
+}

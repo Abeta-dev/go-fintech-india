@@ -23,7 +23,8 @@
 //     section & form concordance (ResolveTaxReference, ActiveTaxAct, TaxRefTDS194A), Section 80G / Section 133
 //     cash donation cap enforcement & deduction eligibility (EvaluateDonation80G), exact
 //     integer-paise treasury cash runway & multi-FY cashflow projection (CalculateCashRunway,
-//     ProjectCashflow), Indian Financial Year (April 1 to March 31) lifecycle, quarterly
+//     ProjectCashflow), Indian Financial Year (April 1 to March 31) lifecycle and
+//     half-open IST-to-UTC bounds (FinancialYear.BoundsUTCIST), quarterly
 //     advance tax installment schedules (Section 208/211), and MCA Schedule III trade
 //     receivables aging bucketing.
 //   - Identity Verification (UIDAI & Income Tax): Official Verhoeff D5 checksum

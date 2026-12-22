@@ -37,6 +37,26 @@ func (fy FinancialYear) EndDate() time.Time {
 	return time.Date(fy.Year+1, time.March, 31, 0, 0, 0, 0, time.UTC)
 }
 
+// BoundsUTCIST returns the half-open UTC interval [startUTC, endUTC) spanning
+// the Indian Financial Year in India Standard Time (IST, UTC+05:30):
+// [Apr 1 00:00:00 IST of fy.Year, Apr 1 00:00:00 IST of fy.Year+1), converted
+// to UTC (Mar 31 18:30:00 UTC of fy.Year inclusive through Mar 31 18:30:00 UTC
+// of fy.Year+1 exclusive) with zero heap allocations.
+//
+// Because [startUTC, endUTC) is half-open, database and ledger range filters
+// (created_at >= startUTC && created_at < endUTC) capture every IST nanosecond
+// of the financial year — including March 31 23:59:59.999999999 IST — without
+// double-counting April 1 00:00:00 IST of the following year.
+//
+// Unlike StartDate and EndDate (which represent midnight UTC calendar dates),
+// BoundsUTCIST aligns identically with FYFromDateIST: for any instant t,
+// FYFromDateIST(t) == fy if and only if !t.Before(startUTC) && t.Before(endUTC).
+func (fy FinancialYear) BoundsUTCIST() (startUTC, endUTC time.Time) {
+	startUTC = time.Date(fy.Year, time.April, 1, 0, 0, 0, 0, istLocation).UTC()
+	endUTC = time.Date(fy.Year+1, time.April, 1, 0, 0, 0, 0, istLocation).UTC()
+	return startUTC, endUTC
+}
+
 // Quarter returns the Indian financial year quarter (1 to 4) for a given date:
 // Q1: Apr-Jun, Q2: Jul-Sep, Q3: Oct-Dec, Q4: Jan-Mar.
 func (fy FinancialYear) Quarter(t time.Time) int {

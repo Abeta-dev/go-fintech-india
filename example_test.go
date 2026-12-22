@@ -282,6 +282,26 @@ func ExampleFYFromDate() {
 	// Q4: 2027-03-15 (100%)
 }
 
+func ExampleFinancialYear_BoundsUTCIST() {
+	fy := fintechin.FinancialYear{Year: 2026}
+	startUTC, endUTC := fy.BoundsUTCIST()
+	fmt.Printf("Start: %s\n", startUTC.Format(time.RFC3339))
+	fmt.Printf("End:   %s\n", endUTC.Format(time.RFC3339))
+
+	// Half-open [startUTC, endUTC) matches FYFromDateIST exactly.
+	lastMoment := endUTC.Add(-time.Nanosecond)
+	fmt.Printf("Contains start: %t (%s)\n", !startUTC.Before(startUTC) && startUTC.Before(endUTC), fintechin.FYFromDateIST(startUTC).Label())
+	fmt.Printf("Contains last:  %t (%s)\n", !lastMoment.Before(startUTC) && lastMoment.Before(endUTC), fintechin.FYFromDateIST(lastMoment).Label())
+	fmt.Printf("Contains end:   %t (%s)\n", !endUTC.Before(startUTC) && endUTC.Before(endUTC), fintechin.FYFromDateIST(endUTC).Label())
+
+	// Output:
+	// Start: 2026-03-31T18:30:00Z
+	// End:   2027-03-31T18:30:00Z
+	// Contains start: true (FY 2026-27)
+	// Contains last:  true (FY 2026-27)
+	// Contains end:   false (FY 2027-28)
+}
+
 func ExampleNewAgingReport() {
 	asOf := time.Date(2026, time.November, 1, 0, 0, 0, 0, time.UTC)
 	report := fintechin.NewAgingReport(asOf)
