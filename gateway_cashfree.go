@@ -23,6 +23,9 @@ const (
 )
 
 // CashfreeConfig configures an opt-in, pure-stdlib CashfreeAdapter.
+// WebhookSecret may be omitted when only creating orders or payment links;
+// VerifyWebhook fails closed with ErrMalformedWebhook if WebhookSecret is empty.
+// Note that Cashfree PG typically signs webhooks with ClientSecret.
 type CashfreeConfig struct {
 	ClientID         string
 	ClientSecret     string
@@ -52,15 +55,24 @@ var _ PaymentGatewayAdapter = (*CashfreeAdapter)(nil)
 
 // NewCashfreeAdapter validates cfg fail-closed and constructs a CashfreeAdapter.
 // ClientID and ClientSecret are required and must not contain control characters.
+// WebhookSecret is trimmed and fails closed on whitespace-only values (empty
+// WebhookSecret is permitted for outbound-only usage and fails closed on
+// VerifyWebhook; Cashfree PG typically signs webhooks using ClientSecret).
 // APIVersion defaults to DefaultCashfreeAPIVersion ("2023-08-01"), BaseURL defaults
 // to DefaultCashfreeBaseURL, WebhookTolerance defaults to DefaultCashfreeWebhookTolerance
 // (negative values fail closed), HTTPClient defaults to an SSRF-safe non-redirecting
-// *http.Client with a 15-second timeout, and Now defaults to time.Now.
+// *http.Client with a 15-second timeout (and preserves redirect blocking on custom
+// clients whose CheckRedirect is nil without mutating the caller's struct), and Now
+// defaults to time.Now.
 func NewCashfreeAdapter(cfg CashfreeConfig) (*CashfreeAdapter, error) {
-	if hasControlChars(cfg.ClientID) || hasControlChars(cfg.ClientSecret) || hasControlChars(cfg.WebhookSecret) {
+	if hasControlChar(cfg.ClientID) || hasControlChar(cfg.ClientSecret) {
 		return nil, fmt.Errorf("%w: cashfree credentials contain control characters", ErrInvalidGatewayConfig)
 	}
-	if hasControlChars(cfg.APIVersion) {
+	webhookSecret, err := normalizeOptionalWebhookSecret(cfg.WebhookSecret)
+	if err != nil {
+		return nil, err
+	}
+	if hasControlChar(cfg.APIVersion) {
 		return nil, fmt.Errorf("%w: cashfree api_version contains control characters", ErrInvalidGatewayConfig)
 	}
 	clientID := strings.TrimSpace(cfg.ClientID)
@@ -83,10 +95,6 @@ func NewCashfreeAdapter(cfg CashfreeConfig) (*CashfreeAdapter, error) {
 	if err != nil {
 		return nil, err
 	}
-	client := cfg.HTTPClient
-	if client == nil {
-		client = newDefaultGatewayHTTPClient()
-	}
 	nowFn := cfg.Now
 	if nowFn == nil {
 		nowFn = time.Now
@@ -95,11 +103,11 @@ func NewCashfreeAdapter(cfg CashfreeConfig) (*CashfreeAdapter, error) {
 	return &CashfreeAdapter{
 		clientID:         clientID,
 		clientSecret:     clientSecret,
-		webhookSecret:    cfg.WebhookSecret,
+		webhookSecret:    webhookSecret,
 		apiVersion:       apiVersion,
 		baseURL:          baseURL,
 		webhookTolerance: tolerance,
-		client:           client,
+		client:           resolveGatewayHTTPClient(cfg.HTTPClient),
 		now:              nowFn,
 	}, nil
 }
@@ -237,16 +245,17 @@ type cashfreeLinkNotify struct {
 }
 
 type cashfreeLinkRequest struct {
-	LinkID              string               `json:"link_id"`
-	LinkAmount          json.Number          `json:"link_amount"`
-	LinkCurrency        string               `json:"link_currency"`
-	LinkPurpose         string               `json:"link_purpose"`
-	LinkPartialPayments bool                 `json:"link_partial_payments,omitempty"`
-	LinkExpiryTime      string               `json:"link_expiry_time,omitempty"`
-	CustomerDetails     cashfreeLinkCustomer `json:"customer_details"`
-	LinkNotify          cashfreeLinkNotify   `json:"link_notify"`
-	LinkMeta            *cashfreeMeta        `json:"link_meta,omitempty"`
-	LinkNotes           map[string]string    `json:"link_notes,omitempty"`
+	LinkID                   string               `json:"link_id"`
+	LinkAmount               json.Number          `json:"link_amount"`
+	LinkCurrency             string               `json:"link_currency"`
+	LinkPurpose              string               `json:"link_purpose"`
+	LinkPartialPayments      bool                 `json:"link_partial_payments,omitempty"`
+	LinkMinimumPartialAmount json.Number          `json:"link_minimum_partial_amount,omitempty"`
+	LinkExpiryTime           string               `json:"link_expiry_time,omitempty"`
+	CustomerDetails          cashfreeLinkCustomer `json:"customer_details"`
+	LinkNotify               cashfreeLinkNotify   `json:"link_notify"`
+	LinkMeta                 *cashfreeMeta        `json:"link_meta,omitempty"`
+	LinkNotes                map[string]string    `json:"link_notes,omitempty"`
 }
 
 type cashfreeLinkResponse struct {
@@ -268,6 +277,9 @@ func (a *CashfreeAdapter) CreatePaymentLink(ctx context.Context, req CreatePayme
 	if strings.TrimSpace(req.Customer.Phone) == "" {
 		return nil, fmt.Errorf("%w: cashfree payment link requires customer phone", ErrInvalidGatewayRequest)
 	}
+	if req.PartialPayment && !req.MinPartialAmount.IsPositive() {
+		return nil, fmt.Errorf("%w: cashfree partial payment links require a positive min_partial_amount", ErrInvalidGatewayRequest)
+	}
 
 	payload := cashfreeLinkRequest{
 		LinkID:              req.ReferenceID,
@@ -285,6 +297,9 @@ func (a *CashfreeAdapter) CreatePaymentLink(ctx context.Context, req CreatePayme
 			SendEmail: req.NotifyEmail,
 		},
 		LinkNotes: req.Notes,
+	}
+	if req.PartialPayment {
+		payload.LinkMinimumPartialAmount = json.Number(req.MinPartialAmount.String())
 	}
 	if !req.ExpiresAt.IsZero() {
 		payload.LinkExpiryTime = req.ExpiresAt.UTC().Format(time.RFC3339)
@@ -330,14 +345,33 @@ func (a *CashfreeAdapter) CreatePaymentLink(ctx context.Context, req CreatePayme
 	}, nil
 }
 
+type cashfreeWebhookLink struct {
+	CFLinkID       json.RawMessage `json:"cf_link_id"`
+	LinkID         string          `json:"link_id"`
+	LinkAmount     *FlexPaise      `json:"link_amount"`
+	LinkAmountPaid *FlexPaise      `json:"link_amount_paid"`
+	LinkCurrency   string          `json:"link_currency"`
+	LinkStatus     string          `json:"link_status"`
+}
+
 type cashfreeWebhookEnvelope struct {
 	Type      string `json:"type"`
 	EventTime string `json:"event_time"`
 	Data      struct {
+		// Top-level Payment Link fields per live Cashfree PAYMENT_LINK_EVENT schema.
+		CFLinkID       json.RawMessage `json:"cf_link_id"`
+		LinkID         string          `json:"link_id"`
+		LinkAmount     *FlexPaise      `json:"link_amount"`
+		LinkAmountPaid *FlexPaise      `json:"link_amount_paid"`
+		LinkCurrency   string          `json:"link_currency"`
+		LinkStatus     string          `json:"link_status"`
+
 		Order *struct {
-			OrderID       string     `json:"order_id"`
-			OrderAmount   *FlexPaise `json:"order_amount"`
-			OrderCurrency string     `json:"order_currency"`
+			OrderID           string          `json:"order_id"`
+			OrderAmount       *FlexPaise      `json:"order_amount"`
+			OrderCurrency     string          `json:"order_currency"`
+			TransactionID     json.RawMessage `json:"transaction_id"`
+			TransactionStatus string          `json:"transaction_status"`
 		} `json:"order"`
 		Payment *struct {
 			CFPaymentID     json.RawMessage `json:"cf_payment_id"`
@@ -345,13 +379,27 @@ type cashfreeWebhookEnvelope struct {
 			PaymentCurrency string          `json:"payment_currency"`
 			PaymentStatus   string          `json:"payment_status"`
 		} `json:"payment"`
-		Link *struct {
-			LinkID       string     `json:"link_id"`
-			LinkAmount   *FlexPaise `json:"link_amount"`
-			LinkCurrency string     `json:"link_currency"`
-			LinkStatus   string     `json:"link_status"`
-		} `json:"link"`
+		// Compatibility fallback for nested link payloads.
+		Link *cashfreeWebhookLink `json:"link"`
 	} `json:"data"`
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func firstNonZeroFlexAmount(vals ...*FlexPaise) Money {
+	for _, v := range vals {
+		if v != nil && v.Int64() != 0 {
+			return v.Money()
+		}
+	}
+	return Money{}
 }
 
 // VerifyWebhook cryptographically validates the raw Cashfree webhook payload using
@@ -384,42 +432,53 @@ func (a *CashfreeAdapter) VerifyWebhook(payload []byte, headers http.Header) (*G
 		ev.EventTimestamp = tsTime.UTC()
 	}
 
+	var (
+		payID, payCurrency, payStatus             string
+		payAmount                                 *FlexPaise
+		ordID, ordCurrency, ordTxnID, ordTxnState string
+		ordAmount                                 *FlexPaise
+		fbLinkID, fbLinkCurrency, fbLinkStatus    string
+		fbLinkAmount, fbLinkAmountPaid            *FlexPaise
+	)
 	if env.Data.Payment != nil {
-		p := env.Data.Payment
-		ev.PaymentID = parseFlexStringID(p.CFPaymentID)
-		if p.PaymentAmount != nil {
-			ev.Amount = p.PaymentAmount.Money()
-		}
-		ev.Currency = p.PaymentCurrency
-		ev.Status = p.PaymentStatus
+		payID = parseFlexStringID(env.Data.Payment.CFPaymentID)
+		payAmount = env.Data.Payment.PaymentAmount
+		payCurrency = env.Data.Payment.PaymentCurrency
+		payStatus = env.Data.Payment.PaymentStatus
 	}
 	if env.Data.Order != nil {
-		o := env.Data.Order
-		ev.OrderID = o.OrderID
-		ev.ReferenceID = o.OrderID
-		if ev.Amount.IsZero() && o.OrderAmount != nil {
-			ev.Amount = o.OrderAmount.Money()
-		}
-		if ev.Currency == "" {
-			ev.Currency = o.OrderCurrency
-		}
+		ordID = env.Data.Order.OrderID
+		ordAmount = env.Data.Order.OrderAmount
+		ordCurrency = env.Data.Order.OrderCurrency
+		ordTxnID = parseFlexStringID(env.Data.Order.TransactionID)
+		ordTxnState = env.Data.Order.TransactionStatus
 	}
 	if env.Data.Link != nil {
-		l := env.Data.Link
-		ev.PaymentLinkID = l.LinkID
-		if ev.ReferenceID == "" {
-			ev.ReferenceID = l.LinkID
-		}
-		if ev.Amount.IsZero() && l.LinkAmount != nil {
-			ev.Amount = l.LinkAmount.Money()
-		}
-		if ev.Currency == "" {
-			ev.Currency = l.LinkCurrency
-		}
-		if ev.Status == "" {
-			ev.Status = l.LinkStatus
-		}
+		fbLinkID = env.Data.Link.LinkID
+		fbLinkAmount = env.Data.Link.LinkAmount
+		fbLinkAmountPaid = env.Data.Link.LinkAmountPaid
+		fbLinkCurrency = env.Data.Link.LinkCurrency
+		fbLinkStatus = env.Data.Link.LinkStatus
 	}
+
+	linkID := firstNonEmpty(env.Data.LinkID, fbLinkID)
+	linkCurrency := firstNonEmpty(env.Data.LinkCurrency, fbLinkCurrency)
+	linkStatus := firstNonEmpty(env.Data.LinkStatus, fbLinkStatus)
+
+	ev.OrderID = ordID
+	ev.PaymentLinkID = linkID
+	ev.ReferenceID = firstNonEmpty(linkID, ordID)
+	ev.PaymentID = firstNonEmpty(payID, ordTxnID)
+	ev.Status = firstNonEmpty(payStatus, ordTxnState, linkStatus)
+	ev.Currency = firstNonEmpty(payCurrency, ordCurrency, linkCurrency)
+	ev.Amount = firstNonZeroFlexAmount(
+		payAmount,
+		ordAmount,
+		env.Data.LinkAmountPaid,
+		fbLinkAmountPaid,
+		env.Data.LinkAmount,
+		fbLinkAmount,
+	)
 
 	return ev, nil
 }

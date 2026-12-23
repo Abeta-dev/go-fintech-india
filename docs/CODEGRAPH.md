@@ -167,31 +167,31 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
-| `PaymentGatewayProvider` | type | `gateway.go:24` |
-| `ProviderRazorpay` | const | `gateway.go:28` |
-| `ProviderCashfree` | const | `gateway.go:30` |
-| `ErrInvalidGatewayConfig` | var | `gateway.go:39` |
-| `ErrInvalidGatewayRequest` | var | `gateway.go:41` |
-| `ErrGatewayProviderNotFound` | var | `gateway.go:43` |
-| `ErrGatewayAPI` | var | `gateway.go:45` |
-| `ErrGatewayRedirectBlocked` | var | `gateway.go:47` |
-| `GatewayAPIError` | struct | `gateway.go:52` |
-| `*GatewayAPIError.Error` | method | `gateway.go:59` |
-| `*GatewayAPIError.Unwrap` | method | `gateway.go:67` |
-| `GatewayCapabilities` | struct | `gateway.go:72` |
-| `GatewayCustomer` | struct | `gateway.go:81` |
-| `CreateOrderRequest` | struct | `gateway.go:90` |
-| `CreateOrderResponse` | struct | `gateway.go:102` |
-| `CreatePaymentLinkRequest` | struct | `gateway.go:115` |
-| `CreatePaymentLinkResponse` | struct | `gateway.go:131` |
-| `GatewayWebhookEvent` | struct | `gateway.go:142` |
-| `PaymentGatewayAdapter` | interface | `gateway.go:158` |
-| `GatewayRegistry` | struct | `gateway.go:168` |
-| `NewGatewayRegistry` | func | `gateway.go:174` |
-| `*GatewayRegistry.Register` | method | `gateway.go:182` |
-| `*GatewayRegistry.Get` | method | `gateway.go:201` |
-| `*GatewayRegistry.Unregister` | method | `gateway.go:212` |
-| `*GatewayRegistry.Providers` | method | `gateway.go:223` |
+| `PaymentGatewayProvider` | type | `gateway.go:25` |
+| `ProviderRazorpay` | const | `gateway.go:29` |
+| `ProviderCashfree` | const | `gateway.go:31` |
+| `ErrInvalidGatewayConfig` | var | `gateway.go:40` |
+| `ErrInvalidGatewayRequest` | var | `gateway.go:42` |
+| `ErrGatewayProviderNotFound` | var | `gateway.go:44` |
+| `ErrGatewayAPI` | var | `gateway.go:46` |
+| `ErrGatewayRedirectBlocked` | var | `gateway.go:48` |
+| `GatewayAPIError` | struct | `gateway.go:53` |
+| `*GatewayAPIError.Error` | method | `gateway.go:60` |
+| `*GatewayAPIError.Unwrap` | method | `gateway.go:68` |
+| `GatewayCapabilities` | struct | `gateway.go:73` |
+| `GatewayCustomer` | struct | `gateway.go:82` |
+| `CreateOrderRequest` | struct | `gateway.go:91` |
+| `CreateOrderResponse` | struct | `gateway.go:103` |
+| `CreatePaymentLinkRequest` | struct | `gateway.go:118` |
+| `CreatePaymentLinkResponse` | struct | `gateway.go:135` |
+| `GatewayWebhookEvent` | struct | `gateway.go:146` |
+| `PaymentGatewayAdapter` | interface | `gateway.go:162` |
+| `GatewayRegistry` | struct | `gateway.go:172` |
+| `NewGatewayRegistry` | func | `gateway.go:178` |
+| `*GatewayRegistry.Register` | method | `gateway.go:186` |
+| `*GatewayRegistry.Get` | method | `gateway.go:205` |
+| `*GatewayRegistry.Unregister` | method | `gateway.go:216` |
+| `*GatewayRegistry.Providers` | method | `gateway.go:227` |
 
 ### `gateway_cashfree.go` (12 symbols)
 
@@ -201,28 +201,28 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `CashfreeSandboxBaseURL` | const | `gateway_cashfree.go:18` |
 | `DefaultCashfreeAPIVersion` | const | `gateway_cashfree.go:20` |
 | `DefaultCashfreeWebhookTolerance` | const | `gateway_cashfree.go:22` |
-| `CashfreeConfig` | struct | `gateway_cashfree.go:26` |
-| `CashfreeAdapter` | struct | `gateway_cashfree.go:40` |
-| `NewCashfreeAdapter` | func | `gateway_cashfree.go:59` |
-| `*CashfreeAdapter.Provider` | method | `gateway_cashfree.go:108` |
-| `*CashfreeAdapter.Capabilities` | method | `gateway_cashfree.go:113` |
-| `*CashfreeAdapter.CreateOrder` | method | `gateway_cashfree.go:164` |
-| `*CashfreeAdapter.CreatePaymentLink` | method | `gateway_cashfree.go:263` |
-| `*CashfreeAdapter.VerifyWebhook` | method | `gateway_cashfree.go:360` |
+| `CashfreeConfig` | struct | `gateway_cashfree.go:29` |
+| `CashfreeAdapter` | struct | `gateway_cashfree.go:43` |
+| `NewCashfreeAdapter` | func | `gateway_cashfree.go:67` |
+| `*CashfreeAdapter.Provider` | method | `gateway_cashfree.go:116` |
+| `*CashfreeAdapter.Capabilities` | method | `gateway_cashfree.go:121` |
+| `*CashfreeAdapter.CreateOrder` | method | `gateway_cashfree.go:172` |
+| `*CashfreeAdapter.CreatePaymentLink` | method | `gateway_cashfree.go:272` |
+| `*CashfreeAdapter.VerifyWebhook` | method | `gateway_cashfree.go:408` |
 
 ### `gateway_razorpay.go` (9 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
 | `DefaultRazorpayBaseURL` | const | `gateway_razorpay.go:16` |
-| `RazorpayConfig` | struct | `gateway_razorpay.go:19` |
-| `RazorpayAdapter` | struct | `gateway_razorpay.go:29` |
-| `NewRazorpayAdapter` | func | `gateway_razorpay.go:44` |
-| `*RazorpayAdapter.Provider` | method | `gateway_razorpay.go:75` |
-| `*RazorpayAdapter.Capabilities` | method | `gateway_razorpay.go:80` |
-| `*RazorpayAdapter.CreateOrder` | method | `gateway_razorpay.go:106` |
-| `*RazorpayAdapter.CreatePaymentLink` | method | `gateway_razorpay.go:191` |
-| `*RazorpayAdapter.VerifyWebhook` | method | `gateway_razorpay.go:299` |
+| `RazorpayConfig` | struct | `gateway_razorpay.go:21` |
+| `RazorpayAdapter` | struct | `gateway_razorpay.go:31` |
+| `NewRazorpayAdapter` | func | `gateway_razorpay.go:49` |
+| `*RazorpayAdapter.Provider` | method | `gateway_razorpay.go:80` |
+| `*RazorpayAdapter.Capabilities` | method | `gateway_razorpay.go:85` |
+| `*RazorpayAdapter.CreateOrder` | method | `gateway_razorpay.go:111` |
+| `*RazorpayAdapter.CreatePaymentLink` | method | `gateway_razorpay.go:197` |
+| `*RazorpayAdapter.VerifyWebhook` | method | `gateway_razorpay.go:306` |
 
 ### `gratuity.go` (4 symbols)
 

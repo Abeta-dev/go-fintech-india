@@ -146,15 +146,37 @@ func TestGatewayHelpersAndSanitization(t *testing.T) {
 	if u, err := validateGatewayBaseURL("http://[::1]:8080", DefaultRazorpayBaseURL); err != nil || u != "http://[::1]:8080" {
 		t.Fatalf("validateGatewayBaseURL ipv6 loopback = (%q, %v)", u, err)
 	}
+	if isLoopbackHost("::1%eth0") {
+		t.Fatalf("isLoopbackHost must reject zoned IPv6 loopback")
+	}
+	if !isLoopbackHost("::ffff:127.0.0.1") {
+		t.Fatalf("isLoopbackHost should accept unmapped IPv4 loopback")
+	}
 	for _, bad := range []string{
+		"   ",
+		"https://api.razorpay.com/ path",
+		"https://api.razorpay.com\\evil",
 		"http://api.razorpay.com",
 		"ftp://api.razorpay.com",
+		"https:api.razorpay.com",
 		"https://user:pass@api.razorpay.com",
 		"https://api.razorpay.com?a=1",
+		"https://api.razorpay.com?",
 		"https://api.razorpay.com#frag",
+		"https://api.razorpay.com#",
 		"https://",
 		"https://api.razorpay.com/\r\n",
 		"https://[::1",
+		"https://api.razorpay.com:0",
+		"https://api.razorpay.com:70000",
+		"https://api.razorpay.com/v1/../admin",
+		"https://api.razorpay.com/%2e%2e/admin",
+		"https://api.razorpay.com/%2fadmin",
+		"https://api.razorpay.com/%5cadmin",
+		"https://api.razorpay.com/%252e",
+		"https://api.razorpay.com/%00",
+		"https://api.razorpay.com/%0d%0a",
+		"http://[::1%25eth0]:8080",
 	} {
 		if _, err := validateGatewayBaseURL(bad, DefaultRazorpayBaseURL); !errors.Is(err, ErrInvalidGatewayConfig) {
 			t.Errorf("validateGatewayBaseURL(%q) = %v, want ErrInvalidGatewayConfig", bad, err)
@@ -165,11 +187,35 @@ func TestGatewayHelpersAndSanitization(t *testing.T) {
 		"javascript:alert(1)",
 		"https://user:pass@merchant.example/cb",
 		"https://merchant.example/cb\n",
+		"https://merchant.example/cb with space",
+		"https://merchant.example\\cb",
+		"https://merchant.example/cb?a=%0d%0aSet-Cookie:x",
+		"https://merchant.example/cb?a=%00",
+		"https://merchant.example:70000/cb",
 		"https://[::1",
 	} {
 		if err := validateOptionalGatewayURL(badOpt, "callback_url"); !errors.Is(err, ErrInvalidGatewayRequest) {
 			t.Errorf("validateOptionalGatewayURL(%q) = %v, want ErrInvalidGatewayRequest", badOpt, err)
 		}
+	}
+
+	// resolveGatewayHTTPClient preserves explicit CheckRedirect and enforces redirect blocking on nil CheckRedirect without mutating caller struct.
+	customWithPolicy := &http.Client{
+		Timeout: 2 * time.Second,
+		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	if resolved := resolveGatewayHTTPClient(customWithPolicy); resolved != customWithPolicy {
+		t.Fatalf("resolveGatewayHTTPClient should return caller client when CheckRedirect is set")
+	}
+	customNilRedirect := &http.Client{Timeout: 3 * time.Second}
+	resolvedClone := resolveGatewayHTTPClient(customNilRedirect)
+	if resolvedClone == customNilRedirect || customNilRedirect.CheckRedirect != nil || resolvedClone.CheckRedirect == nil {
+		t.Fatalf("resolveGatewayHTTPClient must shallow-copy without mutating caller client")
+	}
+	if err := resolvedClone.CheckRedirect(nil, nil); !errors.Is(err, ErrGatewayRedirectBlocked) {
+		t.Fatalf("cloned CheckRedirect = %v, want ErrGatewayRedirectBlocked", err)
 	}
 
 	// Sanitization: redacts secrets, collapses control chars, and truncates safely at <= 512 bytes on UTF-8 rune boundary.
@@ -253,6 +299,7 @@ func TestRazorpayAdapterConfigValidation(t *testing.T) {
 		{KeyID: "rzp\n1", KeySecret: "sec"},
 		{KeyID: "rzp_1", KeySecret: "sec\r"},
 		{KeyID: "rzp_1", KeySecret: "sec", WebhookSecret: "wh\x00"},
+		{KeyID: "rzp_1", KeySecret: "sec", WebhookSecret: "   "},
 		{KeyID: "rzp_1", KeySecret: "sec", BaseURL: "http://api.razorpay.com"},
 	}
 	for i, cfg := range badConfigs {
@@ -382,7 +429,17 @@ func TestRazorpayAdapterOrdersAndLinks(t *testing.T) {
 		t.Fatalf("bad json error = %v, want ErrGatewayAPI", err)
 	}
 
-	// 3. CreatePaymentLink happy path (full fields + missing currency fallback)
+	// Canceled context fails closed on Razorpay CreateOrder and CreatePaymentLink.
+	canceledCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := adapter.CreateOrder(canceledCtx, CreateOrderRequest{Amount: NewMoney(100), ReferenceID: "r_cancel"}); !errors.Is(err, context.Canceled) || !errors.Is(err, ErrGatewayAPI) {
+		t.Fatalf("canceled CreateOrder = %v, want context.Canceled + ErrGatewayAPI", err)
+	}
+	if _, err := adapter.CreatePaymentLink(canceledCtx, CreatePaymentLinkRequest{Amount: NewMoney(100), ReferenceID: "l_cancel", Description: "d"}); !errors.Is(err, context.Canceled) || !errors.Is(err, ErrGatewayAPI) {
+		t.Fatalf("canceled CreatePaymentLink = %v, want context.Canceled + ErrGatewayAPI", err)
+	}
+
+	// 3. CreatePaymentLink happy path (full fields incl. MinPartialAmount, explicit notify + missing currency fallback)
 	exp := time.Date(2026, time.December, 31, 23, 59, 59, 0, time.UTC)
 	handler = func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/v1/payment_links" {
@@ -392,23 +449,27 @@ func TestRazorpayAdapterOrdersAndLinks(t *testing.T) {
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Fatalf("decode link body: %v", err)
 		}
-		if body["amount"] != float64(250000) || body["callback_method"] != "get" || body["expire_by"] != float64(exp.Unix()) {
+		notify, _ := body["notify"].(map[string]any)
+		if body["amount"] != float64(250000) || body["first_min_partial_amount"] != float64(50000) ||
+			body["callback_method"] != "get" || body["expire_by"] != float64(exp.Unix()) ||
+			notify["sms"] != false || notify["email"] != false {
 			t.Errorf("unexpected link body: %+v", body)
 		}
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"id":"plink_001","reference_id":"inv_001","short_url":"https://rzp.io/i/abc","amount":250000,"status":"created"}`))
 	}
 	linkResp, err := adapter.CreatePaymentLink(context.Background(), CreatePaymentLinkRequest{
-		Amount:         NewMoneyFromRupees(2500),
-		ReferenceID:    "inv_001",
-		Description:    "Invoice #001",
-		Customer:       GatewayCustomer{Name: "Asha", Email: "asha@example.com", Phone: "+919876543210"},
-		CallbackURL:    "https://merchant.example/cb",
-		ExpiresAt:      exp,
-		NotifySMS:      true,
-		NotifyEmail:    true,
-		PartialPayment: true,
-		Notes:          map[string]string{"inv": "001"},
+		Amount:           NewMoneyFromRupees(2500),
+		ReferenceID:      "inv_001",
+		Description:      "Invoice #001",
+		Customer:         GatewayCustomer{Name: "Asha", Email: "asha@example.com", Phone: "+919876543210"},
+		CallbackURL:      "https://merchant.example/cb",
+		ExpiresAt:        exp,
+		NotifySMS:        false,
+		NotifyEmail:      false,
+		PartialPayment:   true,
+		MinPartialAmount: NewMoneyFromRupees(500),
+		Notes:            map[string]string{"inv": "001"},
 	})
 	if err != nil {
 		t.Fatalf("CreatePaymentLink: %v", err)
@@ -422,7 +483,11 @@ func TestRazorpayAdapterOrdersAndLinks(t *testing.T) {
 		{Amount: NewMoney(0), ReferenceID: "r1", Description: "desc"},
 		{Amount: NewMoney(100), ReferenceID: "", Description: "desc"},
 		{Amount: NewMoney(100), ReferenceID: "r1", Description: ""},
+		{Amount: NewMoney(100), ReferenceID: "r1", Description: "desc", MinPartialAmount: NewMoney(-1), PartialPayment: true},
+		{Amount: NewMoney(100), ReferenceID: "r1", Description: "desc", MinPartialAmount: NewMoney(50), PartialPayment: false},
+		{Amount: NewMoney(100), ReferenceID: "r1", Description: "desc", MinPartialAmount: NewMoney(100), PartialPayment: true},
 		{Amount: NewMoney(100), ReferenceID: "r1", Description: "desc", ExpiresAt: time.Unix(-10, 0)},
+		{Amount: NewMoney(100), ReferenceID: "r1", Description: "desc", ExpiresAt: time.Date(10000, time.January, 1, 0, 0, 0, 0, time.UTC)},
 		{Amount: NewMoney(100), ReferenceID: "r1", Description: "desc", CallbackURL: "javascript:bad"},
 		{Amount: NewMoney(100), ReferenceID: "r1", Description: "desc", NotifyURL: "javascript:bad"},
 	} {
@@ -524,6 +589,7 @@ func TestCashfreeAdapterConfigValidation(t *testing.T) {
 		{ClientID: "cf\n1", ClientSecret: "sec"},
 		{ClientID: "cf_1", ClientSecret: "sec\r"},
 		{ClientID: "cf_1", ClientSecret: "sec", WebhookSecret: "wh\n"},
+		{ClientID: "cf_1", ClientSecret: "sec", WebhookSecret: "   "},
 		{ClientID: "cf_1", ClientSecret: "sec", APIVersion: "2023\r\n"},
 		{ClientID: "cf_1", ClientSecret: "sec", WebhookTolerance: -time.Second},
 		{ClientID: "cf_1", ClientSecret: "sec", BaseURL: "http://api.cashfree.com"},
@@ -566,17 +632,45 @@ func TestCashfreeAdapterOrdersLinksAndWebhooks(t *testing.T) {
 	}))
 	defer srv.Close()
 
+	customClient := srv.Client()
 	adapter, err := NewCashfreeAdapter(CashfreeConfig{
 		ClientID:         clientID,
 		ClientSecret:     clientSecret,
-		WebhookSecret:    whSecret,
+		WebhookSecret:    "  " + whSecret + "  ",
 		WebhookTolerance: 5 * time.Minute,
 		BaseURL:          srv.URL,
-		HTTPClient:       srv.Client(),
+		HTTPClient:       customClient,
 		Now:              func() time.Time { return fixedNow },
 	})
 	if err != nil {
 		t.Fatalf("NewCashfreeAdapter: %v", err)
+	}
+	if customClient.CheckRedirect != nil {
+		t.Fatalf("NewCashfreeAdapter mutated caller HTTPClient.CheckRedirect")
+	}
+
+	// Custom HTTPClient with nil CheckRedirect must still block redirects to prevent x-client-secret leak.
+	handler = func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://169.254.169.254/latest/meta-data", http.StatusFound)
+	}
+	if _, err := adapter.CreateOrder(context.Background(), CreateOrderRequest{
+		Amount: NewMoney(100), ReferenceID: "o_redir", Customer: GatewayCustomer{ID: "c1", Phone: "9876543210"},
+	}); !errors.Is(err, ErrGatewayRedirectBlocked) {
+		t.Fatalf("custom HTTPClient redirect = %v, want ErrGatewayRedirectBlocked", err)
+	}
+
+	// Canceled context fails closed on Cashfree CreateOrder and CreatePaymentLink.
+	cfCanceled, cfCancel := context.WithCancel(context.Background())
+	cfCancel()
+	if _, err := adapter.CreateOrder(cfCanceled, CreateOrderRequest{
+		Amount: NewMoney(100), ReferenceID: "o_cancel", Customer: GatewayCustomer{ID: "c1", Phone: "9876543210"},
+	}); !errors.Is(err, context.Canceled) || !errors.Is(err, ErrGatewayAPI) {
+		t.Fatalf("canceled Cashfree CreateOrder = %v, want context.Canceled + ErrGatewayAPI", err)
+	}
+	if _, err := adapter.CreatePaymentLink(cfCanceled, CreatePaymentLinkRequest{
+		Amount: NewMoney(100), ReferenceID: "l_cancel", Description: "d", Customer: GatewayCustomer{Phone: "9876543210"},
+	}); !errors.Is(err, context.Canceled) || !errors.Is(err, ErrGatewayAPI) {
+		t.Fatalf("canceled Cashfree CreatePaymentLink = %v, want context.Canceled + ErrGatewayAPI", err)
 	}
 
 	// 1. CreateOrder happy path with string order_amount & numeric cf_order_id
@@ -655,25 +749,27 @@ func TestCashfreeAdapterOrdersLinksAndWebhooks(t *testing.T) {
 		}
 		notify, _ := decoded["link_notify"].(map[string]any)
 		notes, _ := decoded["link_notes"].(map[string]any)
-		if notify["send_sms"] != true || notify["send_email"] != false || notes["invoice"] != "INV-42" {
-			t.Errorf("unexpected link_notify / link_notes: %s", rawBody)
+		if notify["send_sms"] != true || notify["send_email"] != false || notes["invoice"] != "INV-42" ||
+			!strings.Contains(string(rawBody), `"link_minimum_partial_amount":250.00`) {
+			t.Errorf("unexpected link_notify / link_notes / link_minimum_partial_amount: %s", rawBody)
 		}
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"cf_link_id":"cfl_9","link_id":"lnk_42","link_url":"https://payments.cashfree.com/links/lnk_42","link_amount":1250.5,"link_status":"ACTIVE"}`))
 	}
 
 	linkResp, err := adapter.CreatePaymentLink(context.Background(), CreatePaymentLinkRequest{
-		Amount:         NewMoney(125050),
-		ReferenceID:    "lnk_42",
-		Description:    "Invoice INV-42",
-		Customer:       GatewayCustomer{Name: "Meera", Email: "meera@example.com", Phone: "9876543210"},
-		CallbackURL:    "https://merchant.example/cb",
-		NotifyURL:      "https://merchant.example/wh",
-		ExpiresAt:      exp,
-		NotifySMS:      true,
-		NotifyEmail:    false,
-		PartialPayment: true,
-		Notes:          map[string]string{"invoice": "INV-42"},
+		Amount:           NewMoney(125050),
+		ReferenceID:      "lnk_42",
+		Description:      "Invoice INV-42",
+		Customer:         GatewayCustomer{Name: "Meera", Email: "meera@example.com", Phone: "9876543210"},
+		CallbackURL:      "https://merchant.example/cb",
+		NotifyURL:        "https://merchant.example/wh",
+		ExpiresAt:        exp,
+		NotifySMS:        true,
+		NotifyEmail:      false,
+		PartialPayment:   true,
+		MinPartialAmount: NewMoneyFromRupees(250),
+		Notes:            map[string]string{"invoice": "INV-42"},
 	})
 	if err != nil {
 		t.Fatalf("CreatePaymentLink: %v", err)
@@ -689,6 +785,11 @@ func TestCashfreeAdapterOrdersLinksAndWebhooks(t *testing.T) {
 	}
 	if _, err := adapter.CreatePaymentLink(context.Background(), CreatePaymentLinkRequest{Amount: NewMoney(100), ReferenceID: "l1", Description: "d"}); !errors.Is(err, ErrInvalidGatewayRequest) {
 		t.Fatalf("missing link phone error = %v", err)
+	}
+	if _, err := adapter.CreatePaymentLink(context.Background(), CreatePaymentLinkRequest{
+		Amount: NewMoney(10000), ReferenceID: "l1", Description: "d", Customer: GatewayCustomer{Phone: "9876543210"}, PartialPayment: true,
+	}); !errors.Is(err, ErrInvalidGatewayRequest) {
+		t.Fatalf("partial payment without min_partial_amount = %v, want ErrInvalidGatewayRequest", err)
 	}
 
 	handler = func(w http.ResponseWriter, _ *http.Request) {
@@ -747,14 +848,52 @@ func TestCashfreeAdapterOrdersLinksAndWebhooks(t *testing.T) {
 		t.Fatalf("unexpected order fallback event: %+v", ev)
 	}
 
-	// Payment link webhook
-	whLink := []byte(`{"type":"PAYMENT_LINK_EVENT","data":{"link":{"link_id":"lnk_88","link_amount":"12.5","link_currency":"INR","link_status":"PAID"}}}`)
-	ev, err = adapter.VerifyWebhook(whLink, signCF(tsNow, whLink))
+	// Live Cashfree PAYMENT_LINK_EVENT schema (top-level fields inside data + data.order): PAID
+	whLinkPaid := []byte(`{"type":"PAYMENT_LINK_EVENT","event_time":"2026-07-10T10:00:00Z","data":{"cf_link_id":123456,"link_id":"lnk_paid_1","link_status":"PAID","link_currency":"INR","link_amount":500,"link_amount_paid":500,"order":{"order_id":"CFPay_ord_1","order_amount":500,"transaction_id":990011,"transaction_status":"SUCCESS"}}}`)
+	ev, err = adapter.VerifyWebhook(whLinkPaid, signCF(tsNow, whLinkPaid))
 	if err != nil {
-		t.Fatalf("VerifyWebhook link: %v", err)
+		t.Fatalf("VerifyWebhook live PAYMENT_LINK_EVENT PAID: %v", err)
+	}
+	if ev.PaymentLinkID != "lnk_paid_1" || ev.ReferenceID != "lnk_paid_1" || ev.OrderID != "CFPay_ord_1" ||
+		ev.PaymentID != "990011" || ev.Status != "SUCCESS" || ev.Currency != "INR" || ev.Amount.Paise() != 50000 {
+		t.Fatalf("unexpected live PAID link event: %+v", ev)
+	}
+
+	// Live Cashfree PAYMENT_LINK_EVENT schema: PARTIALLY_PAID (without order, falls back to link_amount_paid & link_status)
+	whLinkPartial := []byte(`{"type":"PAYMENT_LINK_EVENT","data":{"cf_link_id":"123457","link_id":"lnk_part_2","link_status":"PARTIALLY_PAID","link_currency":"INR","link_amount":"1000.00","link_amount_paid":"400.50"}}`)
+	ev, err = adapter.VerifyWebhook(whLinkPartial, signCF(tsNow, whLinkPartial))
+	if err != nil {
+		t.Fatalf("VerifyWebhook live PAYMENT_LINK_EVENT PARTIALLY_PAID: %v", err)
+	}
+	if ev.PaymentLinkID != "lnk_part_2" || ev.ReferenceID != "lnk_part_2" || ev.Status != "PARTIALLY_PAID" ||
+		ev.Currency != "INR" || ev.Amount.Paise() != 40050 {
+		t.Fatalf("unexpected live PARTIALLY_PAID link event: %+v", ev)
+	}
+
+	// Live Cashfree PAYMENT_LINK_EVENT schema: EXPIRED (link_amount_paid == 0, falls back to link_amount & link_status)
+	whLinkExpired := []byte(`{"type":"PAYMENT_LINK_EVENT","data":{"cf_link_id":123458,"link_id":"lnk_exp_3","link_status":"EXPIRED","link_currency":"INR","link_amount":750,"link_amount_paid":0}}`)
+	ev, err = adapter.VerifyWebhook(whLinkExpired, signCF(tsNow, whLinkExpired))
+	if err != nil {
+		t.Fatalf("VerifyWebhook live PAYMENT_LINK_EVENT EXPIRED: %v", err)
+	}
+	if ev.PaymentLinkID != "lnk_exp_3" || ev.ReferenceID != "lnk_exp_3" || ev.Status != "EXPIRED" ||
+		ev.Currency != "INR" || ev.Amount.Paise() != 75000 {
+		t.Fatalf("unexpected live EXPIRED link event: %+v", ev)
+	}
+
+	// Compatibility fallback for nested data.link payloads & empty amount fallback
+	whLinkNested := []byte(`{"type":"PAYMENT_LINK_EVENT","data":{"link":{"link_id":"lnk_88","link_amount":"12.5","link_currency":"INR","link_status":"PAID"}}}`)
+	ev, err = adapter.VerifyWebhook(whLinkNested, signCF(tsNow, whLinkNested))
+	if err != nil {
+		t.Fatalf("VerifyWebhook nested link fallback: %v", err)
 	}
 	if ev.PaymentLinkID != "lnk_88" || ev.ReferenceID != "lnk_88" || ev.Amount.Paise() != 1250 || ev.Status != "PAID" || ev.Currency != "INR" {
-		t.Fatalf("unexpected link webhook event: %+v", ev)
+		t.Fatalf("unexpected nested link webhook event: %+v", ev)
+	}
+	whEmptyData := []byte(`{"type":"PAYMENT_LINK_EVENT","data":{}}`)
+	ev, err = adapter.VerifyWebhook(whEmptyData, signCF(tsNow, whEmptyData))
+	if err != nil || !ev.Amount.IsZero() || ev.ReferenceID != "" {
+		t.Fatalf("empty data webhook = (%+v, %v)", ev, err)
 	}
 
 	// Expired webhook via injectable clock

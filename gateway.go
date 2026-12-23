@@ -9,10 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -111,20 +112,23 @@ type CreateOrderResponse struct {
 }
 
 // CreatePaymentLinkRequest carries normalized parameters for creating a hosted payment link.
-// Amount is stored in exact integer paise via Money and must be strictly positive.
+// Amount and MinPartialAmount are stored in exact integer paise via Money.
+// Amount must be strictly positive; MinPartialAmount may only be set when PartialPayment is true
+// and must be strictly less than Amount (required positive by Cashfree when PartialPayment is true).
 type CreatePaymentLinkRequest struct {
-	Amount         Money             `json:"amount"`
-	Currency       string            `json:"currency,omitempty"`
-	ReferenceID    string            `json:"reference_id"`
-	Description    string            `json:"description"`
-	Customer       GatewayCustomer   `json:"customer,omitzero"`
-	CallbackURL    string            `json:"callback_url,omitempty"`
-	NotifyURL      string            `json:"notify_url,omitempty"`
-	ExpiresAt      time.Time         `json:"expires_at,omitzero"`
-	NotifySMS      bool              `json:"notify_sms,omitempty"`
-	NotifyEmail    bool              `json:"notify_email,omitempty"`
-	PartialPayment bool              `json:"partial_payment,omitempty"`
-	Notes          map[string]string `json:"notes,omitempty"`
+	Amount           Money             `json:"amount"`
+	Currency         string            `json:"currency,omitempty"`
+	ReferenceID      string            `json:"reference_id"`
+	Description      string            `json:"description"`
+	Customer         GatewayCustomer   `json:"customer,omitzero"`
+	CallbackURL      string            `json:"callback_url,omitempty"`
+	NotifyURL        string            `json:"notify_url,omitempty"`
+	ExpiresAt        time.Time         `json:"expires_at,omitzero"`
+	NotifySMS        bool              `json:"notify_sms,omitempty"`
+	NotifyEmail      bool              `json:"notify_email,omitempty"`
+	PartialPayment   bool              `json:"partial_payment,omitempty"`
+	MinPartialAmount Money             `json:"min_partial_amount,omitzero"`
+	Notes            map[string]string `json:"notes,omitempty"`
 }
 
 // CreatePaymentLinkResponse holds normalized fields returned after creating a hosted payment link.
@@ -242,41 +246,89 @@ func newDefaultGatewayHTTPClient() *http.Client {
 	}
 }
 
-func hasControlChars(s string) bool {
-	for i := 0; i < len(s); i++ {
-		if s[i] < 0x20 || s[i] == 0x7f {
-			return true
-		}
+// resolveGatewayHTTPClient returns an SSRF-safe *http.Client that blocks redirects
+// unless the caller explicitly configured a custom CheckRedirect policy.
+// Caller-supplied *http.Client structs are never mutated in place.
+func resolveGatewayHTTPClient(custom *http.Client) *http.Client {
+	if custom == nil {
+		return newDefaultGatewayHTTPClient()
 	}
-	return false
+	if custom.CheckRedirect != nil {
+		return custom
+	}
+	cloned := *custom
+	cloned.CheckRedirect = func(_ *http.Request, _ []*http.Request) error {
+		return ErrGatewayRedirectBlocked
+	}
+	return &cloned
+}
+
+func normalizeOptionalWebhookSecret(raw string) (string, error) {
+	if hasControlChar(raw) {
+		return "", fmt.Errorf("%w: webhook_secret contains control characters", ErrInvalidGatewayConfig)
+	}
+	trimmed := strings.TrimSpace(raw)
+	if raw != "" && trimmed == "" {
+		return "", fmt.Errorf("%w: webhook_secret cannot be whitespace-only", ErrInvalidGatewayConfig)
+	}
+	return trimmed, nil
 }
 
 func isLoopbackHost(host string) bool {
 	if strings.EqualFold(host, "localhost") {
 		return true
 	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
+	addr, err := netip.ParseAddr(host)
+	return err == nil && addr.Zone() == "" && addr.Unmap().IsLoopback()
+}
+
+func hasDotDotPathSegment(p string) bool {
+	for _, seg := range strings.Split(p, "/") {
+		if seg == ".." {
+			return true
+		}
+	}
+	return false
 }
 
 // validateGatewayBaseURL normalizes and validates a gateway API base URL.
 // HTTPS is required for all non-loopback hosts; plain HTTP is allowed strictly for
-// loopback hosts (localhost, 127.0.0.1, ::1) to support local httptest servers without
-// risking plaintext credential leakage on production endpoints.
+// loopback hosts (localhost, 127.0.0.1, ::1 without IPv6 zone) to support local
+// httptest servers without risking plaintext credential leakage on production endpoints.
 func validateGatewayBaseURL(raw, defaultURL string) (string, error) {
-	if hasControlChars(raw) {
-		return "", fmt.Errorf("%w: base URL contains control characters", ErrInvalidGatewayConfig)
-	}
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
+	if raw == "" {
 		return defaultURL, nil
 	}
-	u, err := url.Parse(trimmed)
+	for i := 0; i < len(raw); i++ {
+		if raw[i] <= 0x20 || raw[i] == 0x7f || raw[i] == '\\' {
+			return "", fmt.Errorf("%w: base URL contains control, whitespace, or backslash characters", ErrInvalidGatewayConfig)
+		}
+	}
+	lower := strings.ToLower(raw)
+	for _, forbidden := range []string{"%00", "%0d", "%0a", "%2e", "%2f", "%5c", "%25"} {
+		if strings.Contains(lower, forbidden) {
+			return "", fmt.Errorf("%w: base URL contains forbidden percent-encoded sequence", ErrInvalidGatewayConfig)
+		}
+	}
+	if strings.ContainsAny(raw, "?#") {
+		return "", fmt.Errorf("%w: base URL must not contain query or fragment", ErrInvalidGatewayConfig)
+	}
+	u, err := url.Parse(raw)
 	if err != nil {
 		return "", fmt.Errorf("%w: invalid base URL: %w", ErrInvalidGatewayConfig, err)
 	}
-	if u.Host == "" || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+	if u.Opaque != "" || u.Host == "" || u.Hostname() == "" || u.User != nil ||
+		u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawFragment != "" {
 		return "", fmt.Errorf("%w: malformed base URL", ErrInvalidGatewayConfig)
+	}
+	if portStr := u.Port(); portStr != "" {
+		port, portErr := strconv.Atoi(portStr)
+		if portErr != nil || port < 1 || port > 65535 {
+			return "", fmt.Errorf("%w: base URL port out of range", ErrInvalidGatewayConfig)
+		}
+	}
+	if hasDotDotPathSegment(u.Path) || hasDotDotPathSegment(u.RawPath) {
+		return "", fmt.Errorf("%w: base URL path contains dot-segment traversal", ErrInvalidGatewayConfig)
 	}
 	scheme := strings.ToLower(u.Scheme)
 	if scheme != "https" && (scheme != "http" || !isLoopbackHost(u.Hostname())) {
@@ -289,16 +341,8 @@ func validateOptionalGatewayURL(raw, field string) error {
 	if raw == "" {
 		return nil
 	}
-	if hasControlChars(raw) {
-		return fmt.Errorf("%w: %s contains control characters", ErrInvalidGatewayRequest, field)
-	}
-	u, err := url.Parse(raw)
-	if err != nil {
-		return fmt.Errorf("%w: invalid %s: %w", ErrInvalidGatewayRequest, field, err)
-	}
-	scheme := strings.ToLower(u.Scheme)
-	if (scheme != "https" && scheme != "http") || u.Hostname() == "" || u.User != nil {
-		return fmt.Errorf("%w: %s must be a valid http(s) URL without userinfo", ErrInvalidGatewayRequest, field)
+	if !isValidUPIReferenceURL(raw) {
+		return fmt.Errorf("%w: %s must be a valid http(s) URL without userinfo, control chars, or invalid port", ErrInvalidGatewayRequest, field)
 	}
 	return nil
 }
@@ -323,10 +367,10 @@ func validateOrderBaseRequest(req CreateOrderRequest) (currency string, err erro
 	if !req.Amount.IsPositive() {
 		return "", fmt.Errorf("%w: order amount must be positive", ErrInvalidGatewayRequest)
 	}
-	if strings.TrimSpace(req.ReferenceID) == "" || hasControlChars(req.ReferenceID) {
+	if strings.TrimSpace(req.ReferenceID) == "" || hasControlChar(req.ReferenceID) {
 		return "", fmt.Errorf("%w: reference_id must be non-empty without control characters", ErrInvalidGatewayRequest)
 	}
-	if hasControlChars(req.Description) {
+	if hasControlChar(req.Description) {
 		return "", fmt.Errorf("%w: description contains control characters", ErrInvalidGatewayRequest)
 	}
 	if err := validateOptionalGatewayURL(req.ReturnURL, "return_url"); err != nil {
@@ -342,14 +386,23 @@ func validatePaymentLinkBaseRequest(req CreatePaymentLinkRequest) (currency stri
 	if !req.Amount.IsPositive() {
 		return "", fmt.Errorf("%w: payment link amount must be positive", ErrInvalidGatewayRequest)
 	}
-	if strings.TrimSpace(req.ReferenceID) == "" || hasControlChars(req.ReferenceID) {
+	if strings.TrimSpace(req.ReferenceID) == "" || hasControlChar(req.ReferenceID) {
 		return "", fmt.Errorf("%w: reference_id must be non-empty without control characters", ErrInvalidGatewayRequest)
 	}
-	if strings.TrimSpace(req.Description) == "" || hasControlChars(req.Description) {
+	if strings.TrimSpace(req.Description) == "" || hasControlChar(req.Description) {
 		return "", fmt.Errorf("%w: description must be non-empty without control characters", ErrInvalidGatewayRequest)
 	}
-	if !req.ExpiresAt.IsZero() && req.ExpiresAt.Unix() <= 0 {
-		return "", fmt.Errorf("%w: expires_at must be a positive Unix timestamp", ErrInvalidGatewayRequest)
+	if req.MinPartialAmount.IsNegative() {
+		return "", fmt.Errorf("%w: min_partial_amount cannot be negative", ErrInvalidGatewayRequest)
+	}
+	if !req.PartialPayment && !req.MinPartialAmount.IsZero() {
+		return "", fmt.Errorf("%w: min_partial_amount requires partial_payment to be enabled", ErrInvalidGatewayRequest)
+	}
+	if req.MinPartialAmount.Paise() >= req.Amount.Paise() {
+		return "", fmt.Errorf("%w: min_partial_amount must be strictly less than payment link amount", ErrInvalidGatewayRequest)
+	}
+	if !req.ExpiresAt.IsZero() && (req.ExpiresAt.Unix() <= 0 || req.ExpiresAt.UTC().Year() > 9999) {
+		return "", fmt.Errorf("%w: expires_at must be a positive Unix timestamp within RFC 3339 year <= 9999", ErrInvalidGatewayRequest)
 	}
 	if err := validateOptionalGatewayURL(req.CallbackURL, "callback_url"); err != nil {
 		return "", err

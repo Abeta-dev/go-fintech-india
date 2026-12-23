@@ -16,6 +16,8 @@ import (
 const DefaultRazorpayBaseURL = "https://api.razorpay.com"
 
 // RazorpayConfig configures an opt-in, pure-stdlib RazorpayAdapter.
+// WebhookSecret may be omitted when only creating orders or payment links;
+// VerifyWebhook fails closed with ErrMalformedWebhook if WebhookSecret is empty.
 type RazorpayConfig struct {
 	KeyID         string
 	KeySecret     string
@@ -39,11 +41,18 @@ var _ PaymentGatewayAdapter = (*RazorpayAdapter)(nil)
 
 // NewRazorpayAdapter validates cfg fail-closed and constructs a RazorpayAdapter.
 // KeyID and KeySecret are required and must not contain control characters; KeyID
-// must not contain ':' per HTTP Basic Auth RFC 7617. When HTTPClient is nil, an
-// SSRF-safe non-redirecting *http.Client with a 15-second timeout is used.
+// must not contain ':' per HTTP Basic Auth RFC 7617. WebhookSecret is trimmed and
+// fails closed on whitespace-only values (an empty WebhookSecret is permitted for
+// outbound-only usage and fails closed on VerifyWebhook). When HTTPClient is nil
+// or has nil CheckRedirect, an SSRF-safe non-redirecting redirect policy is enforced
+// without mutating the caller's *http.Client.
 func NewRazorpayAdapter(cfg RazorpayConfig) (*RazorpayAdapter, error) {
-	if hasControlChars(cfg.KeyID) || hasControlChars(cfg.KeySecret) || hasControlChars(cfg.WebhookSecret) {
+	if hasControlChar(cfg.KeyID) || hasControlChar(cfg.KeySecret) {
 		return nil, fmt.Errorf("%w: razorpay credentials contain control characters", ErrInvalidGatewayConfig)
+	}
+	webhookSecret, err := normalizeOptionalWebhookSecret(cfg.WebhookSecret)
+	if err != nil {
+		return nil, err
 	}
 	keyID := strings.TrimSpace(cfg.KeyID)
 	keySecret := strings.TrimSpace(cfg.KeySecret)
@@ -57,17 +66,13 @@ func NewRazorpayAdapter(cfg RazorpayConfig) (*RazorpayAdapter, error) {
 	if err != nil {
 		return nil, err
 	}
-	client := cfg.HTTPClient
-	if client == nil {
-		client = newDefaultGatewayHTTPClient()
-	}
 	return &RazorpayAdapter{
 		keyID:          keyID,
 		keySecret:      keySecret,
 		basicAuthToken: base64.StdEncoding.EncodeToString([]byte(keyID + ":" + keySecret)),
-		webhookSecret:  cfg.WebhookSecret,
+		webhookSecret:  webhookSecret,
 		baseURL:        baseURL,
-		client:         client,
+		client:         resolveGatewayHTTPClient(cfg.HTTPClient),
 	}, nil
 }
 
@@ -165,17 +170,18 @@ type razorpayLinkNotify struct {
 }
 
 type razorpayPaymentLinkRequest struct {
-	Amount         int64               `json:"amount"`
-	Currency       string              `json:"currency"`
-	ReferenceID    string              `json:"reference_id"`
-	Description    string              `json:"description"`
-	AcceptPartial  bool                `json:"accept_partial,omitempty"`
-	ExpireBy       int64               `json:"expire_by,omitempty"`
-	Customer       *razorpayCustomer   `json:"customer,omitempty"`
-	Notify         *razorpayLinkNotify `json:"notify,omitempty"`
-	CallbackURL    string              `json:"callback_url,omitempty"`
-	CallbackMethod string              `json:"callback_method,omitempty"`
-	Notes          map[string]string   `json:"notes,omitempty"`
+	Amount                int64               `json:"amount"`
+	Currency              string              `json:"currency"`
+	ReferenceID           string              `json:"reference_id"`
+	Description           string              `json:"description"`
+	AcceptPartial         bool                `json:"accept_partial,omitempty"`
+	FirstMinPartialAmount int64               `json:"first_min_partial_amount,omitempty"`
+	ExpireBy              int64               `json:"expire_by,omitempty"`
+	Customer              *razorpayCustomer   `json:"customer,omitempty"`
+	Notify                *razorpayLinkNotify `json:"notify,omitempty"`
+	CallbackURL           string              `json:"callback_url,omitempty"`
+	CallbackMethod        string              `json:"callback_method,omitempty"`
+	Notes                 map[string]string   `json:"notes,omitempty"`
 }
 
 type razorpayPaymentLinkResponse struct {
@@ -200,7 +206,14 @@ func (a *RazorpayAdapter) CreatePaymentLink(ctx context.Context, req CreatePayme
 		ReferenceID:   req.ReferenceID,
 		Description:   req.Description,
 		AcceptPartial: req.PartialPayment,
-		Notes:         req.Notes,
+		Notify: &razorpayLinkNotify{
+			SMS:   req.NotifySMS,
+			Email: req.NotifyEmail,
+		},
+		Notes: req.Notes,
+	}
+	if req.PartialPayment && req.MinPartialAmount.IsPositive() {
+		payload.FirstMinPartialAmount = req.MinPartialAmount.Paise()
 	}
 	if !req.ExpiresAt.IsZero() {
 		payload.ExpireBy = req.ExpiresAt.Unix()
@@ -210,12 +223,6 @@ func (a *RazorpayAdapter) CreatePaymentLink(ctx context.Context, req CreatePayme
 			Name:    req.Customer.Name,
 			Email:   req.Customer.Email,
 			Contact: req.Customer.Phone,
-		}
-	}
-	if req.NotifySMS || req.NotifyEmail {
-		payload.Notify = &razorpayLinkNotify{
-			SMS:   req.NotifySMS,
-			Email: req.NotifyEmail,
 		}
 	}
 	if req.CallbackURL != "" {
