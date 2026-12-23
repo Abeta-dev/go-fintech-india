@@ -97,6 +97,9 @@ func TestFlexPaiseUnmarshalJSON(t *testing.T) {
 		{"JSON string negative", `"-499.95"`, -49995},
 		{"JSON string with whitespace", `"  499.95  "`, 49995},
 		{"JSON string leading zeros", `"00500.05"`, 50005},
+		{"JSON string escaped unicode digits", `"\u003499.95"`, 49995},
+		{"JSON string escaped whitespace", `"\t 12.50 \n"`, 1250},
+		{"JSON number padded with RFC 8259 whitespace", " \t\n\r499.95\r\n\t ", 49995},
 		{"JSON string exact MaxInt64 paise", `"92233720368547758.07"`, math.MaxInt64},
 		{"JSON string exact MinInt64 paise", `"-92233720368547758.08"`, math.MinInt64},
 		{"JSON classic float drift 19.99", `19.99`, 1999},
@@ -130,6 +133,20 @@ func TestFlexPaiseUnmarshalJSON(t *testing.T) {
 		{"empty object", `{}`},
 		{"empty array", `[]`},
 		{"malformed quoted string", `"unterminated`},
+		{"single quote byte", `"`},
+		{"embedded unescaped double quote", `"499"95"`},
+		{"unescaped control tab inside string", "\"499\t95\""},
+		{"malformed json escape sequence", `"\x34"`},
+		{"unquoted leading zero 00", `00`},
+		{"unquoted leading zero 01", `01`},
+		{"unquoted leading zero decimal", `00500.05`},
+		{"unquoted negative leading zero -00", `-00`},
+		{"unquoted negative leading zero -01", `-01`},
+		{"non-JSON unicode NBSP prefix unquoted", "\u00a0499.95"},
+		{"non-JSON unicode NBSP suffix unquoted", "499.95\u00a0"},
+		{"non-JSON unicode NBSP prefix quoted", "\u00a0\"499.95\""},
+		{"non-JSON vertical tab prefix", "\v499.95"},
+		{"non-JSON form feed prefix", "\f499.95"},
 		{"bare minus string", `"-"`},
 		{"double minus string", `"--1"`},
 		{"trailing garbage integer", `"500abc"`},
@@ -192,9 +209,38 @@ func TestFlexPaiseOptionalPointerNull(t *testing.T) {
 	}
 }
 
+func TestFlexPaiseUnmarshalJSONZeroAllocs(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  []byte
+		want int64
+	}{
+		{"Number", []byte(`499.95`), 49995},
+		{"String", []byte(`"499.95"`), 49995},
+		{"StringWithSpaces", []byte(`"  499.95  "`), 49995},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var f FlexPaise
+			allocs := testing.AllocsPerRun(100, func() {
+				if err := f.UnmarshalJSON(tc.raw); err != nil {
+					t.Fatalf("UnmarshalJSON(%s) failed: %v", tc.raw, err)
+				}
+			})
+			if f.Int64() != tc.want {
+				t.Fatalf("got %d, want %d", f.Int64(), tc.want)
+			}
+			if allocs != 0 {
+				t.Errorf("UnmarshalJSON(%s) allocated %.1f allocs/op, want 0", tc.raw, allocs)
+			}
+		})
+	}
+}
+
 func BenchmarkFlexPaiseUnmarshalJSON(b *testing.B) {
 	rawNum := []byte(`499.95`)
 	rawStr := []byte(`"499.95"`)
+	rawEsc := []byte(`"\u003499.95"`)
 
 	b.Run("Number", func(b *testing.B) {
 		b.ReportAllocs()
@@ -208,6 +254,13 @@ func BenchmarkFlexPaiseUnmarshalJSON(b *testing.B) {
 		var f FlexPaise
 		for i := 0; i < b.N; i++ {
 			_ = f.UnmarshalJSON(rawStr)
+		}
+	})
+	b.Run("StringEscaped", func(b *testing.B) {
+		b.ReportAllocs()
+		var f FlexPaise
+		for i := 0; i < b.N; i++ {
+			_ = f.UnmarshalJSON(rawEsc)
 		}
 	})
 }

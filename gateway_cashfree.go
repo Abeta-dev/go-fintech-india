@@ -37,6 +37,19 @@ type CashfreeConfig struct {
 	Now              func() time.Time
 }
 
+// String returns a secret-redacted representation of CashfreeConfig safe for logs and telemetry.
+func (c CashfreeConfig) String() string {
+	return fmt.Sprintf(
+		"CashfreeConfig{ClientID:%q, ClientSecret:%q, WebhookSecret:%q, APIVersion:%q, BaseURL:%q, WebhookTolerance:%s, HTTPClient:%t, Now:%t}",
+		c.ClientID, redactSecretPresence(c.ClientSecret), redactSecretPresence(c.WebhookSecret), c.APIVersion, c.BaseURL, c.WebhookTolerance, c.HTTPClient != nil, c.Now != nil,
+	)
+}
+
+// GoString implements fmt.GoStringer so %#v never leaks ClientSecret or WebhookSecret.
+func (c CashfreeConfig) GoString() string {
+	return c.String()
+}
+
 // CashfreeAdapter implements PaymentGatewayAdapter for Cashfree PG API using
 // only the Go standard library, FlexPaise exact-paise JSON decoding, and an
 // injectable clock for deterministic webhook replay-window verification.
@@ -51,7 +64,26 @@ type CashfreeAdapter struct {
 	now              func() time.Time
 }
 
-var _ PaymentGatewayAdapter = (*CashfreeAdapter)(nil)
+// String returns a secret-redacted representation of CashfreeAdapter safe for logs and telemetry.
+func (a CashfreeAdapter) String() string {
+	return fmt.Sprintf(
+		"CashfreeAdapter{ClientID:%q, ClientSecret:%q, WebhookSecret:%q, APIVersion:%q, BaseURL:%q, WebhookTolerance:%s}",
+		a.clientID, redactSecretPresence(a.clientSecret), redactSecretPresence(a.webhookSecret), a.apiVersion, a.baseURL, a.webhookTolerance,
+	)
+}
+
+// GoString implements fmt.GoStringer so %#v never leaks clientSecret or webhookSecret.
+func (a CashfreeAdapter) GoString() string {
+	return a.String()
+}
+
+var (
+	_ PaymentGatewayAdapter = (*CashfreeAdapter)(nil)
+	_ fmt.Stringer          = CashfreeConfig{}
+	_ fmt.GoStringer        = CashfreeConfig{}
+	_ fmt.Stringer          = (*CashfreeAdapter)(nil)
+	_ fmt.GoStringer        = (*CashfreeAdapter)(nil)
+)
 
 // NewCashfreeAdapter validates cfg fail-closed and constructs a CashfreeAdapter.
 // ClientID and ClientSecret are required and must not contain control characters.
@@ -128,10 +160,13 @@ func (a *CashfreeAdapter) Capabilities() GatewayCapabilities {
 	}
 }
 
-func (a *CashfreeAdapter) setAuthHeaders(httpReq *http.Request) {
+func (a *CashfreeAdapter) setAuthHeaders(httpReq *http.Request, idempotencyKey string) {
 	httpReq.Header.Set("x-client-id", a.clientID)
 	httpReq.Header.Set("x-client-secret", a.clientSecret)
 	httpReq.Header.Set("x-api-version", a.apiVersion)
+	if idempotencyKey != "" {
+		httpReq.Header.Set("x-idempotency-key", idempotencyKey)
+	}
 }
 
 type cashfreeOrderCustomer struct {
@@ -167,21 +202,21 @@ type cashfreeOrderResponse struct {
 
 // CreateOrder creates a Cashfree order via POST /pg/orders.
 // Outbound order_amount is encoded as an exact JSON decimal number (no float64),
-// and response order_amount is decoded via FlexPaise so string or number rupee
-// responses never suffer floating-point drift.
+// optional IdempotencyKey is sent as x-idempotency-key, and response order_amount
+// is decoded via FlexPaise so string or number rupee responses never suffer floating-point drift.
 func (a *CashfreeAdapter) CreateOrder(ctx context.Context, req CreateOrderRequest) (*CreateOrderResponse, error) {
-	currency, err := validateOrderBaseRequest(req)
+	req, err := validateOrderBaseRequest(req)
 	if err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(req.Customer.ID) == "" || strings.TrimSpace(req.Customer.Phone) == "" {
+	if req.Customer.ID == "" || req.Customer.Phone == "" {
 		return nil, fmt.Errorf("%w: cashfree order requires customer id and phone", ErrInvalidGatewayRequest)
 	}
 
 	payload := cashfreeOrderRequest{
 		OrderID:       req.ReferenceID,
 		OrderAmount:   json.Number(req.Amount.String()),
-		OrderCurrency: currency,
+		OrderCurrency: req.Currency,
 		OrderNote:     req.Description,
 		CustomerDetails: cashfreeOrderCustomer{
 			CustomerID:    req.Customer.ID,
@@ -199,26 +234,29 @@ func (a *CashfreeAdapter) CreateOrder(ctx context.Context, req CreateOrderReques
 	}
 
 	var raw cashfreeOrderResponse
-	err = doGatewayJSON(
-		ctx,
-		a.client,
-		ProviderCashfree,
-		http.MethodPost,
-		a.baseURL+"/pg/orders",
-		payload,
-		&raw,
-		a.setAuthHeaders,
-		a.clientSecret,
-		a.webhookSecret,
-	)
+	err = doGatewayJSON(ctx, gatewayJSONRequest{
+		client:   a.client,
+		provider: ProviderCashfree,
+		method:   http.MethodPost,
+		endpoint: a.baseURL + "/pg/orders",
+		reqBody:  payload,
+		out:      &raw,
+		setAuth: func(httpReq *http.Request) {
+			a.setAuthHeaders(httpReq, req.IdempotencyKey)
+		},
+		secrets: []string{a.clientSecret, a.webhookSecret},
+	})
 	if err != nil {
 		return nil, err
 	}
 	if raw.OrderID == "" {
 		return nil, fmt.Errorf("%w: cashfree order response missing order_id", ErrGatewayAPI)
 	}
+	if raw.OrderAmount.Paise() < 0 {
+		return nil, fmt.Errorf("%w: cashfree order response returned negative order_amount", ErrGatewayAPI)
+	}
 	if raw.OrderCurrency == "" {
-		raw.OrderCurrency = currency
+		raw.OrderCurrency = req.Currency
 	}
 
 	return &CreateOrderResponse{
@@ -268,13 +306,14 @@ type cashfreeLinkResponse struct {
 }
 
 // CreatePaymentLink creates a Cashfree payment link via POST /pg/links with exact
-// decimal rupee encoding, explicit link_notify and link_notes fields, and FlexPaise decoding.
+// decimal rupee encoding, optional x-idempotency-key header, explicit link_notify
+// and link_notes fields, and FlexPaise decoding.
 func (a *CashfreeAdapter) CreatePaymentLink(ctx context.Context, req CreatePaymentLinkRequest) (*CreatePaymentLinkResponse, error) {
-	currency, err := validatePaymentLinkBaseRequest(req)
+	req, err := validatePaymentLinkBaseRequest(req)
 	if err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(req.Customer.Phone) == "" {
+	if req.Customer.Phone == "" {
 		return nil, fmt.Errorf("%w: cashfree payment link requires customer phone", ErrInvalidGatewayRequest)
 	}
 	if req.PartialPayment && !req.MinPartialAmount.IsPositive() {
@@ -284,7 +323,7 @@ func (a *CashfreeAdapter) CreatePaymentLink(ctx context.Context, req CreatePayme
 	payload := cashfreeLinkRequest{
 		LinkID:              req.ReferenceID,
 		LinkAmount:          json.Number(req.Amount.String()),
-		LinkCurrency:        currency,
+		LinkCurrency:        req.Currency,
 		LinkPurpose:         req.Description,
 		LinkPartialPayments: req.PartialPayment,
 		CustomerDetails: cashfreeLinkCustomer{
@@ -312,26 +351,29 @@ func (a *CashfreeAdapter) CreatePaymentLink(ctx context.Context, req CreatePayme
 	}
 
 	var raw cashfreeLinkResponse
-	err = doGatewayJSON(
-		ctx,
-		a.client,
-		ProviderCashfree,
-		http.MethodPost,
-		a.baseURL+"/pg/links",
-		payload,
-		&raw,
-		a.setAuthHeaders,
-		a.clientSecret,
-		a.webhookSecret,
-	)
+	err = doGatewayJSON(ctx, gatewayJSONRequest{
+		client:   a.client,
+		provider: ProviderCashfree,
+		method:   http.MethodPost,
+		endpoint: a.baseURL + "/pg/links",
+		reqBody:  payload,
+		out:      &raw,
+		setAuth: func(httpReq *http.Request) {
+			a.setAuthHeaders(httpReq, req.IdempotencyKey)
+		},
+		secrets: []string{a.clientSecret, a.webhookSecret},
+	})
 	if err != nil {
 		return nil, err
 	}
-	if raw.LinkID == "" || raw.LinkURL == "" {
-		return nil, fmt.Errorf("%w: cashfree payment link response missing link_id or link_url", ErrGatewayAPI)
+	if raw.LinkID == "" || !isValidGatewayPaymentURL(raw.LinkURL) {
+		return nil, fmt.Errorf("%w: cashfree payment link response missing valid link_id or https link_url", ErrGatewayAPI)
+	}
+	if raw.LinkAmount.Paise() < 0 {
+		return nil, fmt.Errorf("%w: cashfree payment link response returned negative link_amount", ErrGatewayAPI)
 	}
 	if raw.LinkCurrency == "" {
-		raw.LinkCurrency = currency
+		raw.LinkCurrency = req.Currency
 	}
 
 	return &CreatePaymentLinkResponse{
@@ -402,36 +444,7 @@ func firstNonZeroFlexAmount(vals ...*FlexPaise) Money {
 	return Money{}
 }
 
-// VerifyWebhook cryptographically validates the raw Cashfree webhook payload using
-// x-webhook-signature and x-webhook-timestamp via ValidateCashfreeWebhookAt with the
-// adapter's injectable clock before decoding amounts with FlexPaise.
-func (a *CashfreeAdapter) VerifyWebhook(payload []byte, headers http.Header) (*GatewayWebhookEvent, error) {
-	sig := headers.Get("x-webhook-signature")
-	ts := headers.Get("x-webhook-timestamp")
-	if err := ValidateCashfreeWebhookAt(payload, sig, ts, a.webhookSecret, a.webhookTolerance, a.now()); err != nil {
-		return nil, err
-	}
-
-	var env cashfreeWebhookEnvelope
-	if err := json.Unmarshal(payload, &env); err != nil {
-		return nil, fmt.Errorf("%w: invalid cashfree webhook JSON: %w", ErrMalformedWebhook, err)
-	}
-	if env.Type == "" {
-		return nil, fmt.Errorf("%w: cashfree webhook missing type", ErrMalformedWebhook)
-	}
-
-	ev := &GatewayWebhookEvent{
-		Provider:   ProviderCashfree,
-		EventType:  env.Type,
-		RawPayload: append(json.RawMessage(nil), payload...),
-	}
-	if parsedTime, err := time.Parse(time.RFC3339, env.EventTime); err == nil {
-		ev.EventTimestamp = parsedTime.UTC()
-	} else {
-		tsTime, _ := parseCashfreeTimestamp(ts)
-		ev.EventTimestamp = tsTime.UTC()
-	}
-
+func populateCashfreeWebhookEvent(ev *GatewayWebhookEvent, env *cashfreeWebhookEnvelope) {
 	var (
 		payID, payCurrency, payStatus             string
 		payAmount                                 *FlexPaise
@@ -469,7 +482,11 @@ func (a *CashfreeAdapter) VerifyWebhook(payload []byte, headers http.Header) (*G
 	ev.PaymentLinkID = linkID
 	ev.ReferenceID = firstNonEmpty(linkID, ordID)
 	ev.PaymentID = firstNonEmpty(payID, ordTxnID)
-	ev.Status = firstNonEmpty(payStatus, ordTxnState, linkStatus)
+	if env.Type == "PAYMENT_LINK_EVENT" {
+		ev.Status = firstNonEmpty(linkStatus, payStatus, ordTxnState)
+	} else {
+		ev.Status = firstNonEmpty(payStatus, ordTxnState, linkStatus)
+	}
 	ev.Currency = firstNonEmpty(payCurrency, ordCurrency, linkCurrency)
 	ev.Amount = firstNonZeroFlexAmount(
 		payAmount,
@@ -479,6 +496,38 @@ func (a *CashfreeAdapter) VerifyWebhook(payload []byte, headers http.Header) (*G
 		env.Data.LinkAmount,
 		fbLinkAmount,
 	)
+}
 
+// VerifyWebhook cryptographically validates the raw Cashfree webhook payload using
+// x-webhook-signature and x-webhook-timestamp via ValidateCashfreeWebhookAt with the
+// adapter's injectable clock before decoding amounts with FlexPaise.
+func (a *CashfreeAdapter) VerifyWebhook(payload []byte, headers http.Header) (*GatewayWebhookEvent, error) {
+	sig := headers.Get("x-webhook-signature")
+	ts := headers.Get("x-webhook-timestamp")
+	if err := ValidateCashfreeWebhookAt(payload, sig, ts, a.webhookSecret, a.webhookTolerance, a.now()); err != nil {
+		return nil, err
+	}
+
+	var env cashfreeWebhookEnvelope
+	if err := json.Unmarshal(payload, &env); err != nil {
+		return nil, fmt.Errorf("%w: invalid cashfree webhook JSON: %w", ErrMalformedWebhook, err)
+	}
+	if env.Type == "" {
+		return nil, fmt.Errorf("%w: cashfree webhook missing type", ErrMalformedWebhook)
+	}
+
+	ev := &GatewayWebhookEvent{
+		Provider:   ProviderCashfree,
+		EventType:  env.Type,
+		RawPayload: append(json.RawMessage(nil), payload...),
+	}
+	if parsedTime, err := time.Parse(time.RFC3339, env.EventTime); err == nil {
+		ev.EventTimestamp = parsedTime.UTC()
+	} else {
+		tsTime, _ := parseCashfreeTimestamp(ts)
+		ev.EventTimestamp = tsTime.UTC()
+	}
+
+	populateCashfreeWebhookEvent(ev, &env)
 	return ev, nil
 }

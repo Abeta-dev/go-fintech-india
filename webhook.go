@@ -23,6 +23,40 @@ var (
 	ErrMalformedWebhook = errors.New("fintechin: malformed webhook payload or signature parameters")
 )
 
+const (
+	sha256HexEncodedLen    = sha256.Size * 2 // 64
+	sha256Base64EncodedLen = 44              // base64.StdEncoding.EncodedLen(sha256.Size)
+)
+
+// constantTimeEqualSHA256Hex compares a lowercase 64-byte hex SHA-256 digest against
+// provided in constant time using a stack buffer. Wrong-length signatures are rejected
+// in O(1) with zero heap allocations, preventing unbounded strings.ToLower allocation DoS.
+func constantTimeEqualSHA256Hex(expectedHex *[sha256HexEncodedLen]byte, provided string) int {
+	if len(provided) != sha256HexEncodedLen {
+		return 0
+	}
+	var lower [sha256HexEncodedLen]byte
+	for i := 0; i < sha256HexEncodedLen; i++ {
+		c := provided[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		lower[i] = c
+	}
+	return subtle.ConstantTimeCompare(expectedHex[:], lower[:])
+}
+
+// constantTimeEqualSHA256Base64 compares a 44-byte standard base64 SHA-256 digest
+// against provided in constant time using a stack buffer with zero heap allocations.
+func constantTimeEqualSHA256Base64(expectedB64 *[sha256Base64EncodedLen]byte, provided string) int {
+	if len(provided) != sha256Base64EncodedLen {
+		return 0
+	}
+	var buf [sha256Base64EncodedLen]byte
+	copy(buf[:], provided)
+	return subtle.ConstantTimeCompare(expectedB64[:], buf[:])
+}
+
 // VerifyRazorpayWebhook verifies an incoming webhook payload from Razorpay.
 // Razorpay signs webhook payloads using HMAC-SHA256 with the webhook secret.
 // The signature header (X-Razorpay-Signature) contains the hex-encoded HMAC hash.
@@ -37,12 +71,19 @@ func ValidateRazorpayWebhook(payload []byte, signature, secret string) error {
 	if len(payload) == 0 || signature == "" || secret == "" {
 		return ErrMalformedWebhook
 	}
+	if len(signature) != sha256HexEncodedLen {
+		return ErrInvalidSignature
+	}
 
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write(payload)
-	expectedHex := hex.EncodeToString(mac.Sum(nil))
+	var sum [sha256.Size]byte
+	mac.Sum(sum[:0])
 
-	if subtle.ConstantTimeCompare([]byte(expectedHex), []byte(strings.ToLower(signature))) != 1 {
+	var expectedHex [sha256HexEncodedLen]byte
+	hex.Encode(expectedHex[:], sum[:])
+
+	if constantTimeEqualSHA256Hex(&expectedHex, signature) != 1 {
 		return ErrInvalidSignature
 	}
 	return nil
@@ -106,18 +147,24 @@ func ValidateCashfreeWebhookAt(payload []byte, signature, timestamp, secret stri
 	if t.Before(now.Add(-tolerance)) || t.After(now.Add(tolerance)) {
 		return ErrExpiredWebhook
 	}
+	if len(signature) != sha256Base64EncodedLen && len(signature) != sha256HexEncodedLen {
+		return ErrInvalidSignature
+	}
 
-	// Compute HMAC-SHA256(timestamp + payload)
+	// Compute HMAC-SHA256(timestamp + payload) into stack buffers.
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write([]byte(timestamp))
 	mac.Write(payload)
-	sum := mac.Sum(nil)
+	var sum [sha256.Size]byte
+	mac.Sum(sum[:0])
 
-	expectedB64 := base64.StdEncoding.EncodeToString(sum)
-	expectedHex := hex.EncodeToString(sum)
+	var expectedB64 [sha256Base64EncodedLen]byte
+	base64.StdEncoding.Encode(expectedB64[:], sum[:])
+	var expectedHex [sha256HexEncodedLen]byte
+	hex.Encode(expectedHex[:], sum[:])
 
-	cmpB64 := subtle.ConstantTimeCompare([]byte(expectedB64), []byte(signature))
-	cmpHex := subtle.ConstantTimeCompare([]byte(expectedHex), []byte(strings.ToLower(signature)))
+	cmpB64 := constantTimeEqualSHA256Base64(&expectedB64, signature)
+	cmpHex := constantTimeEqualSHA256Hex(&expectedHex, signature)
 
 	if (cmpB64 | cmpHex) != 1 {
 		return ErrInvalidSignature
@@ -155,9 +202,13 @@ func ValidatePhonePeWebhook(responseBase64, checksum, saltKey string, saltIndex 
 	h := sha256.New()
 	h.Write([]byte(responseBase64))
 	h.Write([]byte(saltKey))
-	expectedDigest := hex.EncodeToString(h.Sum(nil))
+	var sum [sha256.Size]byte
+	h.Sum(sum[:0])
 
-	digestMatch := subtle.ConstantTimeCompare([]byte(expectedDigest), []byte(strings.ToLower(headerDigest)))
+	var expectedDigest [sha256HexEncodedLen]byte
+	hex.Encode(expectedDigest[:], sum[:])
+
+	digestMatch := constantTimeEqualSHA256Hex(&expectedDigest, headerDigest)
 
 	if (indexMatch & digestMatch) != 1 {
 		return ErrInvalidSignature

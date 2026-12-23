@@ -56,6 +56,14 @@ func TestRazorpayWebhook(t *testing.T) {
 			wantErr:   ErrInvalidSignature,
 		},
 		{
+			name:      "Oversized signature rejected in O(1)",
+			payload:   payload,
+			signature: strings.Repeat("A", 1<<16),
+			secret:    secret,
+			wantValid: false,
+			wantErr:   ErrInvalidSignature,
+		},
+		{
 			name:      "Tampered payload",
 			payload:   []byte(`{"event":"payment.failed"}`),
 			signature: validSig,
@@ -568,6 +576,17 @@ func TestCashfreeWebhookAt(t *testing.T) {
 			wantErr:   ErrInvalidSignature,
 		},
 		{
+			name:      "Oversized signature rejected in O(1)",
+			payload:   payload,
+			signature: strings.Repeat("Z", 1<<16),
+			timestamp: tsSec,
+			secret:    secret,
+			tolerance: tolerance,
+			now:       baseTime,
+			wantValid: false,
+			wantErr:   ErrInvalidSignature,
+		},
+		{
 			name:      "Empty payload fails closed",
 			payload:   nil,
 			signature: b64Sec,
@@ -666,6 +685,15 @@ func TestPhonePeWebhook(t *testing.T) {
 			wantErr:        ErrInvalidSignature,
 		},
 		{
+			name:           "Oversized digest rejected without allocation",
+			responseBase64: responsePayload,
+			checksum:       strings.Repeat("F", 1<<16) + "###" + strconv.Itoa(saltIndex),
+			saltKey:        saltKey,
+			saltIndex:      saltIndex,
+			wantValid:      false,
+			wantErr:        ErrInvalidSignature,
+		},
+		{
 			name:           "Malformed checksum missing delimiter",
 			responseBase64: responsePayload,
 			checksum:       expectedHash,
@@ -746,6 +774,31 @@ func TestPhonePeWebhook(t *testing.T) {
 				t.Errorf("ValidatePhonePeWebhook() unexpected error = %v", err)
 			}
 		})
+	}
+}
+
+func TestWebhookWrongLengthZeroAllocs(t *testing.T) {
+	payload := []byte(`{"event":"payment.captured"}`)
+	hugeSig := strings.Repeat("A", 1<<16)
+	now := time.Date(2026, time.May, 15, 12, 0, 0, 0, time.UTC)
+	ts := strconv.FormatInt(now.Unix(), 10)
+
+	rzpAllocs := testing.AllocsPerRun(100, func() {
+		if err := ValidateRazorpayWebhook(payload, hugeSig, "secret"); !errors.Is(err, ErrInvalidSignature) {
+			t.Fatalf("ValidateRazorpayWebhook(hugeSig) = %v, want ErrInvalidSignature", err)
+		}
+	})
+	if rzpAllocs != 0 {
+		t.Errorf("ValidateRazorpayWebhook wrong-length allocated %.1f allocs/op, want 0", rzpAllocs)
+	}
+
+	cfAllocs := testing.AllocsPerRun(100, func() {
+		if err := ValidateCashfreeWebhookAt(payload, hugeSig, ts, "secret", 5*time.Minute, now); !errors.Is(err, ErrInvalidSignature) {
+			t.Fatalf("ValidateCashfreeWebhookAt(hugeSig) = %v, want ErrInvalidSignature", err)
+		}
+	})
+	if cfAllocs != 0 {
+		t.Errorf("ValidateCashfreeWebhookAt wrong-length allocated %.1f allocs/op, want 0", cfAllocs)
 	}
 }
 

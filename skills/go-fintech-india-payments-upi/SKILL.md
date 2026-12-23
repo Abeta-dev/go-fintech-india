@@ -87,7 +87,7 @@ err := fintech.ValidatePhonePeWebhook(
 
 ## 4. Opt-In Pure-Stdlib Payment Gateway Adapters & Registry (`gateway.go`, `gateway_razorpay.go`, `gateway_cashfree.go`)
 
-Use `RazorpayAdapter` and `CashfreeAdapter` (zero external dependencies, fail-closed config validation, SSRF-safe non-redirecting default `*http.Client` with 15s timeout, bounded 1 MiB response reads, 512-byte secret-redacted `GatewayAPIError`, `FlexPaise` exact-paise decoding) via `GatewayRegistry`:
+Use `RazorpayAdapter` and `CashfreeAdapter` (zero external dependencies, fail-closed config validation, secret-redacting `String()`/`GoString()` on configs and adapters, SSRF-safe non-redirecting default `*http.Client` with 15s timeout, optional `IdempotencyKey` forwarded as `x-idempotency-key` on Cashfree `POST /pg/orders` & `POST /pg/links`, fail-closed HTTPS `ShortURL`/`LinkURL` and non-negative response amount guards, bounded 1 MiB response reads, 512-byte secret-redacted `GatewayAPIError`, `FlexPaise` exact-paise decoding) via `GatewayRegistry`:
 
 ```go
 reg := fintech.NewGatewayRegistry()
@@ -108,9 +108,10 @@ _ = reg.Register(cf)
 
 adapter, _ := reg.Get(fintech.ProviderCashfree)
 order, err := adapter.CreateOrder(ctx, fintech.CreateOrderRequest{
-	Amount:      fintech.NewMoney(49995), // ₹499.95 in exact integer paise
-	ReferenceID: "ord_2026_001",
-	Customer:    fintech.GatewayCustomer{ID: "cust_01", Phone: "9876543210"},
+	Amount:         fintech.NewMoney(49995), // ₹499.95 in exact integer paise
+	ReferenceID:    "ord_2026_001",
+	IdempotencyKey: "idem-ord-2026-001", // optional; sent as x-idempotency-key on Cashfree
+	Customer:       fintech.GatewayCustomer{ID: "cust_01", Phone: "9876543210"},
 })
 event, err := adapter.VerifyWebhook(rawBody, r.Header)
 ```

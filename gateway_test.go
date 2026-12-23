@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -241,7 +242,7 @@ func TestGatewayHelpersAndSanitization(t *testing.T) {
 		t.Fatalf("normalizeGatewayCurrency(\" inr \") = (%q, %v)", c, err)
 	}
 
-	// parseFlexStringID edge cases
+	// parseFlexStringID edge cases (strict strings & canonical integers only)
 	if got := parseFlexStringID(nil); got != "" {
 		t.Fatalf("parseFlexStringID(nil) = %q", got)
 	}
@@ -254,20 +255,75 @@ func TestGatewayHelpersAndSanitization(t *testing.T) {
 	if got := parseFlexStringID(json.RawMessage(`987654`)); got != "987654" {
 		t.Fatalf("parseFlexStringID(number) = %q", got)
 	}
-	if got := parseFlexStringID(json.RawMessage(`"unterminated`)); got != "" {
-		t.Fatalf("parseFlexStringID(malformed) = %q", got)
+	if got := parseFlexStringID(json.RawMessage(`0`)); got != "0" {
+		t.Fatalf("parseFlexStringID(0) = %q", got)
+	}
+	if got := parseFlexStringID(json.RawMessage(`-42`)); got != "-42" {
+		t.Fatalf("parseFlexStringID(-42) = %q", got)
+	}
+	for _, invalidID := range []string{
+		`"unterminated`,
+		`-`,
+		`01`,
+		`12.34`,
+		`1e5`,
+		`true`,
+		`false`,
+		`{"a":1}`,
+		`[1]`,
+	} {
+		if got := parseFlexStringID(json.RawMessage(invalidID)); got != "" {
+			t.Errorf("parseFlexStringID(%s) = %q, want empty", invalidID, got)
+		}
 	}
 
-	// doGatewayJSON low-level error branches (nil ctx, marshal error, bad method, body read error, oversized body, bad JSON).
+	// isValidGatewayPaymentURL rejects javascript:/data:/http:// and accepts https://
+	if !isValidGatewayPaymentURL("https://rzp.io/i/abc") {
+		t.Fatalf("isValidGatewayPaymentURL must accept valid https URL")
+	}
+	for _, badPayURL := range []string{
+		"",
+		"javascript:alert(1)",
+		"data:text/html,<script>alert(1)</script>",
+		"http://payments.example.com/pay",
+		"https://user:pass@payments.example.com/pay",
+	} {
+		if isValidGatewayPaymentURL(badPayURL) {
+			t.Errorf("isValidGatewayPaymentURL(%q) = true, want false", badPayURL)
+		}
+	}
+
+	// doGatewayJSON low-level error branches (nil ctx, marshal error, bad method, body read error, oversized body, nil setAuth).
 	var out map[string]any
 	var nilCtx context.Context
-	if err := doGatewayJSON(nilCtx, newDefaultGatewayHTTPClient(), ProviderRazorpay, http.MethodPost, "https://example.com", map[string]any{}, &out, func(*http.Request) {}); !errors.Is(err, ErrInvalidGatewayRequest) {
+	if err := doGatewayJSON(nilCtx, gatewayJSONRequest{
+		client:   newDefaultGatewayHTTPClient(),
+		provider: ProviderRazorpay,
+		method:   http.MethodPost,
+		endpoint: "https://example.com",
+		reqBody:  map[string]any{},
+		out:      &out,
+	}); !errors.Is(err, ErrInvalidGatewayRequest) {
 		t.Fatalf("nil ctx error = %v, want ErrInvalidGatewayRequest", err)
 	}
-	if err := doGatewayJSON(context.Background(), newDefaultGatewayHTTPClient(), ProviderRazorpay, http.MethodPost, "https://example.com", make(chan int), &out, func(*http.Request) {}); !errors.Is(err, ErrInvalidGatewayRequest) {
+	if err := doGatewayJSON(context.Background(), gatewayJSONRequest{
+		client:   newDefaultGatewayHTTPClient(),
+		provider: ProviderRazorpay,
+		method:   http.MethodPost,
+		endpoint: "https://example.com",
+		reqBody:  make(chan int),
+		out:      &out,
+	}); !errors.Is(err, ErrInvalidGatewayRequest) {
 		t.Fatalf("marshal error = %v, want ErrInvalidGatewayRequest", err)
 	}
-	if err := doGatewayJSON(context.Background(), newDefaultGatewayHTTPClient(), ProviderRazorpay, "BAD METHOD", "https://example.com", map[string]any{}, &out, func(*http.Request) {}); !errors.Is(err, ErrGatewayAPI) {
+	if err := doGatewayJSON(context.Background(), gatewayJSONRequest{
+		client:   newDefaultGatewayHTTPClient(),
+		provider: ProviderRazorpay,
+		method:   "BAD METHOD",
+		endpoint: "https://example.com",
+		reqBody:  map[string]any{},
+		out:      &out,
+	}); !errors.Is(err, ErrGatewayAPI) {
 		t.Fatalf("invalid method error = %v, want ErrGatewayAPI", err)
 	}
 
@@ -276,7 +332,15 @@ func TestGatewayHelpersAndSanitization(t *testing.T) {
 			return &http.Response{StatusCode: http.StatusOK, Body: failingReadCloser{}}, nil
 		}),
 	}
-	if err := doGatewayJSON(context.Background(), readFailClient, ProviderRazorpay, http.MethodPost, "https://example.com", map[string]any{}, &out, func(*http.Request) {}); !errors.Is(err, ErrGatewayAPI) {
+	if err := doGatewayJSON(context.Background(), gatewayJSONRequest{
+		client:   readFailClient,
+		provider: ProviderRazorpay,
+		method:   http.MethodPost,
+		endpoint: "https://example.com",
+		reqBody:  map[string]any{},
+		out:      &out,
+		setAuth:  func(*http.Request) {},
+	}); !errors.Is(err, ErrGatewayAPI) {
 		t.Fatalf("body read error = %v, want ErrGatewayAPI", err)
 	}
 
@@ -286,7 +350,14 @@ func TestGatewayHelpersAndSanitization(t *testing.T) {
 			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(big))}, nil
 		}),
 	}
-	if err := doGatewayJSON(context.Background(), oversizeClient, ProviderRazorpay, http.MethodPost, "https://example.com", map[string]any{}, &out, func(*http.Request) {}); !errors.Is(err, ErrGatewayAPI) {
+	if err := doGatewayJSON(context.Background(), gatewayJSONRequest{
+		client:   oversizeClient,
+		provider: ProviderRazorpay,
+		method:   http.MethodPost,
+		endpoint: "https://example.com",
+		reqBody:  map[string]any{},
+		out:      &out,
+	}); !errors.Is(err, ErrGatewayAPI) {
 		t.Fatalf("oversize response error = %v, want ErrGatewayAPI", err)
 	}
 }
@@ -318,6 +389,45 @@ func TestRazorpayAdapterConfigValidation(t *testing.T) {
 	caps := a.Capabilities()
 	if !caps.Orders || !caps.PaymentLinks || !caps.WebhookVerify || !caps.UPI || !caps.PartialPayments {
 		t.Fatalf("unexpected capabilities: %+v", caps)
+	}
+
+	// Secret-redacting String() and GoString() never leak credentials via %v, %+v, or %#v.
+	const (
+		rzpSecret   = "rzp_live_top_secret_value"
+		rzpWHSecret = "rzp_wh_top_secret_value"
+	)
+	rzpBasic := base64.StdEncoding.EncodeToString([]byte("rzp_test_key:" + rzpSecret))
+	cfgWithSecrets := RazorpayConfig{
+		KeyID:         "rzp_test_key",
+		KeySecret:     rzpSecret,
+		WebhookSecret: rzpWHSecret,
+	}
+	aWithSecrets, err := NewRazorpayAdapter(cfgWithSecrets)
+	if err != nil {
+		t.Fatalf("NewRazorpayAdapter(with secrets): %v", err)
+	}
+	for _, formatted := range []string{
+		fmt.Sprintf("%v", cfgWithSecrets),
+		fmt.Sprintf("%+v", cfgWithSecrets),
+		fmt.Sprintf("%#v", cfgWithSecrets),
+		fmt.Sprintf("%v", &cfgWithSecrets),
+		fmt.Sprintf("%v", aWithSecrets),
+		fmt.Sprintf("%+v", aWithSecrets),
+		fmt.Sprintf("%#v", aWithSecrets),
+		fmt.Sprintf("%v", *aWithSecrets),
+		fmt.Sprintf("%+v", *aWithSecrets),
+		fmt.Sprintf("%#v", *aWithSecrets),
+	} {
+		if strings.Contains(formatted, rzpSecret) || strings.Contains(formatted, rzpWHSecret) || strings.Contains(formatted, rzpBasic) {
+			t.Fatalf("Razorpay formatted output leaked secret: %q", formatted)
+		}
+		if !strings.Contains(formatted, "[REDACTED]") {
+			t.Fatalf("Razorpay formatted output missing [REDACTED]: %q", formatted)
+		}
+	}
+	// Empty WebhookSecret renders empty (not redacted) and nil pointers format cleanly.
+	if s := fmt.Sprintf("%v %v", a, (*RazorpayAdapter)(nil)); !strings.Contains(s, `WebhookSecret:""`) || !strings.Contains(s, "<nil>") {
+		t.Fatalf("unexpected empty-secret/nil formatting: %q", s)
 	}
 }
 
@@ -365,7 +475,8 @@ func TestRazorpayAdapterOrdersAndLinks(t *testing.T) {
 
 	orderResp, err := adapter.CreateOrder(context.Background(), CreateOrderRequest{
 		Amount:      NewMoney(49995),
-		ReferenceID: "rcpt_1001",
+		ReferenceID: "  rcpt_1001  ",
+		Description: "  Checkout  ",
 		Notes:       map[string]string{"env": "test"},
 	})
 	if err != nil {
@@ -376,11 +487,20 @@ func TestRazorpayAdapterOrdersAndLinks(t *testing.T) {
 		t.Fatalf("unexpected CreateOrderResponse: %+v", orderResp)
 	}
 
-	// 2. CreateOrder error cases (request validation, missing id, API error with secret redaction, redirect blocked, bad JSON)
+	// 2. CreateOrder error cases (request validation, missing id, negative amount, API error with secret redaction, redirect blocked, bad JSON)
 	for _, badReq := range []CreateOrderRequest{
 		{Amount: NewMoney(0), ReferenceID: "r1"},
 		{Amount: NewMoney(100), ReferenceID: "   "},
+		{Amount: NewMoney(100), ReferenceID: "r1\r\n"},
 		{Amount: NewMoney(100), ReferenceID: "r1", Description: "bad\n"},
+		{Amount: NewMoney(100), ReferenceID: "r1", Customer: GatewayCustomer{ID: "c\n1"}},
+		{Amount: NewMoney(100), ReferenceID: "r1", Customer: GatewayCustomer{Name: "A\rb"}},
+		{Amount: NewMoney(100), ReferenceID: "r1", Customer: GatewayCustomer{Email: "a@b\x00.com"}},
+		{Amount: NewMoney(100), ReferenceID: "r1", Customer: GatewayCustomer{Phone: "987\t654"}},
+		{Amount: NewMoney(100), ReferenceID: "r1", Notes: map[string]string{"bad\nkey": "val"}},
+		{Amount: NewMoney(100), ReferenceID: "r1", Notes: map[string]string{"key": "bad\rval"}},
+		{Amount: NewMoney(100), ReferenceID: "r1", IdempotencyKey: "   "},
+		{Amount: NewMoney(100), ReferenceID: "r1", IdempotencyKey: "idem\r\nkey"},
 		{Amount: NewMoney(100), ReferenceID: "r1", ReturnURL: "ftp://bad"},
 		{Amount: NewMoney(100), ReferenceID: "r1", NotifyURL: "ftp://bad"},
 		{Amount: NewMoney(100), ReferenceID: "r1", Currency: "IN"},
@@ -397,6 +517,14 @@ func TestRazorpayAdapterOrdersAndLinks(t *testing.T) {
 	}
 	if _, err := adapter.CreateOrder(context.Background(), CreateOrderRequest{Amount: NewMoney(100), ReferenceID: "r1"}); !errors.Is(err, ErrGatewayAPI) {
 		t.Fatalf("missing id error = %v, want ErrGatewayAPI", err)
+	}
+
+	handler = func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"id":"order_NEG","amount":-500,"receipt":"r1","status":"created"}`))
+	}
+	if _, err := adapter.CreateOrder(context.Background(), CreateOrderRequest{Amount: NewMoney(100), ReferenceID: "r1"}); !errors.Is(err, ErrGatewayAPI) {
+		t.Fatalf("negative amount error = %v, want ErrGatewayAPI", err)
 	}
 
 	basicTok := base64.StdEncoding.EncodeToString([]byte(keyID + ":" + keySecret))
@@ -450,7 +578,10 @@ func TestRazorpayAdapterOrdersAndLinks(t *testing.T) {
 			t.Fatalf("decode link body: %v", err)
 		}
 		notify, _ := body["notify"].(map[string]any)
+		cust, _ := body["customer"].(map[string]any)
 		if body["amount"] != float64(250000) || body["first_min_partial_amount"] != float64(50000) ||
+			body["reference_id"] != "inv_001" || body["description"] != "Invoice #001" ||
+			cust["name"] != "Asha" || cust["email"] != "asha@example.com" || cust["contact"] != "+919876543210" ||
 			body["callback_method"] != "get" || body["expire_by"] != float64(exp.Unix()) ||
 			notify["sms"] != false || notify["email"] != false {
 			t.Errorf("unexpected link body: %+v", body)
@@ -460,9 +591,9 @@ func TestRazorpayAdapterOrdersAndLinks(t *testing.T) {
 	}
 	linkResp, err := adapter.CreatePaymentLink(context.Background(), CreatePaymentLinkRequest{
 		Amount:           NewMoneyFromRupees(2500),
-		ReferenceID:      "inv_001",
-		Description:      "Invoice #001",
-		Customer:         GatewayCustomer{Name: "Asha", Email: "asha@example.com", Phone: "+919876543210"},
+		ReferenceID:      "  inv_001  ",
+		Description:      "  Invoice #001  ",
+		Customer:         GatewayCustomer{Name: "  Asha  ", Email: " asha@example.com ", Phone: " +919876543210 "},
 		CallbackURL:      "https://merchant.example/cb",
 		ExpiresAt:        exp,
 		NotifySMS:        false,
@@ -482,7 +613,13 @@ func TestRazorpayAdapterOrdersAndLinks(t *testing.T) {
 	for _, badLink := range []CreatePaymentLinkRequest{
 		{Amount: NewMoney(0), ReferenceID: "r1", Description: "desc"},
 		{Amount: NewMoney(100), ReferenceID: "", Description: "desc"},
+		{Amount: NewMoney(100), ReferenceID: "r1\n", Description: "desc"},
 		{Amount: NewMoney(100), ReferenceID: "r1", Description: ""},
+		{Amount: NewMoney(100), ReferenceID: "r1", Description: "bad\rdesc"},
+		{Amount: NewMoney(100), ReferenceID: "r1", Description: "desc", Customer: GatewayCustomer{Email: "bad\n@example.com"}},
+		{Amount: NewMoney(100), ReferenceID: "r1", Description: "desc", Notes: map[string]string{"k": "v\x00"}},
+		{Amount: NewMoney(100), ReferenceID: "r1", Description: "desc", IdempotencyKey: "   "},
+		{Amount: NewMoney(100), ReferenceID: "r1", Description: "desc", IdempotencyKey: "id\n1"},
 		{Amount: NewMoney(100), ReferenceID: "r1", Description: "desc", MinPartialAmount: NewMoney(-1), PartialPayment: true},
 		{Amount: NewMoney(100), ReferenceID: "r1", Description: "desc", MinPartialAmount: NewMoney(50), PartialPayment: false},
 		{Amount: NewMoney(100), ReferenceID: "r1", Description: "desc", MinPartialAmount: NewMoney(100), PartialPayment: true},
@@ -490,6 +627,7 @@ func TestRazorpayAdapterOrdersAndLinks(t *testing.T) {
 		{Amount: NewMoney(100), ReferenceID: "r1", Description: "desc", ExpiresAt: time.Date(10000, time.January, 1, 0, 0, 0, 0, time.UTC)},
 		{Amount: NewMoney(100), ReferenceID: "r1", Description: "desc", CallbackURL: "javascript:bad"},
 		{Amount: NewMoney(100), ReferenceID: "r1", Description: "desc", NotifyURL: "javascript:bad"},
+		{Amount: NewMoney(100), ReferenceID: "r1", Description: "desc", Currency: "IN"},
 	} {
 		if _, err := adapter.CreatePaymentLink(context.Background(), badLink); !errors.Is(err, ErrInvalidGatewayRequest) {
 			t.Errorf("CreatePaymentLink(%+v) = %v, want ErrInvalidGatewayRequest", badLink, err)
@@ -504,12 +642,21 @@ func TestRazorpayAdapterOrdersAndLinks(t *testing.T) {
 		t.Fatalf("link 500 error = %v, want ErrGatewayAPI", err)
 	}
 
-	handler = func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"id":"plink_002"}`))
-	}
-	if _, err := adapter.CreatePaymentLink(context.Background(), CreatePaymentLinkRequest{Amount: NewMoney(100), ReferenceID: "r1", Description: "d"}); !errors.Is(err, ErrGatewayAPI) {
-		t.Fatalf("link missing short_url error = %v, want ErrGatewayAPI", err)
+	for _, badLinkPayload := range []string{
+		`{"id":"plink_002"}`,
+		`{"id":"plink_002","short_url":"javascript:alert(1)","amount":100}`,
+		`{"id":"plink_002","short_url":"data:text/html,evil","amount":100}`,
+		`{"id":"plink_002","short_url":"http://insecure.example/pay","amount":100}`,
+		`{"id":"plink_002","short_url":"https://rzp.io/i/ok","amount":-100}`,
+	} {
+		payload := badLinkPayload
+		handler = func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(payload))
+		}
+		if _, err := adapter.CreatePaymentLink(context.Background(), CreatePaymentLinkRequest{Amount: NewMoney(100), ReferenceID: "r1", Description: "d"}); !errors.Is(err, ErrGatewayAPI) {
+			t.Fatalf("bad upstream payment link %s error = %v, want ErrGatewayAPI", payload, err)
+		}
 	}
 }
 
@@ -615,6 +762,44 @@ func TestCashfreeAdapterConfigValidation(t *testing.T) {
 	if !caps.Orders || !caps.PaymentLinks || !caps.WebhookVerify || !caps.UPI || !caps.PartialPayments {
 		t.Fatalf("unexpected capabilities: %+v", caps)
 	}
+
+	// Secret-redacting String() and GoString() never leak credentials via %v, %+v, or %#v.
+	const (
+		cfSecret   = "cf_live_top_secret_value"
+		cfWHSecret = "cf_wh_top_secret_value"
+	)
+	cfgWithSecrets := CashfreeConfig{
+		ClientID:      "cf_id",
+		ClientSecret:  cfSecret,
+		WebhookSecret: cfWHSecret,
+		BaseURL:       CashfreeSandboxBaseURL,
+	}
+	aWithSecrets, err := NewCashfreeAdapter(cfgWithSecrets)
+	if err != nil {
+		t.Fatalf("NewCashfreeAdapter(with secrets): %v", err)
+	}
+	for _, formatted := range []string{
+		fmt.Sprintf("%v", cfgWithSecrets),
+		fmt.Sprintf("%+v", cfgWithSecrets),
+		fmt.Sprintf("%#v", cfgWithSecrets),
+		fmt.Sprintf("%v", &cfgWithSecrets),
+		fmt.Sprintf("%v", aWithSecrets),
+		fmt.Sprintf("%+v", aWithSecrets),
+		fmt.Sprintf("%#v", aWithSecrets),
+		fmt.Sprintf("%v", *aWithSecrets),
+		fmt.Sprintf("%+v", *aWithSecrets),
+		fmt.Sprintf("%#v", *aWithSecrets),
+	} {
+		if strings.Contains(formatted, cfSecret) || strings.Contains(formatted, cfWHSecret) {
+			t.Fatalf("Cashfree formatted output leaked secret: %q", formatted)
+		}
+		if !strings.Contains(formatted, "[REDACTED]") {
+			t.Fatalf("Cashfree formatted output missing [REDACTED]: %q", formatted)
+		}
+	}
+	if s := fmt.Sprintf("%v %v", a, (*CashfreeAdapter)(nil)); !strings.Contains(s, `WebhookSecret:""`) || !strings.Contains(s, "<nil>") {
+		t.Fatalf("unexpected empty-secret/nil Cashfree formatting: %q", s)
+	}
 }
 
 func TestCashfreeAdapterOrdersLinksAndWebhooks(t *testing.T) {
@@ -673,30 +858,35 @@ func TestCashfreeAdapterOrdersLinksAndWebhooks(t *testing.T) {
 		t.Fatalf("canceled Cashfree CreatePaymentLink = %v, want context.Canceled + ErrGatewayAPI", err)
 	}
 
-	// 1. CreateOrder happy path with string order_amount & numeric cf_order_id
+	// 1. CreateOrder happy path with string order_amount, numeric cf_order_id, trimmed fields & x-idempotency-key
 	handler = func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/pg/orders" {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 		}
-		if r.Header.Get("x-client-id") != clientID || r.Header.Get("x-client-secret") != clientSecret || r.Header.Get("x-api-version") != DefaultCashfreeAPIVersion {
+		if r.Header.Get("x-client-id") != clientID || r.Header.Get("x-client-secret") != clientSecret ||
+			r.Header.Get("x-api-version") != DefaultCashfreeAPIVersion || r.Header.Get("x-idempotency-key") != "idem-ord-001" {
 			t.Errorf("unexpected cashfree headers: %+v", r.Header)
 		}
 		rawBody, _ := io.ReadAll(r.Body)
-		if !strings.Contains(string(rawBody), `"order_amount":499.95`) {
-			t.Errorf("expected exact JSON number order_amount 499.95, got %s", rawBody)
+		if !strings.Contains(string(rawBody), `"order_amount":499.95`) ||
+			!strings.Contains(string(rawBody), `"order_id":"ord_cf_1"`) ||
+			!strings.Contains(string(rawBody), `"customer_id":"cust_1"`) ||
+			!strings.Contains(string(rawBody), `"customer_phone":"9876543210"`) {
+			t.Errorf("unexpected order request payload: %s", rawBody)
 		}
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"cf_order_id":2142312,"order_id":"ord_cf_1","order_amount":"499.95","order_status":"ACTIVE","payment_session_id":"session_xyz"}`))
 	}
 
 	ordResp, err := adapter.CreateOrder(context.Background(), CreateOrderRequest{
-		Amount:      NewMoney(49995),
-		ReferenceID: "ord_cf_1",
-		Description: "Checkout order",
-		Customer:    GatewayCustomer{ID: "cust_1", Name: "Rohan", Email: "rohan@example.com", Phone: "9876543210"},
-		ReturnURL:   "https://merchant.example/return",
-		NotifyURL:   "https://merchant.example/notify",
-		Notes:       map[string]string{"channel": "web"},
+		Amount:         NewMoney(49995),
+		ReferenceID:    "  ord_cf_1  ",
+		Description:    "  Checkout order  ",
+		Customer:       GatewayCustomer{ID: " cust_1 ", Name: " Rohan ", Email: " rohan@example.com ", Phone: " 9876543210 "},
+		ReturnURL:      "https://merchant.example/return",
+		NotifyURL:      "https://merchant.example/notify",
+		IdempotencyKey: "  idem-ord-001  ",
+		Notes:          map[string]string{"channel": "web"},
 	})
 	if err != nil {
 		t.Fatalf("CreateOrder: %v", err)
@@ -714,7 +904,10 @@ func TestCashfreeAdapterOrdersLinksAndWebhooks(t *testing.T) {
 		t.Fatalf("missing customer id/phone error = %v", err)
 	}
 
-	handler = func(w http.ResponseWriter, _ *http.Request) {
+	handler = func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("x-idempotency-key") != "" {
+			t.Errorf("expected empty x-idempotency-key when omitted, got %q", r.Header.Get("x-idempotency-key"))
+		}
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"cf_order_id":"1","order_amount":500}`))
 	}
@@ -722,6 +915,16 @@ func TestCashfreeAdapterOrdersLinksAndWebhooks(t *testing.T) {
 		Amount: NewMoney(50000), ReferenceID: "o1", Customer: GatewayCustomer{ID: "c1", Phone: "9876543210"},
 	}); !errors.Is(err, ErrGatewayAPI) {
 		t.Fatalf("missing order_id error = %v", err)
+	}
+
+	handler = func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"cf_order_id":"1","order_id":"o1","order_amount":"-50.00"}`))
+	}
+	if _, err := adapter.CreateOrder(context.Background(), CreateOrderRequest{
+		Amount: NewMoney(50000), ReferenceID: "o1", Customer: GatewayCustomer{ID: "c1", Phone: "9876543210"},
+	}); !errors.Is(err, ErrGatewayAPI) {
+		t.Fatalf("negative order_amount error = %v, want ErrGatewayAPI", err)
 	}
 
 	handler = func(w http.ResponseWriter, _ *http.Request) {
@@ -736,11 +939,14 @@ func TestCashfreeAdapterOrdersLinksAndWebhooks(t *testing.T) {
 		t.Fatalf("expected redacted GatewayAPIError, got %v", err)
 	}
 
-	// 2. CreatePaymentLink happy path (verifies link_notes & link_notify + numeric FlexPaise response)
+	// 2. CreatePaymentLink happy path (verifies link_notes, link_notify, x-idempotency-key & numeric FlexPaise response)
 	exp := time.Date(2026, time.August, 1, 12, 0, 0, 0, time.UTC)
 	handler = func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/pg/links" {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+		if r.Header.Get("x-idempotency-key") != "idem-lnk-42" {
+			t.Errorf("expected x-idempotency-key idem-lnk-42, got %q", r.Header.Get("x-idempotency-key"))
 		}
 		rawBody, _ := io.ReadAll(r.Body)
 		var decoded map[string]any
@@ -759,9 +965,9 @@ func TestCashfreeAdapterOrdersLinksAndWebhooks(t *testing.T) {
 
 	linkResp, err := adapter.CreatePaymentLink(context.Background(), CreatePaymentLinkRequest{
 		Amount:           NewMoney(125050),
-		ReferenceID:      "lnk_42",
-		Description:      "Invoice INV-42",
-		Customer:         GatewayCustomer{Name: "Meera", Email: "meera@example.com", Phone: "9876543210"},
+		ReferenceID:      "  lnk_42  ",
+		Description:      "  Invoice INV-42  ",
+		Customer:         GatewayCustomer{Name: " Meera ", Email: " meera@example.com ", Phone: " 9876543210 "},
 		CallbackURL:      "https://merchant.example/cb",
 		NotifyURL:        "https://merchant.example/wh",
 		ExpiresAt:        exp,
@@ -769,6 +975,7 @@ func TestCashfreeAdapterOrdersLinksAndWebhooks(t *testing.T) {
 		NotifyEmail:      false,
 		PartialPayment:   true,
 		MinPartialAmount: NewMoneyFromRupees(250),
+		IdempotencyKey:   "  idem-lnk-42  ",
 		Notes:            map[string]string{"invoice": "INV-42"},
 	})
 	if err != nil {
@@ -802,14 +1009,23 @@ func TestCashfreeAdapterOrdersLinksAndWebhooks(t *testing.T) {
 		t.Fatalf("link 502 error = %v", err)
 	}
 
-	handler = func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"link_id":"l1","link_amount":"100.00"}`))
-	}
-	if _, err := adapter.CreatePaymentLink(context.Background(), CreatePaymentLinkRequest{
-		Amount: NewMoney(10000), ReferenceID: "l1", Description: "d", Customer: GatewayCustomer{Phone: "9876543210"},
-	}); !errors.Is(err, ErrGatewayAPI) {
-		t.Fatalf("missing link_url error = %v", err)
+	for _, badLinkPayload := range []string{
+		`{"link_id":"l1","link_amount":"100.00"}`,
+		`{"link_id":"l1","link_url":"javascript:alert(1)","link_amount":"100.00"}`,
+		`{"link_id":"l1","link_url":"data:text/html,evil","link_amount":"100.00"}`,
+		`{"link_id":"l1","link_url":"http://payments.cashfree.com/links/l1","link_amount":"100.00"}`,
+		`{"link_id":"l1","link_url":"https://payments.cashfree.com/links/l1","link_amount":"-10.00"}`,
+	} {
+		payload := badLinkPayload
+		handler = func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(payload))
+		}
+		if _, err := adapter.CreatePaymentLink(context.Background(), CreatePaymentLinkRequest{
+			Amount: NewMoney(10000), ReferenceID: "l1", Description: "d", Customer: GatewayCustomer{Phone: "9876543210"},
+		}); !errors.Is(err, ErrGatewayAPI) {
+			t.Fatalf("bad upstream cashfree link %s error = %v, want ErrGatewayAPI", payload, err)
+		}
 	}
 
 	// 3. VerifyWebhook with injectable clock
@@ -849,14 +1065,27 @@ func TestCashfreeAdapterOrdersLinksAndWebhooks(t *testing.T) {
 	}
 
 	// Live Cashfree PAYMENT_LINK_EVENT schema (top-level fields inside data + data.order): PAID
+	// link_status ("PAID") must take precedence over order.transaction_status ("SUCCESS").
 	whLinkPaid := []byte(`{"type":"PAYMENT_LINK_EVENT","event_time":"2026-07-10T10:00:00Z","data":{"cf_link_id":123456,"link_id":"lnk_paid_1","link_status":"PAID","link_currency":"INR","link_amount":500,"link_amount_paid":500,"order":{"order_id":"CFPay_ord_1","order_amount":500,"transaction_id":990011,"transaction_status":"SUCCESS"}}}`)
 	ev, err = adapter.VerifyWebhook(whLinkPaid, signCF(tsNow, whLinkPaid))
 	if err != nil {
 		t.Fatalf("VerifyWebhook live PAYMENT_LINK_EVENT PAID: %v", err)
 	}
 	if ev.PaymentLinkID != "lnk_paid_1" || ev.ReferenceID != "lnk_paid_1" || ev.OrderID != "CFPay_ord_1" ||
-		ev.PaymentID != "990011" || ev.Status != "SUCCESS" || ev.Currency != "INR" || ev.Amount.Paise() != 50000 {
+		ev.PaymentID != "990011" || ev.Status != "PAID" || ev.Currency != "INR" || ev.Amount.Paise() != 50000 {
 		t.Fatalf("unexpected live PAID link event: %+v", ev)
+	}
+
+	// Regression: live Cashfree PAYMENT_LINK_EVENT PARTIALLY_PAID with order.transaction_status="SUCCESS"
+	// must report link_status ("PARTIALLY_PAID"), never letting transaction_status overwrite it.
+	whLinkPartialWithOrder := []byte(`{"type":"PAYMENT_LINK_EVENT","event_time":"2026-07-10T10:00:00Z","data":{"cf_link_id":123459,"link_id":"lnk_part_ord","link_status":"PARTIALLY_PAID","link_currency":"INR","link_amount":"1000.00","link_amount_paid":"400.50","order":{"order_id":"CFPay_ord_2","order_amount":"400.50","transaction_id":990012,"transaction_status":"SUCCESS"}}}`)
+	ev, err = adapter.VerifyWebhook(whLinkPartialWithOrder, signCF(tsNow, whLinkPartialWithOrder))
+	if err != nil {
+		t.Fatalf("VerifyWebhook live PAYMENT_LINK_EVENT PARTIALLY_PAID with order: %v", err)
+	}
+	if ev.PaymentLinkID != "lnk_part_ord" || ev.ReferenceID != "lnk_part_ord" || ev.OrderID != "CFPay_ord_2" ||
+		ev.PaymentID != "990012" || ev.Status != "PARTIALLY_PAID" || ev.Currency != "INR" || ev.Amount.Paise() != 40050 {
+		t.Fatalf("unexpected live PARTIALLY_PAID with order link event: %+v", ev)
 	}
 
 	// Live Cashfree PAYMENT_LINK_EVENT schema: PARTIALLY_PAID (without order, falls back to link_amount_paid & link_status)

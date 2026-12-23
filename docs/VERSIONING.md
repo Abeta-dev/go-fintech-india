@@ -1,6 +1,6 @@
 # Versioning Policy, Deprecation Contract & Domain Maturity Matrix
 
-This document defines the Semantic Versioning contract (`v0.16.0`), the **Day-1 Pure Stdlib Leaf-Import Invariant**, the **Strict `N + 2` Minor-Release Deprecation Window Policy**, the **31-File / 463-Symbol Domain Maturity Matrix**, and the path to `v1.0.0` for `github.com/abeta-dev/go-fintech-india`.
+This document defines the Semantic Versioning contract (`v0.16.0`), the **Day-1 Pure Stdlib Leaf-Import Invariant**, the **Strict `N + 2` Minor-Release Deprecation Window Policy**, the **31-File / 471-Symbol Domain Maturity Matrix**, and the path to `v1.0.0` for `github.com/abeta-dev/go-fintech-india`.
 
 ```bash
 go get github.com/abeta-dev/go-fintech-india@v0.16.0
@@ -12,7 +12,7 @@ go get github.com/abeta-dev/go-fintech-india@v0.16.0
 
 `go-fintech-india` adheres strictly to [Semantic Versioning 2.0.0](https://semver.org/):
 
-- **Current Release Baseline**: `v0.16.0` (`Go 1.26.0`, **463 exported symbols**, **100.0% statement coverage**, **0 external dependencies**).
+- **Current Release Baseline**: `v0.16.0` (`Go 1.26.0`, **471 exported symbols**, **100.0% statement coverage**, **0 external dependencies**).
 - **Minor Releases (`v0.X.0`)**: Introduce new Indian statutory validators, payment gateway webhook verifiers, fiscal calendar utilities, or backward-compatible API enhancements. Any symbol scheduled for deprecation must follow the strict `N + 2` minor-release deprecation window below before removal.
 - **Patch Releases (`v0.x.Y`)**: Strictly reserved for backward-compatible bug fixes, statutory table updates (e.g., RBI IFSC prefixes, GSTN state codes, NPCI PSP handles), zero-allocation performance optimizations, and security hardening. Zero breaking changes are permitted in patch releases.
 - **Changelog & Symbol Truth Gate**: Every exported symbol documented in [`CHANGELOG.md`](../CHANGELOG.md) under `### Added` is continuously verified against package source files by [`./scripts/check_version.sh`](../scripts/check_version.sh).
@@ -46,14 +46,14 @@ To protect production financial, ERP, and payment systems from unexpected compil
 
 ---
 
-## 4. Domain Maturity Matrix (31 Source Files · 463 Exported Symbols · 100.0% Coverage)
+## 4. Domain Maturity Matrix (31 Source Files · 471 Exported Symbols · 100.0% Coverage)
 
 All 31 domain implementation files (plus `doc.go` and `examples/checkout_verification`) are production-hardened at **Stable** maturity with **100.0% statement coverage** and **0 external dependencies**:
 
 | Domain File | Owning Module Agent | Maturity Tier | Coverage | Hot-Path Allocations | Exported Capabilities & Statutory Scope |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `money.go` | `@go-fintech-india-money-tax-agent` | **Stable** | `100.0%` | `0 allocs/op` (core math) | Exact `int64` paise `Money` type, arithmetic, `Split`, overflow-safe `[math.MinInt64, math.MaxInt64]` Hare-Niemeyer `Allocate`, `sql.Scanner`/`driver.Valuer`, JSON marshaling |
-| `flex_paise.go` | `@go-fintech-india-money-tax-agent` | **Stable** | `100.0%` | Exact `int64` paise | Exact integer-paise JSON rupee wrapper (`FlexPaise`, `NewFlexPaise`, `ErrInvalidFlexPaise`) decoding JSON numbers and JSON strings into `[math.MinInt64, math.MaxInt64]` paise with zero `float64` arithmetic and exact 2-decimal rupee string marshaling |
+| `flex_paise.go` | `@go-fintech-india-money-tax-agent` | **Stable** | `100.0%` | `0 allocs/op` (num & str) | Exact integer-paise JSON rupee wrapper (`FlexPaise`, `NewFlexPaise`, `ErrInvalidFlexPaise`) decoding RFC 8259 JSON numbers and JSON strings into `[math.MinInt64, math.MaxInt64]` paise with zero `float64` arithmetic and exact 2-decimal rupee string marshaling |
 | `currency.go` | `@go-fintech-india-money-tax-agent` | **Stable** | `100.0%` | `0 allocs/op` (`AppendINR*`) | Indian `3-2-2` Lakh/Crore formatting (`FormatINR`, `FormatINRSymbol`, `AppendINR`, `AppendINRSymbol`, `ParseINR`) |
 | `words.go` | `@go-fintech-india-money-tax-agent` | **Stable** | `100.0%` | Bounded builder | Indian banking cheque & invoice amount-in-words (`InWords`, `NumberToIndianWords`) with `math.MinInt64` guard |
 | `gst_tax.go` | `@go-fintech-india-money-tax-agent` | **Stable** | `100.0%` | `0 allocs/op` | Overflow-safe integer-paise GST calculator (`CalculateGSTAmount`, `CalculateTaxableFromInclusive`, `CalculateGSTFromInclusiveByState`, `CalculateGSTFromInclusive` per CGST Rule 35, `RoundToNearestRupee` per CGST Section 170, `CalculateGST`, `CalculateGSTByState`, `IsValidGSTStateCode`, `GSTBreakdown`, `GSTSlab0`–`GSTSlab40` incl. `GSTSlab025`/`GSTSlab3`/`GSTSlab40`, `ErrGSTAmountOverflow`, `SupplyIntraState` `CGST + SGST` vs `SupplyInterState` `IGST` incl. Centre Jurisdiction `"99"`) |

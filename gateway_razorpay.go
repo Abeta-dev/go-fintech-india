@@ -26,6 +26,19 @@ type RazorpayConfig struct {
 	HTTPClient    *http.Client
 }
 
+// String returns a secret-redacted representation of RazorpayConfig safe for logs and telemetry.
+func (c RazorpayConfig) String() string {
+	return fmt.Sprintf(
+		"RazorpayConfig{KeyID:%q, KeySecret:%q, WebhookSecret:%q, BaseURL:%q, HTTPClient:%t}",
+		c.KeyID, redactSecretPresence(c.KeySecret), redactSecretPresence(c.WebhookSecret), c.BaseURL, c.HTTPClient != nil,
+	)
+}
+
+// GoString implements fmt.GoStringer so %#v never leaks KeySecret or WebhookSecret.
+func (c RazorpayConfig) GoString() string {
+	return c.String()
+}
+
 // RazorpayAdapter implements PaymentGatewayAdapter for Razorpay REST API v1 using
 // only the Go standard library. All outbound calls are opt-in and require a caller context.
 type RazorpayAdapter struct {
@@ -37,7 +50,26 @@ type RazorpayAdapter struct {
 	client         *http.Client
 }
 
-var _ PaymentGatewayAdapter = (*RazorpayAdapter)(nil)
+// String returns a secret-redacted representation of RazorpayAdapter safe for logs and telemetry.
+func (a RazorpayAdapter) String() string {
+	return fmt.Sprintf(
+		"RazorpayAdapter{KeyID:%q, KeySecret:%q, BasicAuth:%q, WebhookSecret:%q, BaseURL:%q}",
+		a.keyID, redactSecretPresence(a.keySecret), redactSecretPresence(a.basicAuthToken), redactSecretPresence(a.webhookSecret), a.baseURL,
+	)
+}
+
+// GoString implements fmt.GoStringer so %#v never leaks keySecret, basicAuthToken, or webhookSecret.
+func (a RazorpayAdapter) GoString() string {
+	return a.String()
+}
+
+var (
+	_ PaymentGatewayAdapter = (*RazorpayAdapter)(nil)
+	_ fmt.Stringer          = RazorpayConfig{}
+	_ fmt.GoStringer        = RazorpayConfig{}
+	_ fmt.Stringer          = (*RazorpayAdapter)(nil)
+	_ fmt.GoStringer        = (*RazorpayAdapter)(nil)
+)
 
 // NewRazorpayAdapter validates cfg fail-closed and constructs a RazorpayAdapter.
 // KeyID and KeySecret are required and must not contain control characters; KeyID
@@ -107,44 +139,46 @@ type razorpayOrderResponse struct {
 	Status   string `json:"status"`
 }
 
+func (a *RazorpayAdapter) setAuthHeaders(httpReq *http.Request) {
+	httpReq.SetBasicAuth(a.keyID, a.keySecret)
+}
+
 // CreateOrder creates a Razorpay order via POST /v1/orders with exact integer paise.
 func (a *RazorpayAdapter) CreateOrder(ctx context.Context, req CreateOrderRequest) (*CreateOrderResponse, error) {
-	currency, err := validateOrderBaseRequest(req)
+	req, err := validateOrderBaseRequest(req)
 	if err != nil {
 		return nil, err
 	}
 
 	payload := razorpayOrderRequest{
 		Amount:   req.Amount.Paise(),
-		Currency: currency,
+		Currency: req.Currency,
 		Receipt:  req.ReferenceID,
 		Notes:    req.Notes,
 	}
 
 	var raw razorpayOrderResponse
-	err = doGatewayJSON(
-		ctx,
-		a.client,
-		ProviderRazorpay,
-		http.MethodPost,
-		a.baseURL+"/v1/orders",
-		payload,
-		&raw,
-		func(httpReq *http.Request) {
-			httpReq.SetBasicAuth(a.keyID, a.keySecret)
-		},
-		a.keySecret,
-		a.basicAuthToken,
-		a.webhookSecret,
-	)
+	err = doGatewayJSON(ctx, gatewayJSONRequest{
+		client:   a.client,
+		provider: ProviderRazorpay,
+		method:   http.MethodPost,
+		endpoint: a.baseURL + "/v1/orders",
+		reqBody:  payload,
+		out:      &raw,
+		setAuth:  a.setAuthHeaders,
+		secrets:  []string{a.keySecret, a.basicAuthToken, a.webhookSecret},
+	})
 	if err != nil {
 		return nil, err
 	}
 	if raw.ID == "" {
 		return nil, fmt.Errorf("%w: razorpay order response missing id", ErrGatewayAPI)
 	}
+	if raw.Amount < 0 {
+		return nil, fmt.Errorf("%w: razorpay order response returned negative amount", ErrGatewayAPI)
+	}
 	if raw.Currency == "" {
-		raw.Currency = currency
+		raw.Currency = req.Currency
 	}
 
 	return &CreateOrderResponse{
@@ -195,14 +229,14 @@ type razorpayPaymentLinkResponse struct {
 
 // CreatePaymentLink creates a Razorpay payment link via POST /v1/payment_links with exact integer paise.
 func (a *RazorpayAdapter) CreatePaymentLink(ctx context.Context, req CreatePaymentLinkRequest) (*CreatePaymentLinkResponse, error) {
-	currency, err := validatePaymentLinkBaseRequest(req)
+	req, err := validatePaymentLinkBaseRequest(req)
 	if err != nil {
 		return nil, err
 	}
 
 	payload := razorpayPaymentLinkRequest{
 		Amount:        req.Amount.Paise(),
-		Currency:      currency,
+		Currency:      req.Currency,
 		ReferenceID:   req.ReferenceID,
 		Description:   req.Description,
 		AcceptPartial: req.PartialPayment,
@@ -231,29 +265,27 @@ func (a *RazorpayAdapter) CreatePaymentLink(ctx context.Context, req CreatePayme
 	}
 
 	var raw razorpayPaymentLinkResponse
-	err = doGatewayJSON(
-		ctx,
-		a.client,
-		ProviderRazorpay,
-		http.MethodPost,
-		a.baseURL+"/v1/payment_links",
-		payload,
-		&raw,
-		func(httpReq *http.Request) {
-			httpReq.SetBasicAuth(a.keyID, a.keySecret)
-		},
-		a.keySecret,
-		a.basicAuthToken,
-		a.webhookSecret,
-	)
+	err = doGatewayJSON(ctx, gatewayJSONRequest{
+		client:   a.client,
+		provider: ProviderRazorpay,
+		method:   http.MethodPost,
+		endpoint: a.baseURL + "/v1/payment_links",
+		reqBody:  payload,
+		out:      &raw,
+		setAuth:  a.setAuthHeaders,
+		secrets:  []string{a.keySecret, a.basicAuthToken, a.webhookSecret},
+	})
 	if err != nil {
 		return nil, err
 	}
-	if raw.ID == "" || raw.ShortURL == "" {
-		return nil, fmt.Errorf("%w: razorpay payment link response missing id or short_url", ErrGatewayAPI)
+	if raw.ID == "" || !isValidGatewayPaymentURL(raw.ShortURL) {
+		return nil, fmt.Errorf("%w: razorpay payment link response missing valid id or https short_url", ErrGatewayAPI)
+	}
+	if raw.Amount < 0 {
+		return nil, fmt.Errorf("%w: razorpay payment link response returned negative amount", ErrGatewayAPI)
 	}
 	if raw.Currency == "" {
-		raw.Currency = currency
+		raw.Currency = req.Currency
 	}
 
 	return &CreatePaymentLinkResponse{

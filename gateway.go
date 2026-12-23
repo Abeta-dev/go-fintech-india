@@ -88,15 +88,18 @@ type GatewayCustomer struct {
 
 // CreateOrderRequest carries normalized parameters for creating a payment gateway order.
 // Amount is stored in exact integer paise via Money and must be strictly positive.
+// IdempotencyKey is optional and, when set, is forwarded as x-idempotency-key on
+// gateways supporting header-based idempotent retries (such as Cashfree).
 type CreateOrderRequest struct {
-	Amount      Money             `json:"amount"`
-	Currency    string            `json:"currency,omitempty"`
-	ReferenceID string            `json:"reference_id"`
-	Customer    GatewayCustomer   `json:"customer,omitzero"`
-	ReturnURL   string            `json:"return_url,omitempty"`
-	NotifyURL   string            `json:"notify_url,omitempty"`
-	Description string            `json:"description,omitempty"`
-	Notes       map[string]string `json:"notes,omitempty"`
+	Amount         Money             `json:"amount"`
+	Currency       string            `json:"currency,omitempty"`
+	ReferenceID    string            `json:"reference_id"`
+	Customer       GatewayCustomer   `json:"customer,omitzero"`
+	ReturnURL      string            `json:"return_url,omitempty"`
+	NotifyURL      string            `json:"notify_url,omitempty"`
+	Description    string            `json:"description,omitempty"`
+	IdempotencyKey string            `json:"idempotency_key,omitempty"`
+	Notes          map[string]string `json:"notes,omitempty"`
 }
 
 // CreateOrderResponse holds normalized fields returned after creating a gateway order.
@@ -115,6 +118,8 @@ type CreateOrderResponse struct {
 // Amount and MinPartialAmount are stored in exact integer paise via Money.
 // Amount must be strictly positive; MinPartialAmount may only be set when PartialPayment is true
 // and must be strictly less than Amount (required positive by Cashfree when PartialPayment is true).
+// IdempotencyKey is optional and, when set, is forwarded as x-idempotency-key on
+// gateways supporting header-based idempotent retries (such as Cashfree).
 type CreatePaymentLinkRequest struct {
 	Amount           Money             `json:"amount"`
 	Currency         string            `json:"currency,omitempty"`
@@ -128,6 +133,7 @@ type CreatePaymentLinkRequest struct {
 	NotifyEmail      bool              `json:"notify_email,omitempty"`
 	PartialPayment   bool              `json:"partial_payment,omitempty"`
 	MinPartialAmount Money             `json:"min_partial_amount,omitzero"`
+	IdempotencyKey   string            `json:"idempotency_key,omitempty"`
 	Notes            map[string]string `json:"notes,omitempty"`
 }
 
@@ -263,6 +269,13 @@ func resolveGatewayHTTPClient(custom *http.Client) *http.Client {
 	return &cloned
 }
 
+func redactSecretPresence(secret string) string {
+	if secret == "" {
+		return ""
+	}
+	return "[REDACTED]"
+}
+
 func normalizeOptionalWebhookSecret(raw string) (string, error) {
 	if hasControlChar(raw) {
 		return "", fmt.Errorf("%w: webhook_secret contains control characters", ErrInvalidGatewayConfig)
@@ -347,6 +360,48 @@ func validateOptionalGatewayURL(raw, field string) error {
 	return nil
 }
 
+// isValidGatewayPaymentURL validates an upstream hosted payment link URL returned by
+// a gateway, enforcing isValidUPIReferenceURL hygiene plus a strict https:// scheme
+// to fail closed on javascript:/data:/http:// redirect injection.
+func isValidGatewayPaymentURL(raw string) bool {
+	if !isValidUPIReferenceURL(raw) {
+		return false
+	}
+	return len(raw) >= len("https://") && strings.EqualFold(raw[:len("https://")], "https://")
+}
+
+func normalizeOptionalIdempotencyKey(raw string) (string, error) {
+	if hasControlChar(raw) {
+		return "", fmt.Errorf("%w: idempotency_key contains control characters", ErrInvalidGatewayRequest)
+	}
+	trimmed := strings.TrimSpace(raw)
+	if raw != "" && trimmed == "" {
+		return "", fmt.Errorf("%w: idempotency_key cannot be whitespace-only", ErrInvalidGatewayRequest)
+	}
+	return trimmed, nil
+}
+
+func normalizeGatewayCustomer(c GatewayCustomer) (GatewayCustomer, error) {
+	if hasControlChar(c.ID) || hasControlChar(c.Name) || hasControlChar(c.Email) || hasControlChar(c.Phone) {
+		return GatewayCustomer{}, fmt.Errorf("%w: customer fields contain control characters", ErrInvalidGatewayRequest)
+	}
+	return GatewayCustomer{
+		ID:    strings.TrimSpace(c.ID),
+		Name:  strings.TrimSpace(c.Name),
+		Email: strings.TrimSpace(c.Email),
+		Phone: strings.TrimSpace(c.Phone),
+	}, nil
+}
+
+func validateGatewayNotes(notes map[string]string) error {
+	for k, v := range notes {
+		if hasControlChar(k) || hasControlChar(v) {
+			return fmt.Errorf("%w: notes contain control characters", ErrInvalidGatewayRequest)
+		}
+	}
+	return nil
+}
+
 func normalizeGatewayCurrency(currency string) (string, error) {
 	c := strings.ToUpper(strings.TrimSpace(currency))
 	if c == "" {
@@ -363,54 +418,103 @@ func normalizeGatewayCurrency(currency string) (string, error) {
 	return c, nil
 }
 
-func validateOrderBaseRequest(req CreateOrderRequest) (currency string, err error) {
+func validateOrderBaseRequest(req CreateOrderRequest) (CreateOrderRequest, error) {
 	if !req.Amount.IsPositive() {
-		return "", fmt.Errorf("%w: order amount must be positive", ErrInvalidGatewayRequest)
+		return CreateOrderRequest{}, fmt.Errorf("%w: order amount must be positive", ErrInvalidGatewayRequest)
 	}
-	if strings.TrimSpace(req.ReferenceID) == "" || hasControlChar(req.ReferenceID) {
-		return "", fmt.Errorf("%w: reference_id must be non-empty without control characters", ErrInvalidGatewayRequest)
+	if hasControlChar(req.ReferenceID) {
+		return CreateOrderRequest{}, fmt.Errorf("%w: reference_id must be non-empty without control characters", ErrInvalidGatewayRequest)
+	}
+	req.ReferenceID = strings.TrimSpace(req.ReferenceID)
+	if req.ReferenceID == "" {
+		return CreateOrderRequest{}, fmt.Errorf("%w: reference_id must be non-empty without control characters", ErrInvalidGatewayRequest)
 	}
 	if hasControlChar(req.Description) {
-		return "", fmt.Errorf("%w: description contains control characters", ErrInvalidGatewayRequest)
+		return CreateOrderRequest{}, fmt.Errorf("%w: description contains control characters", ErrInvalidGatewayRequest)
 	}
+	req.Description = strings.TrimSpace(req.Description)
+	customer, err := normalizeGatewayCustomer(req.Customer)
+	if err != nil {
+		return CreateOrderRequest{}, err
+	}
+	req.Customer = customer
+	if err := validateGatewayNotes(req.Notes); err != nil {
+		return CreateOrderRequest{}, err
+	}
+	idemKey, err := normalizeOptionalIdempotencyKey(req.IdempotencyKey)
+	if err != nil {
+		return CreateOrderRequest{}, err
+	}
+	req.IdempotencyKey = idemKey
 	if err := validateOptionalGatewayURL(req.ReturnURL, "return_url"); err != nil {
-		return "", err
+		return CreateOrderRequest{}, err
 	}
 	if err := validateOptionalGatewayURL(req.NotifyURL, "notify_url"); err != nil {
-		return "", err
+		return CreateOrderRequest{}, err
 	}
-	return normalizeGatewayCurrency(req.Currency)
+	currency, err := normalizeGatewayCurrency(req.Currency)
+	if err != nil {
+		return CreateOrderRequest{}, err
+	}
+	req.Currency = currency
+	return req, nil
 }
 
-func validatePaymentLinkBaseRequest(req CreatePaymentLinkRequest) (currency string, err error) {
+func validatePaymentLinkBaseRequest(req CreatePaymentLinkRequest) (CreatePaymentLinkRequest, error) {
 	if !req.Amount.IsPositive() {
-		return "", fmt.Errorf("%w: payment link amount must be positive", ErrInvalidGatewayRequest)
+		return CreatePaymentLinkRequest{}, fmt.Errorf("%w: payment link amount must be positive", ErrInvalidGatewayRequest)
 	}
-	if strings.TrimSpace(req.ReferenceID) == "" || hasControlChar(req.ReferenceID) {
-		return "", fmt.Errorf("%w: reference_id must be non-empty without control characters", ErrInvalidGatewayRequest)
+	if hasControlChar(req.ReferenceID) {
+		return CreatePaymentLinkRequest{}, fmt.Errorf("%w: reference_id must be non-empty without control characters", ErrInvalidGatewayRequest)
 	}
-	if strings.TrimSpace(req.Description) == "" || hasControlChar(req.Description) {
-		return "", fmt.Errorf("%w: description must be non-empty without control characters", ErrInvalidGatewayRequest)
+	req.ReferenceID = strings.TrimSpace(req.ReferenceID)
+	if req.ReferenceID == "" {
+		return CreatePaymentLinkRequest{}, fmt.Errorf("%w: reference_id must be non-empty without control characters", ErrInvalidGatewayRequest)
 	}
+	if hasControlChar(req.Description) {
+		return CreatePaymentLinkRequest{}, fmt.Errorf("%w: description must be non-empty without control characters", ErrInvalidGatewayRequest)
+	}
+	req.Description = strings.TrimSpace(req.Description)
+	if req.Description == "" {
+		return CreatePaymentLinkRequest{}, fmt.Errorf("%w: description must be non-empty without control characters", ErrInvalidGatewayRequest)
+	}
+	customer, err := normalizeGatewayCustomer(req.Customer)
+	if err != nil {
+		return CreatePaymentLinkRequest{}, err
+	}
+	req.Customer = customer
+	if err := validateGatewayNotes(req.Notes); err != nil {
+		return CreatePaymentLinkRequest{}, err
+	}
+	idemKey, err := normalizeOptionalIdempotencyKey(req.IdempotencyKey)
+	if err != nil {
+		return CreatePaymentLinkRequest{}, err
+	}
+	req.IdempotencyKey = idemKey
 	if req.MinPartialAmount.IsNegative() {
-		return "", fmt.Errorf("%w: min_partial_amount cannot be negative", ErrInvalidGatewayRequest)
+		return CreatePaymentLinkRequest{}, fmt.Errorf("%w: min_partial_amount cannot be negative", ErrInvalidGatewayRequest)
 	}
 	if !req.PartialPayment && !req.MinPartialAmount.IsZero() {
-		return "", fmt.Errorf("%w: min_partial_amount requires partial_payment to be enabled", ErrInvalidGatewayRequest)
+		return CreatePaymentLinkRequest{}, fmt.Errorf("%w: min_partial_amount requires partial_payment to be enabled", ErrInvalidGatewayRequest)
 	}
 	if req.MinPartialAmount.Paise() >= req.Amount.Paise() {
-		return "", fmt.Errorf("%w: min_partial_amount must be strictly less than payment link amount", ErrInvalidGatewayRequest)
+		return CreatePaymentLinkRequest{}, fmt.Errorf("%w: min_partial_amount must be strictly less than payment link amount", ErrInvalidGatewayRequest)
 	}
 	if !req.ExpiresAt.IsZero() && (req.ExpiresAt.Unix() <= 0 || req.ExpiresAt.UTC().Year() > 9999) {
-		return "", fmt.Errorf("%w: expires_at must be a positive Unix timestamp within RFC 3339 year <= 9999", ErrInvalidGatewayRequest)
+		return CreatePaymentLinkRequest{}, fmt.Errorf("%w: expires_at must be a positive Unix timestamp within RFC 3339 year <= 9999", ErrInvalidGatewayRequest)
 	}
 	if err := validateOptionalGatewayURL(req.CallbackURL, "callback_url"); err != nil {
-		return "", err
+		return CreatePaymentLinkRequest{}, err
 	}
 	if err := validateOptionalGatewayURL(req.NotifyURL, "notify_url"); err != nil {
-		return "", err
+		return CreatePaymentLinkRequest{}, err
 	}
-	return normalizeGatewayCurrency(req.Currency)
+	currency, err := normalizeGatewayCurrency(req.Currency)
+	if err != nil {
+		return CreatePaymentLinkRequest{}, err
+	}
+	req.Currency = currency
+	return req, nil
 }
 
 // sanitizeGatewayErrorBody collapses control characters/whitespace, redacts any reflected
@@ -449,10 +553,29 @@ func sanitizeGatewayErrorBody(body []byte, secrets ...string) string {
 	return clean[:cut] + ellipsis
 }
 
-// parseFlexStringID extracts a string identifier from a JSON token that may be encoded
-// as either a JSON string (e.g. "2142312") or a JSON integer (e.g. 2142312).
+func isCanonicalJSONInteger(b []byte) bool {
+	if len(b) > 0 && b[0] == '-' {
+		b = b[1:]
+	}
+	if len(b) == 0 {
+		return false
+	}
+	if len(b) > 1 && b[0] == '0' {
+		return false
+	}
+	for _, c := range b {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// parseFlexStringID extracts a string identifier strictly from either a JSON string
+// (e.g. "2142312") or a canonical JSON integer token (e.g. 2142312). Objects, arrays,
+// floats, booleans, null, and malformed tokens return "".
 func parseFlexStringID(raw json.RawMessage) string {
-	trimmed := bytes.TrimSpace(raw)
+	trimmed := trimJSONSpace(raw)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
 		return ""
 	}
@@ -463,42 +586,50 @@ func parseFlexStringID(raw json.RawMessage) string {
 		}
 		return ""
 	}
-	return string(trimmed)
+	if isCanonicalJSONInteger(trimmed) {
+		return string(trimmed)
+	}
+	return ""
 }
 
-// doGatewayJSON marshals reqBody as JSON, sends an authenticated HTTP request using client,
-// enforces bounded response reads and 512-byte sanitized error truncation, and unmarshals
-// successful 2xx JSON payloads into out.
-func doGatewayJSON(
-	ctx context.Context,
-	client *http.Client,
-	provider PaymentGatewayProvider,
-	method string,
-	endpoint string,
-	reqBody any,
-	out any,
-	setAuth func(*http.Request),
-	secrets ...string,
-) error {
+// gatewayJSONRequest groups the parameters for doGatewayJSON into a cohesive named
+// structure, preventing positional argument swaps across gateway adapters.
+type gatewayJSONRequest struct {
+	client   *http.Client
+	provider PaymentGatewayProvider
+	method   string
+	endpoint string
+	reqBody  any
+	out      any
+	setAuth  func(*http.Request)
+	secrets  []string
+}
+
+// doGatewayJSON marshals call.reqBody as JSON, sends an authenticated HTTP request using
+// call.client, enforces bounded response reads and 512-byte sanitized error truncation,
+// and unmarshals successful 2xx JSON payloads into call.out.
+func doGatewayJSON(ctx context.Context, call gatewayJSONRequest) error {
 	if ctx == nil {
 		return fmt.Errorf("%w: context must not be nil", ErrInvalidGatewayRequest)
 	}
-	payload, err := json.Marshal(reqBody)
+	payload, err := json.Marshal(call.reqBody)
 	if err != nil {
-		return fmt.Errorf("%w: failed to encode %s request: %w", ErrInvalidGatewayRequest, provider, err)
+		return fmt.Errorf("%w: failed to encode %s request: %w", ErrInvalidGatewayRequest, call.provider, err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, method, endpoint, bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, call.method, call.endpoint, bytes.NewReader(payload))
 	if err != nil {
-		return fmt.Errorf("%w: failed to construct %s HTTP request: %w", ErrGatewayAPI, provider, err)
+		return fmt.Errorf("%w: failed to construct %s HTTP request: %w", ErrGatewayAPI, call.provider, err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
-	setAuth(req)
+	if call.setAuth != nil {
+		call.setAuth(req)
+	}
 
-	resp, err := client.Do(req)
+	resp, err := call.client.Do(req)
 	if err != nil {
-		return fmt.Errorf("%w: %s HTTP request failed: %w", ErrGatewayAPI, provider, err)
+		return fmt.Errorf("%w: %s HTTP request failed: %w", ErrGatewayAPI, call.provider, err)
 	}
 	defer func() {
 		_ = resp.Body.Close()
@@ -506,23 +637,23 @@ func doGatewayJSON(
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, defaultGatewayMaxResponseBytes+1))
 	if err != nil {
-		return fmt.Errorf("%w: failed to read %s response body: %w", ErrGatewayAPI, provider, err)
+		return fmt.Errorf("%w: failed to read %s response body: %w", ErrGatewayAPI, call.provider, err)
 	}
 
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		return &GatewayAPIError{
-			Provider:   provider,
+			Provider:   call.provider,
 			StatusCode: resp.StatusCode,
-			Message:    sanitizeGatewayErrorBody(body, secrets...),
+			Message:    sanitizeGatewayErrorBody(body, call.secrets...),
 		}
 	}
 
 	if len(body) > defaultGatewayMaxResponseBytes {
-		return fmt.Errorf("%w: %s response exceeds %d-byte limit", ErrGatewayAPI, provider, defaultGatewayMaxResponseBytes)
+		return fmt.Errorf("%w: %s response exceeds %d-byte limit", ErrGatewayAPI, call.provider, defaultGatewayMaxResponseBytes)
 	}
 
-	if err := json.Unmarshal(body, out); err != nil {
-		return fmt.Errorf("%w: failed to decode %s response JSON: %w", ErrGatewayAPI, provider, err)
+	if err := json.Unmarshal(body, call.out); err != nil {
+		return fmt.Errorf("%w: failed to decode %s response JSON: %w", ErrGatewayAPI, call.provider, err)
 	}
 	return nil
 }

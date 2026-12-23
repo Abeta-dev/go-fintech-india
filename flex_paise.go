@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"math"
 	"strconv"
-	"strings"
 )
 
 // ErrInvalidFlexPaise indicates that a JSON token cannot be parsed as an exact
@@ -72,27 +71,68 @@ func (f FlexPaise) MarshalJSON() ([]byte, error) {
 	return res, nil
 }
 
-// UnmarshalJSON implements json.Unmarshaler, parsing either an unquoted JSON decimal
-// rupee number or a quoted JSON decimal rupee string into exact signed int64 paise
-// with zero float64 intermediate arithmetic.
+// isJSONSpace reports whether c is one of the four RFC 8259 §2 insignificant
+// JSON whitespace characters (space, tab, LF, CR).
+func isJSONSpace(c byte) bool {
+	return c == ' ' || c == '\t' || c == '\n' || c == '\r'
+}
+
+// trimJSONSpace trims strictly RFC 8259 §2 JSON whitespace from both ends of b,
+// leaving non-JSON Unicode whitespace (such as U+00A0) intact so callers fail closed.
+func trimJSONSpace(b []byte) []byte {
+	start := 0
+	for start < len(b) && isJSONSpace(b[start]) {
+		start++
+	}
+	end := len(b)
+	for end > start && isJSONSpace(b[end-1]) {
+		end--
+	}
+	return b[start:end]
+}
+
+// UnmarshalJSON implements json.Unmarshaler, parsing either an unquoted RFC 8259 JSON
+// decimal rupee number or a quoted JSON decimal rupee string into exact signed int64 paise
+// with zero float64 intermediate arithmetic and 0 heap allocations on both numeric and
+// unescaped quoted string hot paths.
 func (f *FlexPaise) UnmarshalJSON(data []byte) error {
-	trimmed := bytes.TrimSpace(data)
+	trimmed := trimJSONSpace(data)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
 		return fmt.Errorf("%w: empty or null token", ErrInvalidFlexPaise)
 	}
 
-	var token string
+	var (
+		paise int64
+		err   error
+	)
 	if trimmed[0] == '"' {
-		var s string
-		if err := json.Unmarshal(trimmed, &s); err != nil {
-			return fmt.Errorf("%w: malformed JSON string: %w", ErrInvalidFlexPaise, err)
+		if len(trimmed) < 2 || trimmed[len(trimmed)-1] != '"' {
+			return fmt.Errorf("%w: malformed JSON string", ErrInvalidFlexPaise)
 		}
-		token = strings.TrimSpace(s)
+		inner := trimmed[1 : len(trimmed)-1]
+		hasEscape := false
+		for i := 0; i < len(inner); i++ {
+			c := inner[i]
+			if c == '\\' {
+				hasEscape = true
+				break
+			}
+			if c == '"' || c < 0x20 {
+				return fmt.Errorf("%w: malformed JSON string", ErrInvalidFlexPaise)
+			}
+		}
+		if hasEscape {
+			var s string
+			if err := json.Unmarshal(trimmed, &s); err != nil {
+				return fmt.Errorf("%w: malformed JSON string: %w", ErrInvalidFlexPaise, err)
+			}
+			paise, err = parseExactDecimalRupeesBytes(trimJSONSpace([]byte(s)), true)
+		} else {
+			paise, err = parseExactDecimalRupeesBytes(trimJSONSpace(inner), true)
+		}
 	} else {
-		token = string(trimmed)
+		paise, err = parseExactDecimalRupeesBytes(trimmed, false)
 	}
-
-	paise, err := parseExactDecimalRupees(token)
 	if err != nil {
 		return err
 	}
@@ -116,21 +156,42 @@ func appendDecimalRupees(dst []byte, paise int64) []byte {
 	return dst
 }
 
-// parseExactDecimalRupees converts a strict canonical decimal rupee string
-// matching ^-?[0-9]+(\.[0-9]{1,2})?$ into exact signed int64 paise without
-// float64 intermediate arithmetic or signed integer overflow.
-func parseExactDecimalRupees(s string) (int64, error) {
-	if s == "" {
+func parseFractionalPaiseBytes(frac []byte) (int64, error) {
+	if len(frac) == 0 || len(frac) > 2 {
+		return 0, fmt.Errorf("%w: fractional part must contain 1 or 2 digits", ErrInvalidFlexPaise)
+	}
+	for i := 0; i < len(frac); i++ {
+		if frac[i] < '0' || frac[i] > '9' {
+			return 0, fmt.Errorf("%w: invalid fractional character %q", ErrInvalidFlexPaise, frac[i])
+		}
+	}
+	if len(frac) == 1 {
+		return int64(frac[0]-'0') * 10, nil
+	}
+	return int64(frac[0]-'0')*10 + int64(frac[1]-'0'), nil
+}
+
+// parseExactDecimalRupeesBytes converts a strict canonical decimal rupee byte slice
+// matching ^-?[0-9]+(\.[0-9]{1,2})?$ into exact signed int64 paise without float64
+// intermediate arithmetic, signed integer overflow, or heap allocations. When
+// allowLeadingZeros is false (unquoted JSON numbers), RFC 8259 §6 leading zeros
+// (e.g. 00, 01, 00500.05, -01) are rejected fail-closed.
+func parseExactDecimalRupeesBytes(b []byte, allowLeadingZeros bool) (int64, error) {
+	if len(b) == 0 {
 		return 0, fmt.Errorf("%w: empty rupee value", ErrInvalidFlexPaise)
 	}
 
 	neg := false
-	if s[0] == '-' {
+	if b[0] == '-' {
 		neg = true
-		s = s[1:]
-		if s == "" {
+		b = b[1:]
+		if len(b) == 0 {
 			return 0, fmt.Errorf("%w: missing digits after sign", ErrInvalidFlexPaise)
 		}
+	}
+
+	if !allowLeadingZeros && len(b) > 1 && b[0] == '0' && b[1] != '.' {
+		return 0, fmt.Errorf("%w: leading zeros are not permitted in JSON numbers", ErrInvalidFlexPaise)
 	}
 
 	const (
@@ -145,8 +206,8 @@ func parseExactDecimalRupees(s string) (int64, error) {
 	intDigits := 0
 	dotIdx := -1
 
-	for i := 0; i < len(s); i++ {
-		c := s[i]
+	for i := 0; i < len(b); i++ {
+		c := b[i]
 		if c == '.' {
 			dotIdx = i
 			break
@@ -168,19 +229,10 @@ func parseExactDecimalRupees(s string) (int64, error) {
 
 	var paise int64
 	if dotIdx >= 0 {
-		frac := s[dotIdx+1:]
-		if frac == "" || len(frac) > 2 {
-			return 0, fmt.Errorf("%w: fractional part must contain 1 or 2 digits", ErrInvalidFlexPaise)
-		}
-		for i := 0; i < len(frac); i++ {
-			if frac[i] < '0' || frac[i] > '9' {
-				return 0, fmt.Errorf("%w: invalid fractional character %q", ErrInvalidFlexPaise, frac[i])
-			}
-		}
-		if len(frac) == 1 {
-			paise = int64(frac[0]-'0') * 10
-		} else {
-			paise = int64(frac[0]-'0')*10 + int64(frac[1]-'0')
+		var err error
+		paise, err = parseFractionalPaiseBytes(b[dotIdx+1:])
+		if err != nil {
+			return 0, err
 		}
 	}
 
