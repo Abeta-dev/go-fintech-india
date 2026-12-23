@@ -59,27 +59,51 @@ func VerifyCashfreeWebhook(payload []byte, signature, timestamp, secret string, 
 	return ValidateCashfreeWebhook(payload, signature, timestamp, secret, tolerance) == nil
 }
 
-// ValidateCashfreeWebhook cryptographically validates a Cashfree webhook payload with replay defense.
+// ValidateCashfreeWebhook cryptographically validates a Cashfree webhook payload with replay defense
+// evaluated against time.Now().
 // Returns nil if valid, ErrMalformedWebhook on empty parameters, non-positive tolerance, or bad
 // timestamp format, ErrExpiredWebhook if timestamp drifts beyond tolerance, or ErrInvalidSignature
 // on signature mismatch.
 func ValidateCashfreeWebhook(payload []byte, signature, timestamp, secret string, tolerance time.Duration) error {
-	if len(payload) == 0 || signature == "" || timestamp == "" || secret == "" || tolerance <= 0 {
+	return ValidateCashfreeWebhookAt(payload, signature, timestamp, secret, tolerance, time.Now())
+}
+
+// VerifyCashfreeWebhookAt verifies an incoming Cashfree webhook payload evaluated against an explicit
+// reference time now for deterministic testing and replay-window verification.
+// Returns false if now is zero, tolerance is non-positive, inputs are malformed, the timestamp drifts
+// beyond tolerance, or the HMAC-SHA256 signature does not match.
+func VerifyCashfreeWebhookAt(payload []byte, signature, timestamp, secret string, tolerance time.Duration, now time.Time) bool {
+	return ValidateCashfreeWebhookAt(payload, signature, timestamp, secret, tolerance, now) == nil
+}
+
+// parseCashfreeTimestamp parses a Cashfree Unix timestamp expressed in either
+// seconds or milliseconds (> 100_000_000_000).
+func parseCashfreeTimestamp(timestamp string) (time.Time, error) {
+	tsSec, err := strconv.ParseInt(timestamp, 10, 64)
+	if err != nil {
+		return time.Time{}, ErrMalformedWebhook
+	}
+	if tsSec > 100_000_000_000 {
+		return time.UnixMilli(tsSec), nil
+	}
+	return time.Unix(tsSec, 0), nil
+}
+
+// ValidateCashfreeWebhookAt cryptographically validates a Cashfree webhook payload with replay defense
+// evaluated against an explicit reference time now.
+// Returns nil if valid, ErrMalformedWebhook on empty parameters, non-positive tolerance, zero now,
+// or bad timestamp format, ErrExpiredWebhook if timestamp drifts strictly beyond tolerance from now
+// (exact ±tolerance boundaries are accepted), or ErrInvalidSignature on signature mismatch.
+func ValidateCashfreeWebhookAt(payload []byte, signature, timestamp, secret string, tolerance time.Duration, now time.Time) error {
+	if len(payload) == 0 || signature == "" || timestamp == "" || secret == "" || tolerance <= 0 || now.IsZero() {
 		return ErrMalformedWebhook
 	}
 
-	tsSec, err := strconv.ParseInt(timestamp, 10, 64)
+	t, err := parseCashfreeTimestamp(timestamp)
 	if err != nil {
-		return ErrMalformedWebhook
+		return err
 	}
-	var t time.Time
-	if tsSec > 100_000_000_000 {
-		t = time.UnixMilli(tsSec)
-	} else {
-		t = time.Unix(tsSec, 0)
-	}
-	now := time.Now()
-	if now.Sub(t) > tolerance || t.Sub(now) > tolerance {
+	if t.Before(now.Add(-tolerance)) || t.After(now.Add(tolerance)) {
 		return ErrExpiredWebhook
 	}
 

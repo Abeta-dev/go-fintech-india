@@ -1,9 +1,9 @@
 ---
 name: go-fintech-india-payments-upi
-description: NPCI UPI VPA validation, PSP handle lookup, upi://pay deep-link URI generation/parsing, and constant-time Razorpay, Cashfree, and PhonePe webhook verification using github.com/abeta-dev/go-fintech-india (v0.15.0).
+description: NPCI UPI VPA validation, PSP handle lookup, upi://pay deep-link URI generation/parsing, constant-time Razorpay/Cashfree (including injectable-clock ValidateCashfreeWebhookAt)/PhonePe webhook verification, and opt-in pure-stdlib Razorpay & Cashfree gateway adapters using github.com/abeta-dev/go-fintech-india (v0.16.0).
 ---
 
-# `go-fintech-india-payments-upi` Subskill (`v0.15.0`)
+# `go-fintech-india-payments-upi` Subskill (`v0.16.0`)
 
 Import: `fintech "github.com/abeta-dev/go-fintech-india"`
 
@@ -63,6 +63,16 @@ err := fintech.ValidateCashfreeWebhook(
 	webhookSecret,
 	5*time.Minute, // replay tolerance window (must be > 0; <= 0 fails closed with ErrMalformedWebhook)
 )
+
+// Injectable-clock variant for deterministic replay-window testing (zero now fails closed with ErrMalformedWebhook):
+err = fintech.ValidateCashfreeWebhookAt(
+	rawBody,
+	r.Header.Get("x-webhook-signature"),
+	r.Header.Get("x-webhook-timestamp"),
+	webhookSecret,
+	5*time.Minute,
+	clock.Now(),
+)
 ```
 
 ### PhonePe (`X-VERIFY` `SHA256(responseBase64 + saltKey) + "###" + saltIndex`)
@@ -73,4 +83,34 @@ err := fintech.ValidatePhonePeWebhook(
 	saltKey,
 	saltIndex,
 )
+```
+
+## 4. Opt-In Pure-Stdlib Payment Gateway Adapters & Registry (`gateway.go`, `gateway_razorpay.go`, `gateway_cashfree.go`)
+
+Use `RazorpayAdapter` and `CashfreeAdapter` (zero external dependencies, fail-closed config validation, SSRF-safe non-redirecting default `*http.Client` with 15s timeout, bounded 1 MiB response reads, 512-byte secret-redacted `GatewayAPIError`, `FlexPaise` exact-paise decoding) via `GatewayRegistry`:
+
+```go
+reg := fintech.NewGatewayRegistry()
+
+rzp, err := fintech.NewRazorpayAdapter(fintech.RazorpayConfig{
+	KeyID:         os.Getenv("RAZORPAY_KEY_ID"),
+	KeySecret:     os.Getenv("RAZORPAY_KEY_SECRET"),
+	WebhookSecret: os.Getenv("RAZORPAY_WEBHOOK_SECRET"),
+})
+cf, err := fintech.NewCashfreeAdapter(fintech.CashfreeConfig{
+	ClientID:      os.Getenv("CASHFREE_CLIENT_ID"),
+	ClientSecret:  os.Getenv("CASHFREE_CLIENT_SECRET"),
+	WebhookSecret: os.Getenv("CASHFREE_WEBHOOK_SECRET"),
+	BaseURL:       fintech.CashfreeSandboxBaseURL, // defaults to DefaultCashfreeBaseURL
+})
+_ = reg.Register(rzp)
+_ = reg.Register(cf)
+
+adapter, _ := reg.Get(fintech.ProviderCashfree)
+order, err := adapter.CreateOrder(ctx, fintech.CreateOrderRequest{
+	Amount:      fintech.NewMoney(49995), // ₹499.95 in exact integer paise
+	ReferenceID: "ord_2026_001",
+	Customer:    fintech.GatewayCustomer{ID: "cust_01", Phone: "9876543210"},
+})
+event, err := adapter.VerifyWebhook(rawBody, r.Header)
 ```

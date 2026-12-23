@@ -1,17 +1,17 @@
-# CodeGraph & Exported Symbol Index — `go-fintech-india` (v0.15.0)
+# CodeGraph & Exported Symbol Index — `go-fintech-india` (v0.16.0)
 
 > **Step 5 of the Mandatory Grounding Order** (`AGENTS.md` -> `docs/ARCHITECTURE.md` -> `docs/FLOWS.md` -> `skills/*/SKILL.md` -> **`docs/CODEGRAPH.md`** -> targeted source reads only for verification).
 
-This deterministic AST index maps every production package, internal/external dependency edge, and exported symbol with exact `file:line` coordinates for `github.com/abeta-dev/go-fintech-india` (`v0.15.0`, Go `1.26.0`). Use it to jump directly to verified targets instead of scanning entire source trees.
+This deterministic AST index maps every production package, internal/external dependency edge, and exported symbol with exact `file:line` coordinates for `github.com/abeta-dev/go-fintech-india` (`v0.16.0`, Go `1.26.0`). Use it to jump directly to verified targets instead of scanning entire source trees.
 
 ## 1. Graph Summary
 
 | Metric | Measured Value |
 | :--- | :--- |
-| **Module** | `github.com/abeta-dev/go-fintech-india` (`v0.15.0`) |
+| **Module** | `github.com/abeta-dev/go-fintech-india` (`v0.16.0`) |
 | **Indexed Go Packages** | `1` (`1` Depth-0 internal leaf packages) |
-| **Domain Source Files** | `27` |
-| **Exported AST Symbols** | `406` (types, interfaces, structs, functions, methods, consts, vars) |
+| **Domain Source Files** | `31` |
+| **Exported AST Symbols** | `463` (types, interfaces, structs, functions, methods, consts, vars) |
 | **Distinct External Packages Imported** | `0` |
 | **Local Semantic Graph (Optional)** | `graphify-out/GRAPH_REPORT.md` & `graphify-out/graph.json` (gitignored local cache) |
 
@@ -21,7 +21,7 @@ Zero third-party imports across the root package (`100%` Go standard library; ve
 
 | Package | DAG Depth | Internal Imports | External Imports | Stdlib Imports | Exported Symbols |
 | :--- | :---: | :--- | :--- | :---: | :---: |
-| `.` | 0 | _none_ | _stdlib only_ | 26 | 406 |
+| `.` | 0 | _none_ | _stdlib only_ | 28 | 463 |
 
 ## 3. Exported Symbol Coordinates (`file:line`)
 
@@ -128,6 +128,20 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `IsCashDonationOver80GCap` | func | `donation80g.go:121` |
 | `EvaluateDonation80G` | func | `donation80g.go:141` |
 
+### `flex_paise.go` (9 symbols)
+
+| Symbol | Kind | Coordinate |
+| :--- | :--- | :--- |
+| `ErrInvalidFlexPaise` | var | `flex_paise.go:17` |
+| `FlexPaise` | type | `flex_paise.go:34` |
+| `NewFlexPaise` | func | `flex_paise.go:37` |
+| `FlexPaise.Money` | method | `flex_paise.go:42` |
+| `FlexPaise.Int64` | method | `flex_paise.go:47` |
+| `FlexPaise.Paise` | method | `flex_paise.go:52` |
+| `FlexPaise.String` | method | `flex_paise.go:57` |
+| `FlexPaise.MarshalJSON` | method | `flex_paise.go:65` |
+| `*FlexPaise.UnmarshalJSON` | method | `flex_paise.go:78` |
+
 ### `fy.go` (16 symbols)
 
 | Symbol | Kind | Coordinate |
@@ -148,6 +162,67 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `ParseFY` | func | `fy.go:131` |
 | `AdvanceTaxInstallment` | struct | `fy.go:199` |
 | `AdvanceTaxDueDates` | func | `fy.go:211` |
+
+### `gateway.go` (25 symbols)
+
+| Symbol | Kind | Coordinate |
+| :--- | :--- | :--- |
+| `PaymentGatewayProvider` | type | `gateway.go:24` |
+| `ProviderRazorpay` | const | `gateway.go:28` |
+| `ProviderCashfree` | const | `gateway.go:30` |
+| `ErrInvalidGatewayConfig` | var | `gateway.go:39` |
+| `ErrInvalidGatewayRequest` | var | `gateway.go:41` |
+| `ErrGatewayProviderNotFound` | var | `gateway.go:43` |
+| `ErrGatewayAPI` | var | `gateway.go:45` |
+| `ErrGatewayRedirectBlocked` | var | `gateway.go:47` |
+| `GatewayAPIError` | struct | `gateway.go:52` |
+| `*GatewayAPIError.Error` | method | `gateway.go:59` |
+| `*GatewayAPIError.Unwrap` | method | `gateway.go:67` |
+| `GatewayCapabilities` | struct | `gateway.go:72` |
+| `GatewayCustomer` | struct | `gateway.go:81` |
+| `CreateOrderRequest` | struct | `gateway.go:90` |
+| `CreateOrderResponse` | struct | `gateway.go:102` |
+| `CreatePaymentLinkRequest` | struct | `gateway.go:115` |
+| `CreatePaymentLinkResponse` | struct | `gateway.go:131` |
+| `GatewayWebhookEvent` | struct | `gateway.go:142` |
+| `PaymentGatewayAdapter` | interface | `gateway.go:158` |
+| `GatewayRegistry` | struct | `gateway.go:168` |
+| `NewGatewayRegistry` | func | `gateway.go:174` |
+| `*GatewayRegistry.Register` | method | `gateway.go:182` |
+| `*GatewayRegistry.Get` | method | `gateway.go:201` |
+| `*GatewayRegistry.Unregister` | method | `gateway.go:212` |
+| `*GatewayRegistry.Providers` | method | `gateway.go:223` |
+
+### `gateway_cashfree.go` (12 symbols)
+
+| Symbol | Kind | Coordinate |
+| :--- | :--- | :--- |
+| `DefaultCashfreeBaseURL` | const | `gateway_cashfree.go:16` |
+| `CashfreeSandboxBaseURL` | const | `gateway_cashfree.go:18` |
+| `DefaultCashfreeAPIVersion` | const | `gateway_cashfree.go:20` |
+| `DefaultCashfreeWebhookTolerance` | const | `gateway_cashfree.go:22` |
+| `CashfreeConfig` | struct | `gateway_cashfree.go:26` |
+| `CashfreeAdapter` | struct | `gateway_cashfree.go:40` |
+| `NewCashfreeAdapter` | func | `gateway_cashfree.go:59` |
+| `*CashfreeAdapter.Provider` | method | `gateway_cashfree.go:108` |
+| `*CashfreeAdapter.Capabilities` | method | `gateway_cashfree.go:113` |
+| `*CashfreeAdapter.CreateOrder` | method | `gateway_cashfree.go:164` |
+| `*CashfreeAdapter.CreatePaymentLink` | method | `gateway_cashfree.go:263` |
+| `*CashfreeAdapter.VerifyWebhook` | method | `gateway_cashfree.go:360` |
+
+### `gateway_razorpay.go` (9 symbols)
+
+| Symbol | Kind | Coordinate |
+| :--- | :--- | :--- |
+| `DefaultRazorpayBaseURL` | const | `gateway_razorpay.go:16` |
+| `RazorpayConfig` | struct | `gateway_razorpay.go:19` |
+| `RazorpayAdapter` | struct | `gateway_razorpay.go:29` |
+| `NewRazorpayAdapter` | func | `gateway_razorpay.go:44` |
+| `*RazorpayAdapter.Provider` | method | `gateway_razorpay.go:75` |
+| `*RazorpayAdapter.Capabilities` | method | `gateway_razorpay.go:80` |
+| `*RazorpayAdapter.CreateOrder` | method | `gateway_razorpay.go:106` |
+| `*RazorpayAdapter.CreatePaymentLink` | method | `gateway_razorpay.go:191` |
+| `*RazorpayAdapter.VerifyWebhook` | method | `gateway_razorpay.go:299` |
 
 ### `gratuity.go` (4 symbols)
 
@@ -547,7 +622,7 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `GenerateUPIURI` | func | `upi.go:259` |
 | `ParseUPIURI` | func | `upi.go:315` |
 
-### `webhook.go` (9 symbols)
+### `webhook.go` (11 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
@@ -557,9 +632,11 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `VerifyRazorpayWebhook` | func | `webhook.go:30` |
 | `ValidateRazorpayWebhook` | func | `webhook.go:36` |
 | `VerifyCashfreeWebhook` | func | `webhook.go:58` |
-| `ValidateCashfreeWebhook` | func | `webhook.go:66` |
-| `VerifyPhonePeWebhook` | func | `webhook.go:108` |
-| `ValidatePhonePeWebhook` | func | `webhook.go:115` |
+| `ValidateCashfreeWebhook` | func | `webhook.go:67` |
+| `VerifyCashfreeWebhookAt` | func | `webhook.go:75` |
+| `ValidateCashfreeWebhookAt` | func | `webhook.go:97` |
+| `VerifyPhonePeWebhook` | func | `webhook.go:132` |
+| `ValidatePhonePeWebhook` | func | `webhook.go:139` |
 
 ### `words.go` (2 symbols)
 

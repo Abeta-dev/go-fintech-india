@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"time"
@@ -726,4 +728,55 @@ func ExampleTDSPaymentCodeIST() {
 
 	// Output:
 	// ITA_2025: 393(1)-1020 (1020)
+}
+
+func ExampleValidateCashfreeWebhookAt() {
+	secret := "cf_webhook_secret"
+	payload := []byte(`{"type":"PAYMENT_SUCCESS_WEBHOOK","data":{"order":{"order_amount":"499.95"}}}`)
+	now := time.Date(2026, time.May, 15, 12, 0, 0, 0, time.UTC)
+	ts := strconv.FormatInt(now.Unix(), 10)
+
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(ts))
+	mac.Write(payload)
+	sig := base64.StdEncoding.EncodeToString(mac.Sum(nil))
+
+	fmt.Printf("At exact boundary: %v\n", fintechin.ValidateCashfreeWebhookAt(payload, sig, ts, secret, 5*time.Minute, now.Add(5*time.Minute)) == nil)
+	fmt.Printf("Past +1ns expired: %v\n", fintechin.VerifyCashfreeWebhookAt(payload, sig, ts, secret, 5*time.Minute, now.Add(5*time.Minute+time.Nanosecond)))
+
+	// Output:
+	// At exact boundary: true
+	// Past +1ns expired: false
+}
+
+func ExampleFlexPaise() {
+	type cfOrder struct {
+		AmountNum fintechin.FlexPaise `json:"amount_num"`
+		AmountStr fintechin.FlexPaise `json:"amount_str"`
+	}
+	var o cfOrder
+	_ = json.Unmarshal([]byte(`{"amount_num":499.95,"amount_str":"500"}`), &o)
+	fmt.Printf("Num=%d paise (%s), Str=%d paise (%s)\n", o.AmountNum.Paise(), o.AmountNum.Money(), o.AmountStr.Paise(), o.AmountStr.Money())
+
+	// Output:
+	// Num=49995 paise (499.95), Str=50000 paise (500.00)
+}
+
+func ExampleNewGatewayRegistry() {
+	reg := fintechin.NewGatewayRegistry()
+	rzp, _ := fintechin.NewRazorpayAdapter(fintechin.RazorpayConfig{
+		KeyID:     "rzp_test_key",
+		KeySecret: "rzp_test_secret",
+	})
+	cf, _ := fintechin.NewCashfreeAdapter(fintechin.CashfreeConfig{
+		ClientID:     "cf_test_client",
+		ClientSecret: "cf_test_secret",
+	})
+	_ = reg.Register(rzp)
+	_ = reg.Register(cf)
+
+	fmt.Println(reg.Providers())
+
+	// Output:
+	// [cashfree razorpay]
 }

@@ -389,6 +389,216 @@ func TestCashfreeWebhook(t *testing.T) {
 	}
 }
 
+func TestCashfreeWebhookAt(t *testing.T) {
+	secret := "cf_clock_secret_42"
+	payload := []byte(`{"type":"PAYMENT_SUCCESS_WEBHOOK","data":{"order":{"order_id":"ord_42","order_amount":"499.95"}}}`)
+	baseTime := time.Date(2026, time.May, 15, 12, 0, 0, 0, time.UTC)
+	tsSec := strconv.FormatInt(baseTime.Unix(), 10)
+	tsMilli := strconv.FormatInt(baseTime.UnixMilli(), 10)
+	tolerance := 5 * time.Minute
+
+	sign := func(ts string, body []byte, key string) (b64, hexLower, hexUpper string) {
+		mac := hmac.New(sha256.New, []byte(key))
+		mac.Write([]byte(ts))
+		mac.Write(body)
+		sum := mac.Sum(nil)
+		hexLower = hex.EncodeToString(sum)
+		return base64.StdEncoding.EncodeToString(sum), hexLower, strings.ToUpper(hexLower)
+	}
+
+	b64Sec, hexSecLower, hexSecUpper := sign(tsSec, payload, secret)
+	b64Milli, _, _ := sign(tsMilli, payload, secret)
+
+	tests := []struct {
+		name      string
+		payload   []byte
+		signature string
+		timestamp string
+		secret    string
+		tolerance time.Duration
+		now       time.Time
+		wantValid bool
+		wantErr   error
+	}{
+		{
+			name:      "Exact timestamp match (base64)",
+			payload:   payload,
+			signature: b64Sec,
+			timestamp: tsSec,
+			secret:    secret,
+			tolerance: tolerance,
+			now:       baseTime,
+			wantValid: true,
+		},
+		{
+			name:      "Exact timestamp match (lowercase hex)",
+			payload:   payload,
+			signature: hexSecLower,
+			timestamp: tsSec,
+			secret:    secret,
+			tolerance: tolerance,
+			now:       baseTime,
+			wantValid: true,
+		},
+		{
+			name:      "Exact timestamp match (uppercase hex)",
+			payload:   payload,
+			signature: hexSecUpper,
+			timestamp: tsSec,
+			secret:    secret,
+			tolerance: tolerance,
+			now:       baseTime,
+			wantValid: true,
+		},
+		{
+			name:      "Exact past tolerance boundary (accepted)",
+			payload:   payload,
+			signature: b64Sec,
+			timestamp: tsSec,
+			secret:    secret,
+			tolerance: tolerance,
+			now:       baseTime.Add(tolerance),
+			wantValid: true,
+		},
+		{
+			name:      "Past tolerance exceeded by +1ns (expired)",
+			payload:   payload,
+			signature: b64Sec,
+			timestamp: tsSec,
+			secret:    secret,
+			tolerance: tolerance,
+			now:       baseTime.Add(tolerance + time.Nanosecond),
+			wantValid: false,
+			wantErr:   ErrExpiredWebhook,
+		},
+		{
+			name:      "Exact future tolerance boundary (accepted)",
+			payload:   payload,
+			signature: b64Sec,
+			timestamp: tsSec,
+			secret:    secret,
+			tolerance: tolerance,
+			now:       baseTime.Add(-tolerance),
+			wantValid: true,
+		},
+		{
+			name:      "Future drift within tolerance by -1ns (accepted)",
+			payload:   payload,
+			signature: b64Sec,
+			timestamp: tsSec,
+			secret:    secret,
+			tolerance: tolerance,
+			now:       baseTime.Add(-tolerance + time.Nanosecond),
+			wantValid: true,
+		},
+		{
+			name:      "Future drift exceeds tolerance by +1ns (expired)",
+			payload:   payload,
+			signature: b64Sec,
+			timestamp: tsSec,
+			secret:    secret,
+			tolerance: tolerance,
+			now:       baseTime.Add(-tolerance - time.Nanosecond),
+			wantValid: false,
+			wantErr:   ErrExpiredWebhook,
+		},
+		{
+			name:      "Millisecond timestamp exact past boundary (accepted)",
+			payload:   payload,
+			signature: b64Milli,
+			timestamp: tsMilli,
+			secret:    secret,
+			tolerance: tolerance,
+			now:       baseTime.Add(tolerance),
+			wantValid: true,
+		},
+		{
+			name:      "Millisecond timestamp +1ns past boundary (expired)",
+			payload:   payload,
+			signature: b64Milli,
+			timestamp: tsMilli,
+			secret:    secret,
+			tolerance: tolerance,
+			now:       baseTime.Add(tolerance + time.Nanosecond),
+			wantValid: false,
+			wantErr:   ErrExpiredWebhook,
+		},
+		{
+			name:      "Zero reference clock fails closed with ErrMalformedWebhook",
+			payload:   payload,
+			signature: b64Sec,
+			timestamp: tsSec,
+			secret:    secret,
+			tolerance: tolerance,
+			now:       time.Time{},
+			wantValid: false,
+			wantErr:   ErrMalformedWebhook,
+		},
+		{
+			name:      "Non-positive tolerance fails closed",
+			payload:   payload,
+			signature: b64Sec,
+			timestamp: tsSec,
+			secret:    secret,
+			tolerance: 0,
+			now:       baseTime,
+			wantValid: false,
+			wantErr:   ErrMalformedWebhook,
+		},
+		{
+			name:      "Malformed non-numeric timestamp",
+			payload:   payload,
+			signature: b64Sec,
+			timestamp: "abc123",
+			secret:    secret,
+			tolerance: tolerance,
+			now:       baseTime,
+			wantValid: false,
+			wantErr:   ErrMalformedWebhook,
+		},
+		{
+			name:      "Invalid signature within clock window",
+			payload:   payload,
+			signature: "deadbeef",
+			timestamp: tsSec,
+			secret:    secret,
+			tolerance: tolerance,
+			now:       baseTime,
+			wantValid: false,
+			wantErr:   ErrInvalidSignature,
+		},
+		{
+			name:      "Empty payload fails closed",
+			payload:   nil,
+			signature: b64Sec,
+			timestamp: tsSec,
+			secret:    secret,
+			tolerance: tolerance,
+			now:       baseTime,
+			wantValid: false,
+			wantErr:   ErrMalformedWebhook,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gotValid := VerifyCashfreeWebhookAt(tt.payload, tt.signature, tt.timestamp, tt.secret, tt.tolerance, tt.now)
+			if gotValid != tt.wantValid {
+				t.Errorf("VerifyCashfreeWebhookAt() = %v, want %v", gotValid, tt.wantValid)
+			}
+
+			err := ValidateCashfreeWebhookAt(tt.payload, tt.signature, tt.timestamp, tt.secret, tt.tolerance, tt.now)
+			if tt.wantErr != nil {
+				if !errors.Is(err, tt.wantErr) {
+					t.Errorf("ValidateCashfreeWebhookAt() error = %v, wantErr %v", err, tt.wantErr)
+				}
+			} else if err != nil {
+				t.Errorf("ValidateCashfreeWebhookAt() unexpected error = %v", err)
+			}
+		})
+	}
+}
+
 func TestPhonePeWebhook(t *testing.T) {
 	saltKey := "phonepe_salt_abcdef12345"
 	saltIndex := 1
@@ -566,6 +776,23 @@ func BenchmarkVerifyCashfreeWebhook(b *testing.B) {
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
 		_ = VerifyCashfreeWebhook(payload, sig, ts, secret, 5*time.Minute)
+	}
+}
+
+func BenchmarkVerifyCashfreeWebhookAt(b *testing.B) {
+	secret := "cf_benchmark_secret"
+	payload := []byte(`{"data":{"order":{"order_id":"order_9988","amount":25000}}}`)
+	now := time.Date(2026, time.May, 15, 12, 0, 0, 0, time.UTC)
+	ts := strconv.FormatInt(now.Unix(), 10)
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(ts))
+	mac.Write(payload)
+	sig := base64.StdEncoding.EncodeToString(mac.Sum(nil))
+
+	b.ResetTimer()
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		_ = VerifyCashfreeWebhookAt(payload, sig, ts, secret, 5*time.Minute, now)
 	}
 }
 

@@ -1,6 +1,6 @@
 {
   "repository": "github.com/abeta-dev/go-fintech-india",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "go_version": "1.26.0",
   "coverage_target": 100.0,
   "agents": [
@@ -51,6 +51,8 @@
       "paths": [
         "money.go",
         "money_test.go",
+        "flex_paise.go",
+        "flex_paise_test.go",
         "currency.go",
         "currency_test.go",
         "words.go",
@@ -106,6 +108,10 @@
         "upi_test.go",
         "webhook.go",
         "webhook_test.go",
+        "gateway.go",
+        "gateway_razorpay.go",
+        "gateway_cashfree.go",
+        "gateway_test.go",
         "examples/"
       ],
       "packages": [
@@ -113,10 +119,11 @@
         "./examples/checkout_verification"
       ],
       "rules": [
-        "100.0% statement coverage across UPI VPA validation, upi://pay URI generation/parsing, webhook verification, and checkout_verification example",
+        "100.0% statement coverage across UPI VPA validation, upi://pay URI generation/parsing, webhook verification, opt-in Razorpay/Cashfree gateway adapters, and checkout_verification example",
         "NPCI UPI Linking Specification compliance with CRLF/control-character injection prevention and strict amount/currency validation",
         "Constant-time cryptographic signature verification (crypto/hmac.Equal / subtle.ConstantTimeCompare) for Razorpay, Cashfree, and PhonePe webhooks",
-        "Cashfree timestamp replay-window enforcement and raw request body signature verification prior to JSON unmarshaling"
+        "Cashfree timestamp replay-window enforcement (including injectable-clock ValidateCashfreeWebhookAt) and raw request body signature verification prior to JSON unmarshaling",
+        "Opt-in pure-stdlib RazorpayAdapter and CashfreeAdapter fail-closed config validation, SSRF-safe non-redirecting default HTTP client, bounded response reads, FlexPaise exact-paise decoding, and 512-byte secret-redacted error truncation"
       ]
     },
     {
@@ -158,7 +165,7 @@
         "Zero external dependencies in go.mod and pure stdlib leaf-import isolation in consumer sandbox (./scripts/check_leaf_imports.sh)",
         "Strict N+2 minor-release deprecation window contract enforced across all exported symbols (./scripts/check_deprecation.sh & docs/VERSIONING.md)",
         "100% Exported Symbol Truth Gate: every exported symbol in CHANGELOG.md ### Added exists in package source files (./scripts/check_version.sh)",
-        "Version parity (@v0.15.0) across CHANGELOG.md, README.md, CONTRIBUTING.md, docs/VERSIONING.md, docs/index.html, llms.txt, and skills/*/SKILL.md",
+        "Version parity (@v0.16.0) across CHANGELOG.md, README.md, CONTRIBUTING.md, docs/VERSIONING.md, docs/index.html, llms.txt, and skills/*/SKILL.md",
         "Bash 3.2 shell compatibility across all scripts/*.sh and SHA-pinned GitHub Actions with Node 24 runtime enforcement"
       ]
     }

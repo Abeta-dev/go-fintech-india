@@ -6,7 +6,8 @@
 //
 // Features & Standards Compliance:
 //   - Money & Currency: Remainder-safe integer paise financial arithmetic, proportional
-//     allocation algorithms, Lakhs & Crores formatting (e.g. ₹12,34,567.89), and legal
+//     allocation algorithms, exact integer-paise JSON rupee unmarshaling without float64
+//     drift (FlexPaise), Lakhs & Crores formatting (e.g. ₹12,34,567.89), and legal
 //     words representation for cheque printing per Indian banking conventions.
 //   - Statutory Taxation & Accounting: Deterministic GST tax-split (CGST + SGST vs IGST)
 //     plus overflow-safe stateless GST, CGST Rule 35 inclusive extraction/state-split, and
@@ -44,8 +45,12 @@
 //     double-entry Tally Prime XML voucher generation.
 //   - Interbank & Clearing (RBI): 11-character IFSC validation with bank code and
 //     branch identification, 9-digit MICR transit code parsing (City, Bank, Branch).
-//   - Retail Payments (NPCI): UPI Intent QR code and URI generation/parsing,
-//     VPA / UPI handle verification, and bank account number masking.
+//   - Retail Payments & Payment Gateways (NPCI, Razorpay, Cashfree, PhonePe): UPI Intent
+//     QR code and URI generation/parsing, VPA / UPI handle verification, bank account number
+//     masking, constant-time webhook signature verification with injectable-clock Cashfree
+//     replay defense (ValidateCashfreeWebhookAt, VerifyCashfreeWebhookAt), and opt-in
+//     pure-stdlib payment gateway adapters & registry (PaymentGatewayAdapter, GatewayRegistry,
+//     RazorpayAdapter, CashfreeAdapter).
 //   - Telecom: Indian mobile number validation and E.164 standardization (+91).
 //   - AI/LLM PII Airlock & Redaction: Unstructured-text Indian PII scanning and
 //     redaction (ScanText, RedactText) across GSTIN, PAN, Aadhaar (Verhoeff D5),

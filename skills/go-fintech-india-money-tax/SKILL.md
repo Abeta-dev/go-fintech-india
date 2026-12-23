@@ -1,13 +1,13 @@
 ---
 name: go-fintech-india-money-tax
-description: Exact integer-paise Money arithmetic, overflow-safe GST tax-split & inclusive extraction/state-split (CalculateGSTAmount, CalculateTaxableFromInclusive, CalculateGSTFromInclusiveByState, CalculateGSTFromInclusive, GSTSlab025, GSTSlab3, CGST + SGST vs IGST), stateless base TDS & FY/monthly-aggregate statutory TDS calculator (CalculateBaseTDS, CalculateTDSWithThreshold, CalculateTDSWithAggregates, TDSThresholdInput, 194C-194R, Section 194I monthly rent aggregate, Finance Act 2025, ITA 2025 Section 393(1), Section 206AA/397(2)), ITA 1961/2025 statutory section & form concordance, Section 80G/133 cash donation ceiling validator, exact-paise cash runway & multi-FY cashflow projections, Indian Lakh/Crore formatting, Rupee amount-in-words, Indian Financial Year (FY) & Advance Tax calendars, AR/AP invoice aging, EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance, and Tally Prime XML vouchers using github.com/abeta-dev/go-fintech-india (v0.15.0).
+description: Exact integer-paise Money arithmetic, FlexPaise exact-paise JSON rupee unmarshaler, overflow-safe GST tax-split & inclusive extraction/state-split (CalculateGSTAmount, CalculateTaxableFromInclusive, CalculateGSTFromInclusiveByState, CalculateGSTFromInclusive, GSTSlab025, GSTSlab3, CGST + SGST vs IGST), stateless base TDS & FY/monthly-aggregate statutory TDS calculator (CalculateBaseTDS, CalculateTDSWithThreshold, CalculateTDSWithAggregates, TDSThresholdInput, 194C-194R, Section 194I monthly rent aggregate, Finance Act 2025, ITA 2025 Section 393(1), Section 206AA/397(2)), ITA 1961/2025 statutory section & form concordance, Section 80G/133 cash donation ceiling validator, exact-paise cash runway & multi-FY cashflow projections, Indian Lakh/Crore formatting, Rupee amount-in-words, Indian Financial Year (FY) & Advance Tax calendars, AR/AP invoice aging, EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance, and Tally Prime XML vouchers using github.com/abeta-dev/go-fintech-india (v0.16.0).
 ---
 
-# `go-fintech-india-money-tax` Subskill (`v0.15.0`)
+# `go-fintech-india-money-tax` Subskill (`v0.16.0`)
 
 Import: `fintech "github.com/abeta-dev/go-fintech-india"`
 
-## 1. Exact Paise `Money` Construction & Arithmetic (`money.go`, `currency.go`)
+## 1. Exact Paise `Money` & `FlexPaise` JSON Construction (`money.go`, `flex_paise.go`, `currency.go`)
 
 Always prefer exact integer paise or decimal string constructors over floating-point inputs:
 
@@ -18,6 +18,12 @@ m2 := fintech.NewMoneyFromRupees(1250)      // ₹1,250.00 (125,000 paise)
 m3, err := fintech.ParseINR("₹1,25,050.75") // Parses Indian/Western commas & ₹ symbol
 
 total := m1.Add(m2) // Exact integer paise addition (also: Sub, Mul, Abs, Negate)
+
+// Exact integer-paise JSON rupee decoding for gateways emitting numbers (499.95, 500) OR strings ("499.95", "12.5") without float64:
+var payload struct {
+	OrderAmount fintech.FlexPaise `json:"order_amount"`
+}
+_ = json.Unmarshal([]byte(`{"order_amount":499.95}`), &payload) // payload.OrderAmount.Paise() == 49995, .Money() == NewMoney(49995)
 ```
 
 ### Penny-Exact `Split` & `Allocate` (Zero Lost Paise)
