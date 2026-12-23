@@ -1,4 +1,4 @@
-# go-fintech-india · v0.15.0
+# go-fintech-india · v0.16.0
 
 > This repository's public history begins from a single initial commit; see [CHANGELOG.md](CHANGELOG.md) for the version-by-version record of what shipped.
 
@@ -19,7 +19,7 @@ Engineered with pure Go standard library primitives, zero heap allocations on ve
 ## Key Highlights
 
 - ⚡ **Zero External Dependencies**: 100% pure Go standard library. Zero bloat, zero supply-chain risk.
-- 💰 **Exact Integer Paise Math**: Represents all currency as `int64` paise (1 INR = 100 paise). Eliminates IEEE 754 floating-point rounding errors and penny-dropping bugs.
+- 💰 **Exact Integer Paise Math & `FlexPaise` JSON**: Represents all currency as `int64` paise (1 INR = 100 paise) and decodes rupee JSON numbers (`499.95`, `500`) or strings (`"499.95"`, `"12.5"`) via `FlexPaise` without any `float64` intermediate arithmetic. Eliminates IEEE 754 floating-point rounding errors and penny-dropping bugs.
 - 🧮 **Remainder-Safe Allocations**: Proportional distribution and Hare-Niemeyer weighted allocation guarantee $\sum \text{parts} == \text{total}$.
 - 📜 **Indian Lakhs/Crores & Cheque Printing**: Canonical formatting (`₹12,34,567.89`), zero-allocation streaming (`AppendINR`), and legal words conversion for bank cheques and invoices.
 - 🛡️ **Statutory Identity Checksums & Bulk Indian PII Airlock**:
@@ -29,7 +29,7 @@ Engineered with pure Go standard library primitives, zero heap allocations on ve
   - **GSTN GSTIN**: 15-character Mod-36 checksum calculation and full 38 State/UT/GSTN jurisdiction code registry (`StateName`, `StateCodeFromAbbrev`).
 - 🏦 **Interbank & Retail Payments**:
   - **RBI IFSC & MICR**: Bank routing validation, 4-letter bank codes, and 9-digit cheque clearing transit codes.
-  - **NPCI UPI Payments**: VPA validation, PSP handle verification, and UPI Intent / QR code URI generator and parser.
+  - **NPCI UPI & Payment Gateways**: VPA validation, PSP handle verification, UPI Intent / QR code URI generator and parser, constant-time webhook verifiers (Razorpay, Cashfree with injectable-clock `ValidateCashfreeWebhookAt`, PhonePe), and opt-in pure-stdlib `RazorpayAdapter`, `CashfreeAdapter`, and `GatewayRegistry`.
   - **Bank Account & Mobile**: RBI account masking, DoT 10-digit mobile verification, and international E.164 standardization (`+91`).
 - 📅 **Statutory Accounting, GST Tax-Split & TDS Schedules**:
   - Overflow-safe deterministic GST tax-split, stateless/inclusive helpers & CGST Section 170 rounding (`CalculateGST`, `CalculateGSTByState`, `CalculateGSTAmount`, `CalculateTaxableFromInclusive`, `CalculateGSTFromInclusiveByState`, `CalculateGSTFromInclusive`, `RoundToNearestRupee`, `GSTSlab025`, `GSTSlab3`, `GSTSlab40` per CGST Rule 35 & 56th GST Council "GST 2.0") resolving intra-state (`CGST + SGST` with zero paise drift) vs inter-state (`IGST`, including Centre Jurisdiction `"99"`) supplies across all 38 State/UT/GSTN codes (`01`–`38`, `97`, `99`).
@@ -53,7 +53,7 @@ Engineered with pure Go standard library primitives, zero heap allocations on ve
 ## Installation
 
 ```bash
-go get github.com/abeta-dev/go-fintech-india@v0.15.0
+go get github.com/abeta-dev/go-fintech-india@v0.16.0
 ```
 
 ---
@@ -285,12 +285,13 @@ func main() {
 }
 ```
 
-### 8. Webhook Signature Verification (Razorpay, Cashfree, PhonePe)
+### 8. Webhook Verification (Razorpay, Cashfree, PhonePe) & Opt-In Gateway Adapters
 
 ```go
 package main
 
 import (
+	"context"
 	"fmt"
 	"time"
 	fintechin "github.com/abeta-dev/go-fintech-india"
@@ -302,7 +303,7 @@ func main() {
 		fmt.Println("Razorpay signature invalid:", err)
 	}
 
-	// Cashfree HMAC-SHA256 with replay-attack tolerance window (e.g. 5 minutes)
+	// Cashfree HMAC-SHA256 with replay-attack tolerance window (or ValidateCashfreeWebhookAt with injectable clock)
 	if err := fintechin.ValidateCashfreeWebhook(payload, signature, timestampHeader, secret, 5*time.Minute); err != nil {
 		fmt.Println("Cashfree signature invalid or expired:", err)
 	}
@@ -311,6 +312,22 @@ func main() {
 	if err := fintechin.ValidatePhonePeWebhook(responseBase64, checksum, saltKey, saltIndex); err != nil {
 		fmt.Println("PhonePe checksum invalid:", err)
 	}
+
+	// Opt-in pure-stdlib gateway adapters & concurrency-safe registry (0 external deps)
+	reg := fintechin.NewGatewayRegistry()
+	rzp, _ := fintechin.NewRazorpayAdapter(fintechin.RazorpayConfig{
+		KeyID: keyID, KeySecret: keySecret, WebhookSecret: secret,
+	})
+	cf, _ := fintechin.NewCashfreeAdapter(fintechin.CashfreeConfig{
+		ClientID: clientID, ClientSecret: clientSecret, WebhookSecret: secret,
+	})
+	_ = reg.Register(rzp)
+	_ = reg.Register(cf)
+	adapter, _ := reg.Get(fintechin.ProviderCashfree)
+	_, _ = adapter.CreateOrder(context.Background(), fintechin.CreateOrderRequest{
+		Amount: fintechin.NewMoney(49995), ReferenceID: "ord_1001",
+		Customer: fintechin.GatewayCustomer{ID: "cust_1", Phone: "9876543210"},
+	})
 }
 ```
 
@@ -483,10 +500,10 @@ All algorithms are optimized for zero or minimal heap allocations. Benchmarks ru
 
 | Skill | Path | Covered Capabilities |
 | :--- | :--- | :--- |
-| **`go-fintech-india` (Umbrella)** | [`skills/go-fintech-india/SKILL.md`](skills/go-fintech-india/SKILL.md) | 406-symbol catalog router across 27 domain files, zero-dependency invariants, and truth gates |
-| **`go-fintech-india-money-tax`** | [`skills/go-fintech-india-money-tax/SKILL.md`](skills/go-fintech-india-money-tax/SKILL.md) | Exact `int64` paise `Money`, `Split`, overflow-safe `Allocate`, GST tax-split & stateless/inclusive helpers (`CalculateGST`, `CalculateGSTByState`, `CalculateGSTAmount`, `CalculateTaxableFromInclusive`, `CalculateGSTFromInclusive`, `CalculateGSTFromInclusiveByState`, `GSTSlab025`, `GSTSlab3`), statutory & stateless TDS (`CalculateBaseTDS`, `CalculateTDS`, `CalculateTDSWithThreshold`, `CalculateTDSWithAggregates`, `TDSThresholdInput`, `TDSThreshold`, `TDSRateBps`, Section `194I` monthly aggregate, Section `194R`, ITA 2025 Section `393(1)`), ITA 1961/2025 concordance (`ResolveTaxReference`, `ActiveTaxAct`), Section 80G/133 cash donation validator (`EvaluateDonation80G`), treasury cash runway & cashflow projections (`CalculateCashRunway`, `ProjectCashflow`), Lakh/Crore `FormatINR`/`AppendINR`, `InWords`, `FinancialYear` (`BoundsUTCIST`), `AdvanceTaxDueDates`, `AgingReport`, EPF/ESIC/Form 24Q/Gratuity/Challan (`CalculateEPFWithOptions`, `CalculateESICWithOptions`, `CalculateTDS24Q`, `CalculateGratuity`, `StatutoryChallanDueDate`, `CalculateTDS201Interest`), and Tally Prime XML |
+| **`go-fintech-india` (Umbrella)** | [`skills/go-fintech-india/SKILL.md`](skills/go-fintech-india/SKILL.md) | 471-symbol catalog router across 31 domain files, zero-dependency invariants, and truth gates |
+| **`go-fintech-india-money-tax`** | [`skills/go-fintech-india-money-tax/SKILL.md`](skills/go-fintech-india-money-tax/SKILL.md) | Exact `int64` paise `Money`, `FlexPaise` exact integer-paise JSON rupee unmarshaler, `Split`, overflow-safe `Allocate`, GST tax-split & stateless/inclusive helpers (`CalculateGST`, `CalculateGSTByState`, `CalculateGSTAmount`, `CalculateTaxableFromInclusive`, `CalculateGSTFromInclusive`, `CalculateGSTFromInclusiveByState`, `GSTSlab025`, `GSTSlab3`), statutory & stateless TDS (`CalculateBaseTDS`, `CalculateTDS`, `CalculateTDSWithThreshold`, `CalculateTDSWithAggregates`, `TDSThresholdInput`, `TDSThreshold`, `TDSRateBps`, Section `194I` monthly aggregate, Section `194R`, ITA 2025 Section `393(1)`), ITA 1961/2025 concordance (`ResolveTaxReference`, `ActiveTaxAct`), Section 80G/133 cash donation validator (`EvaluateDonation80G`), treasury cash runway & cashflow projections (`CalculateCashRunway`, `ProjectCashflow`), Lakh/Crore `FormatINR`/`AppendINR`, `InWords`, `FinancialYear` (`BoundsUTCIST`), `AdvanceTaxDueDates`, `AgingReport`, EPF/ESIC/Form 24Q/Gratuity/Challan (`CalculateEPFWithOptions`, `CalculateESICWithOptions`, `CalculateTDS24Q`, `CalculateGratuity`, `StatutoryChallanDueDate`, `CalculateTDS201Interest`), and Tally Prime XML |
 | **`go-fintech-india-kyc-statutory`** | [`skills/go-fintech-india-kyc-statutory/SKILL.md`](skills/go-fintech-india-kyc-statutory/SKILL.md) | `ScanText`/`RedactText` bulk Indian PII airlock, `ValidateGSTIN` (mod-36) & `StateCodeFromAbbrev`, `ValidatePAN`, `ValidateAadhaar` (Verhoeff D5 & `MaskAadhaar`), `ValidateIFSC` + `NewOfflineIFSCResolver`, `ValidateMICR`, `ValidateMobile`, `ValidateBankAccount` |
-| **`go-fintech-india-payments-upi`** | [`skills/go-fintech-india-payments-upi/SKILL.md`](skills/go-fintech-india-payments-upi/SKILL.md) | `ValidateUPI`, `IsKnownPSPHandle`, `GenerateUPIURI`/`ParseUPIURI`, and constant-time Razorpay/Cashfree/PhonePe webhook verifiers |
+| **`go-fintech-india-payments-upi`** | [`skills/go-fintech-india-payments-upi/SKILL.md`](skills/go-fintech-india-payments-upi/SKILL.md) | `ValidateUPI`, `IsKnownPSPHandle`, `GenerateUPIURI`/`ParseUPIURI`, constant-time Razorpay/Cashfree (`ValidateCashfreeWebhookAt`)/PhonePe webhook verifiers, and opt-in `RazorpayAdapter`, `CashfreeAdapter`, and `GatewayRegistry` |
 
 ---
 
@@ -497,7 +514,7 @@ All algorithms are optimized for zero or minimal heap allocations. Benchmarks ru
 | Repository | Role | Live Documentation Portal | Go Reference |
 | :--- | :--- | :--- | :--- |
 | **[`github.com/abeta-dev/go-libs`](https://github.com/abeta-dev/go-libs)** | 50 foundational Go packages (v0.10.0): HTTP compression (`compress` Brotli/Gzip), Gin middleware (`ginmw`), resilience (`retry`, `circuitbreaker`, `ratelimit`), caching, `pgxpool` DB helpers, RBAC/JWKS security, OpenTelemetry, and generic utilities | [abeta-dev.github.io/go-libs](https://abeta-dev.github.io/go-libs/) | [pkg.go.dev/github.com/abeta-dev/go-libs](https://pkg.go.dev/github.com/abeta-dev/go-libs) |
-| **[`github.com/abeta-dev/go-fintech-india`](https://github.com/abeta-dev/go-fintech-india)** | Zero-dependency Indian FinTech primitives (v0.15.0): exact `int64` paise math, overflow-safe GST tax-split & inclusive extraction (`CalculateGSTAmount`, `CalculateTaxableFromInclusive`, `CGST + SGST` vs `IGST`), stateless base TDS & FY thresholds (`CalculateBaseTDS`, `194C`/`194J`/`194H`/`194I`/`194R`/`194Q`/`194O` + ITA 2025 Sec `393(1)` + `206AA`/`397(2)`), ITA 1961/2025 concordance (`ResolveTaxReference`), Section 80G/133 donation cap (`EvaluateDonation80G`), treasury cash runway & cashflow projections (`CalculateCashRunway`, `ProjectCashflow`), EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance & Tally XML, bulk Indian PII scanner/redactor (`ScanText`/`RedactText`), GSTIN Mod-36, PAN, Aadhaar Verhoeff D5, IFSC/MICR, NPCI UPI URIs, Razorpay/Cashfree/PhonePe webhooks, and Indian FY/Advance Tax calendars | [abeta-dev.github.io/go-fintech-india](https://abeta-dev.github.io/go-fintech-india/) | [pkg.go.dev/github.com/abeta-dev/go-fintech-india](https://pkg.go.dev/github.com/abeta-dev/go-fintech-india) |
+| **[`github.com/abeta-dev/go-fintech-india`](https://github.com/abeta-dev/go-fintech-india)** | Zero-dependency Indian FinTech primitives (v0.16.0): exact `int64` paise math & `FlexPaise` JSON, overflow-safe GST tax-split & inclusive extraction (`CalculateGSTAmount`, `CalculateTaxableFromInclusive`, `CGST + SGST` vs `IGST`), stateless base TDS & FY thresholds (`CalculateBaseTDS`, `194C`/`194J`/`194H`/`194I`/`194R`/`194Q`/`194O` + ITA 2025 Sec `393(1)` + `206AA`/`397(2)`), ITA 1961/2025 concordance (`ResolveTaxReference`), Section 80G/133 donation cap (`EvaluateDonation80G`), treasury cash runway & cashflow projections (`CalculateCashRunway`, `ProjectCashflow`), EPF/ESIC/Form 24Q/Gratuity/Challan payroll compliance & Tally XML, bulk Indian PII scanner/redactor (`ScanText`/`RedactText`), GSTIN Mod-36, PAN, Aadhaar Verhoeff D5, IFSC/MICR, NPCI UPI URIs, Razorpay/Cashfree/PhonePe webhooks & opt-in gateway adapters, and Indian FY/Advance Tax calendars | [abeta-dev.github.io/go-fintech-india](https://abeta-dev.github.io/go-fintech-india/) | [pkg.go.dev/github.com/abeta-dev/go-fintech-india](https://pkg.go.dev/github.com/abeta-dev/go-fintech-india) |
 | **[`github.com/abeta-dev/go-app-kit`](https://github.com/abeta-dev/go-app-kit)** | Enterprise SaaS application building blocks (v0.9.3): transactional outbox, tamper-evident audit logging, multi-channel notifications, CSV/JSON streaming export, and PDF generation | [abeta-dev.github.io/go-app-kit](https://abeta-dev.github.io/go-app-kit/) | [pkg.go.dev/github.com/abeta-dev/go-app-kit](https://pkg.go.dev/github.com/abeta-dev/go-app-kit) |
 | **[`github.com/abeta-dev/cloud-native-observability`](https://github.com/abeta-dev/cloud-native-observability)** | Production LGTM observability stack (v0.5.1): Loki, Grafana, Tempo, Mimir, OpenTelemetry Collector, SRE SLO alerting rules, and GitOps Terraform blueprints | [abeta-dev.github.io/cloud-native-observability](https://abeta-dev.github.io/cloud-native-observability/) | [github.com/abeta-dev/cloud-native-observability](https://github.com/abeta-dev/cloud-native-observability) |
 

@@ -710,3 +710,77 @@ func FuzzFinancialYearBoundsUTCIST(f *testing.F) {
 		}
 	})
 }
+
+// FuzzFlexPaiseJSON fuzzes FlexPaise.UnmarshalJSON and MarshalJSON with arbitrary JSON tokens,
+// verifying zero panics, zero signed overflow, and exact lossless round-tripping on valid inputs.
+func FuzzFlexPaiseJSON(f *testing.F) {
+	seeds := []string{
+		`499.95`,
+		`"499.95"`,
+		`500`,
+		`"500"`,
+		`"12.5"`,
+		`0`,
+		`-0.00`,
+		`-499.95`,
+		`92233720368547758.07`,
+		`-92233720368547758.08`,
+		`92233720368547758.08`,
+		`-92233720368547758.09`,
+		`null`,
+		`""`,
+		`1e2`,
+		`12.345`,
+		`"NaN"`,
+		`"Inf"`,
+	}
+	for _, s := range seeds {
+		f.Add([]byte(s))
+	}
+
+	f.Fuzz(func(t *testing.T, data []byte) {
+		var fp FlexPaise
+		err := fp.UnmarshalJSON(data)
+		if err != nil {
+			if !errors.Is(err, ErrInvalidFlexPaise) {
+				t.Fatalf("FlexPaise.UnmarshalJSON(%q) returned non-ErrInvalidFlexPaise error: %v", data, err)
+			}
+			return
+		}
+		marshaled, err := fp.MarshalJSON()
+		if err != nil {
+			t.Fatalf("FlexPaise(%d).MarshalJSON() failed: %v", fp, err)
+		}
+		var roundTrip FlexPaise
+		if err := roundTrip.UnmarshalJSON(marshaled); err != nil {
+			t.Fatalf("round-trip FlexPaise.UnmarshalJSON(%q) failed: %v", marshaled, err)
+		}
+		if roundTrip != fp {
+			t.Fatalf("round-trip mismatch: got %d want %d", roundTrip, fp)
+		}
+	})
+}
+
+// FuzzValidateCashfreeWebhookAt fuzzes ValidateCashfreeWebhookAt across arbitrary payloads,
+// signatures, timestamps, secrets, tolerances, and clock offsets, asserting zero panics.
+func FuzzValidateCashfreeWebhookAt(f *testing.F) {
+	f.Add([]byte(`{"type":"PAYMENT_SUCCESS_WEBHOOK"}`), "sig", "1775001600", "secret", int64(300), int64(1775001600))
+	f.Add([]byte(`{}`), "", "99999999999999999", "s", int64(0), int64(0))
+	f.Add([]byte(`x`), "deadbeef", "-9223372036854775808", "s", int64(60), int64(1775001600))
+
+	f.Fuzz(func(_ *testing.T, payload []byte, sig, ts, secret string, tolSec, nowUnix int64) {
+		var now time.Time
+		if nowUnix != 0 {
+			const minSec = -62135596800
+			const maxSec = 253402300799
+			if nowUnix < minSec {
+				nowUnix = minSec
+			} else if nowUnix > maxSec {
+				nowUnix = maxSec
+			}
+			now = time.Unix(nowUnix, 0).UTC()
+		}
+		_ = ValidateCashfreeWebhookAt(payload, sig, ts, secret, time.Duration(tolSec)*time.Second, now)
+		_ = VerifyCashfreeWebhookAt(payload, sig, ts, secret, time.Duration(tolSec)*time.Second, now)
+	})
+}

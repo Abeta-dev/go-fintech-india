@@ -46,6 +46,8 @@
 # ------------------------------------------------------------------------------
 /money.go                   @umesh0492
 /money_test.go              @umesh0492
+/flex_paise.go              @umesh0492
+/flex_paise_test.go         @umesh0492
 /currency.go                @umesh0492
 /currency_test.go           @umesh0492
 /words.go                   @umesh0492
@@ -90,6 +92,10 @@
 /upi_test.go                @umesh0492
 /webhook.go                 @umesh0492
 /webhook_test.go            @umesh0492
+/gateway.go                 @umesh0492
+/gateway_razorpay.go        @umesh0492
+/gateway_cashfree.go        @umesh0492
+/gateway_test.go            @umesh0492
 /examples/                  @umesh0492
 
 # ------------------------------------------------------------------------------

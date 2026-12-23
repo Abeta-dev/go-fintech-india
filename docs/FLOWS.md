@@ -1,8 +1,8 @@
-# End-to-End Execution Flows — `go-fintech-india` (`v0.15.0`)
+# End-to-End Execution Flows — `go-fintech-india` (`v0.16.0`)
 
 > **Step 3 of the Mandatory Grounding Order** (`AGENTS.md` -> `docs/ARCHITECTURE.md` -> **`docs/FLOWS.md`** -> `skills/*/SKILL.md` -> `docs/CODEGRAPH.md` -> targeted source reads only for verification).
 
-This document traces the seven core execution flows across `github.com/abeta-dev/go-fintech-india` (`v0.15.0`, Go `1.26.0`) before reading raw source files.
+This document traces the seven core execution flows across `github.com/abeta-dev/go-fintech-india` (`v0.16.0`, Go `1.26.0`) before reading raw source files.
 
 ---
 
@@ -60,17 +60,23 @@ flowchart TD
 
 ---
 
-## 4. NPCI UPI Deep-Link & Payment Gateway Webhook Flow (`upi.go`, `webhook.go`)
+## 4. NPCI UPI Deep-Link, Payment Gateway Adapters & Webhook Flow (`upi.go`, `webhook.go`, `flex_paise.go`, `gateway.go`, `gateway_razorpay.go`, `gateway_cashfree.go`)
 
 ### Outbound UPI Intent / QR URI
 1. `GenerateUPIURI(params)` validates VPA syntax (`ValidateUPI`), rejects CRLF/control characters, enforces positive decimal `Amount`, strict `http://`/`https://` `URL` schemes, and `INR` currency, and encodes a spec-compliant `upi://pay?...` URI.
 2. `ParseUPIURI(raw)` reverses and strictly validates incoming payment URIs (rejecting unexpected path segments, percent-encoded CRLF, invalid `am` amounts, and non-`http`/`https` `url` schemes) into structured fields.
 
+### Opt-In Pure-Stdlib Payment Gateway Adapters (`GatewayRegistry`, `RazorpayAdapter`, `CashfreeAdapter`)
+1. Callers register configured adapters into `GatewayRegistry` (`ProviderRazorpay`, `ProviderCashfree`) after fail-closed config validation (rejecting missing credentials, control characters, or non-HTTPS non-loopback `BaseURL`).
+2. `CreateOrder` and `CreatePaymentLink` require caller `context.Context`, default to an SSRF-safe non-redirecting `*http.Client` (`ErrGatewayRedirectBlocked`, 15s timeout), cap responses at 1 MiB, and return 512-byte secret-redacted `GatewayAPIError` on non-2xx responses.
+3. **Razorpay** sends exact integer paise to `POST /v1/orders` and `POST /v1/payment_links` using HTTP Basic Auth (redacting both raw secret and base64 Basic token from errors).
+4. **Cashfree** sends `x-client-id`, `x-client-secret`, and `x-api-version` (default `2023-08-01`) with exact JSON decimal `order_amount`/`link_amount` (zero `float64`) and decodes rupee string/number responses via `FlexPaise` into exact `int64` paise.
+
 ### Inbound Payment Webhooks
 1. Caller reads the **raw HTTP request body bytes** prior to JSON unmarshaling.
 2. Gateway-specific verifier runs constant-time cryptographic verification:
-   - **Razorpay** (`VerifyRazorpayWebhook`): HMAC-SHA256 hex digest against `X-Razorpay-Signature`.
-   - **Cashfree** (`VerifyCashfreeWebhook`): Mandatory positive replay-window tolerance (`tolerance <= 0` fails closed) + overflow-safe timestamp freshness check + HMAC-SHA256 base64/hex digest over `timestamp + rawBody`.
+   - **Razorpay** (`VerifyRazorpayWebhook` / `RazorpayAdapter.VerifyWebhook`): HMAC-SHA256 hex digest against `X-Razorpay-Signature`.
+   - **Cashfree** (`VerifyCashfreeWebhook`, injectable-clock `ValidateCashfreeWebhookAt`/`VerifyCashfreeWebhookAt`, and `CashfreeAdapter.VerifyWebhook`): Mandatory positive replay-window tolerance (`tolerance <= 0` and zero `now` fail closed with `ErrMalformedWebhook`) + exact `±tolerance` boundary check (`+1ns` drift returns `ErrExpiredWebhook`) + HMAC-SHA256 base64/hex digest over `timestamp + rawBody`.
    - **PhonePe** (`VerifyPhonePeWebhook`): SHA-256 over `base64Payload + saltKey` + `###saltIndex` suffix verification.
 3. Only after verification succeeds does application code unmarshal and mutate order state.
 
