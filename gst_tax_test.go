@@ -107,6 +107,11 @@ func TestCalculateGSTByState(t *testing.T) {
 		}
 	}
 
+	// 6. Intra-state head*2 overflow guard at (math.MaxInt64, 10000 bps)
+	if _, err := CalculateGSTByState(NewMoney(math.MaxInt64), 10000, "29", "29"); !errors.Is(err, ErrGSTAmountOverflow) {
+		t.Errorf("expected ErrGSTAmountOverflow at MaxInt64 @ 100%% intra-state, got %v", err)
+	}
+
 	// 5. Overflow safety for large amounts near math.MaxInt64 / 100 (previously overflowed int64 * rateBps)
 	largeTaxable := NewMoney(math.MaxInt64 / 100)
 	for _, slab := range []int64{GSTSlab025, GSTSlab5, GSTSlab12, GSTSlab18, GSTSlab28, 10000} {
