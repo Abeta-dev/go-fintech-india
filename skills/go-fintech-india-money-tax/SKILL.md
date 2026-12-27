@@ -17,7 +17,7 @@ m1 := fintech.NewMoney(125050)              // ₹1,250.50 (125,050 paise)
 m2 := fintech.NewMoneyFromRupees(1250)      // ₹1,250.00 (125,000 paise)
 m3, err := fintech.ParseINR("₹1,25,050.75") // Parses Indian/Western commas & ₹ symbol
 
-total := m1.Add(m2) // Exact integer paise addition (also: Sub, Mul, Abs, Negate)
+total := m1.Add(m2) // Wrapping int64 arithmetic (also: Sub, Mul, Abs, Negate); use AddChecked/SubChecked/MulChecked/NewMoneyFromRupeesChecked (ErrMoneyOverflow) for untrusted amounts
 
 // Exact integer-paise JSON rupee decoding for gateways emitting numbers (499.95, 500) OR strings ("499.95", "12.5") without float64:
 var payload struct {

@@ -17,6 +17,7 @@ func TestMoneyCheckedArithmetic(t *testing.T) {
 		{"max+1", func() (Money, error) { return maxM.AddChecked(NewMoney(1)) }},
 		{"min+-1", func() (Money, error) { return minM.AddChecked(NewMoney(-1)) }},
 		{"min-1", func() (Money, error) { return minM.SubChecked(NewMoney(1)) }},
+		{"0-min", func() (Money, error) { return NewMoney(0).SubChecked(minM) }},
 		{"max-(-1)", func() (Money, error) { return maxM.SubChecked(NewMoney(-1)) }},
 		{"max*2", func() (Money, error) { return maxM.MulChecked(2) }},
 		{"min*-1", func() (Money, error) { return minM.MulChecked(-1) }},
@@ -75,6 +76,7 @@ func TestNewMoneyFromFloatRoundsTheDecimalValue(t *testing.T) {
 		123.456:   12346,
 		-50.25:    -5025,
 		0.1 + 0.2: 30, // 0.30000000000000004 rounds to 30 paise
+		1e-100:    0,
 		5e-324:    0,
 	}
 	for in, want := range cases {
@@ -85,6 +87,12 @@ func TestNewMoneyFromFloatRoundsTheDecimalValue(t *testing.T) {
 	if got := NewMoneyFromFloat(-1e20).Paise(); got != math.MinInt64 {
 		t.Fatalf("NewMoneyFromFloat(-1e20) = %d, want MinInt64", got)
 	}
+	if got := NewMoneyFromFloat(1e308).Paise(); got != math.MaxInt64 {
+		t.Fatalf("NewMoneyFromFloat(1e308) = %d, want MaxInt64", got)
+	}
+	if got := NewMoneyFromFloat(9.25e16).Paise(); got != math.MaxInt64 {
+		t.Fatalf("NewMoneyFromFloat(9.25e16) = %d, want MaxInt64", got)
+	}
 	if got := NewMoneyFromFloat(math.Inf(-1)).Paise(); got != math.MinInt64 {
 		t.Fatalf("NewMoneyFromFloat(-Inf) = %d, want MinInt64", got)
 	}
@@ -93,7 +101,10 @@ func TestNewMoneyFromFloatRoundsTheDecimalValue(t *testing.T) {
 	if err := m.UnmarshalJSON([]byte(`1.005e0`)); err != nil || m.Paise() != 101 {
 		t.Fatalf("UnmarshalJSON(1.005e0) = %d, %v; want 101", m.Paise(), err)
 	}
-	if err := m.UnmarshalJSON([]byte(`{"inr":1e30}`)); !errors.Is(err, ErrMoneyOverflow) {
-		t.Fatalf("UnmarshalJSON({inr:1e30}) = %v, want ErrMoneyOverflow", err)
+	if err := m.UnmarshalJSON([]byte(`{"inr":9.25e16}`)); !errors.Is(err, ErrMoneyOverflow) {
+		t.Fatalf("UnmarshalJSON({inr:9.25e16}) = %v, want ErrMoneyOverflow", err)
+	}
+	if err := m.UnmarshalJSON([]byte(`{"inr":1e308}`)); !errors.Is(err, ErrMoneyOverflow) {
+		t.Fatalf("UnmarshalJSON({inr:1e308}) = %v, want ErrMoneyOverflow", err)
 	}
 }

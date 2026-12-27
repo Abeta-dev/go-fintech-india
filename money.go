@@ -70,7 +70,18 @@ func moneyFromFloat(f float64) (Money, error) {
 	if math.IsNaN(f) || math.IsInf(f, 0) {
 		return Money{}, errors.New("fintechin: non-finite float cannot be converted to Money")
 	}
-	m, err := ParseINR(strconv.FormatFloat(f, 'f', -1, 64))
+	absF := math.Abs(f)
+	if absF < 1e-4 {
+		return Money{}, nil
+	}
+	// Signed int64 paise spans ~±9.223372e16 INR; reject extreme exponents before FormatFloat('f')
+	// so inputs like 1e308 never allocate a 309-byte decimal string.
+	if absF > 9.3e16 {
+		return Money{}, fmt.Errorf("fintechin: float amount %g overflows int64 paise: %w", f, ErrMoneyOverflow)
+	}
+	var buf [64]byte
+	formatted := strconv.AppendFloat(buf[:0], f, 'f', -1, 64)
+	m, err := ParseINR(string(formatted))
 	if err != nil {
 		return Money{}, fmt.Errorf("fintechin: float amount %g overflows int64 paise: %w", f, ErrMoneyOverflow)
 	}
