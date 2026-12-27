@@ -19,7 +19,7 @@ Engineered with pure Go standard library primitives, zero heap allocations on ve
 ## Key Highlights
 
 - ⚡ **Zero External Dependencies**: 100% pure Go standard library. Zero bloat, zero supply-chain risk.
-- 💰 **Exact Integer Paise Math & `FlexPaise` JSON**: Represents all currency as `int64` paise (1 INR = 100 paise) and decodes rupee JSON numbers (`499.95`, `500`) or strings (`"499.95"`, `"12.5"`) via `FlexPaise` without any `float64` intermediate arithmetic. Eliminates IEEE 754 floating-point rounding errors and penny-dropping bugs.
+- 💰 **Exact Integer Paise Math & `FlexPaise` JSON**: Represents all currency as `int64` paise (1 INR = 100 paise) and decodes rupee JSON numbers (`499.95`, `500`) or strings (`"499.95"`, `"12.5"`) via `FlexPaise` without any `float64` intermediate arithmetic. Eliminates IEEE 754 floating-point rounding errors and penny-dropping bugs. `Add`, `Sub` and `Mul` wrap on int64 overflow (about ±92 quadrillion rupees); use `AddChecked`, `SubChecked` and `MulChecked` for untrusted amounts.
 - 🧮 **Remainder-Safe Allocations**: Proportional distribution and Hare-Niemeyer weighted allocation guarantee $\sum \text{parts} == \text{total}$.
 - 📜 **Indian Lakhs/Crores & Cheque Printing**: Canonical formatting (`₹12,34,567.89`), zero-allocation streaming (`AppendINR`), and legal words conversion for bank cheques and invoices.
 - 🛡️ **Statutory Identity Checksums & Bulk Indian PII Airlock**:

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `AddChecked`, `SubChecked`, `MulChecked`, `NewMoneyFromRupeesChecked`, `ErrMoneyOverflow`: Overflow-checked `Money` arithmetic that returns `ErrMoneyOverflow` instead of wrapping. `Add`, `Sub`, `Mul` and `NewMoneyFromRupees` keep their wrapping behaviour, now documented, for compatibility.
+
+### Fixed
+- `NewMoneyFromFloat` and JSON rupee numbers in scientific notation now round the float's shortest decimal form (as `strconv` prints it) with the same integer half-up rule as `ParseINR`, so `NewMoneyFromFloat(1.005)` is 101 paise instead of 100. Out-of-range values still saturate in `NewMoneyFromFloat` and fail closed (now wrapping `ErrMoneyOverflow`) in JSON decoding.
+
 ## [0.16.0] - 2026-12-23
 
 Additive pure-stdlib Indian payment primitives: injectable-clock Cashfree webhook verification (`ValidateCashfreeWebhookAt`, `VerifyCashfreeWebhookAt`), exact integer-paise JSON rupee unmarshaler (`FlexPaise`, `ErrInvalidFlexPaise`) decoding both JSON numbers and JSON strings in `0 allocs/op` without `float64` arithmetic, and opt-in pure-stdlib Razorpay & Cashfree payment gateway adapters (`PaymentGatewayAdapter`, `GatewayRegistry`, `RazorpayAdapter`, `CashfreeAdapter`) with SSRF-safe non-redirecting default HTTP client, secret-redacting `String`/`GoString` formatting, idempotency keys (`IdempotencyKey`), bounded response reads, and 512-byte secret-redacted error truncation — strictly in exact `int64` paise (`Money`) with `100.0%` statement coverage across 31 domain files (471 exported symbols, 127 golden vectors) and zero external dependencies. No breaking changes.
