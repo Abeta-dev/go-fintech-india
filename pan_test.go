@@ -133,7 +133,7 @@ func TestMaskPAN(t *testing.T) {
 }
 
 func BenchmarkValidatePAN(b *testing.B) {
-	testPAN := "ABCDE1234F"
+	testPAN := "ABCPE1234F"
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
