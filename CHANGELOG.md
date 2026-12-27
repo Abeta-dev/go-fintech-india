@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `ValidatePAN` now rejects a well-formed PAN whose 4th (holder-type) character is not an assigned code (`P`, `C`, `H`, `F`, `A`, `T`, `B`, `L`, `J`, `G`) with `ErrInvalidPANEntityType`. Previously `ABCDE1234F` validated, so `CalculateTDS` and `CalculateTDSWithThreshold` skipped the Section 206AA / Section 397(2) no-PAN rate for it.
+- `CalculateGSTByState`, `CalculateGST`, `CalculateGSTFromInclusiveByState` and `CalculateGSTFromInclusive` now compute intra-state CGST and SGST each at half the rate and round them separately, so the two heads are always equal. Previously the full-rate tax was rounded once and the odd paisa went to SGST (taxable ₹100.06 at 18% gave CGST 9.00 and SGST 9.01; it now gives 9.01 each, total 18.02). For inclusive amounts the taxable value absorbs the difference so taxable plus tax still equals the gross. The shared golden vector `gst-by-state-02` was updated to this rule.
+
 ## [0.16.0] - 2026-12-23
 
 Additive pure-stdlib Indian payment primitives: injectable-clock Cashfree webhook verification (`ValidateCashfreeWebhookAt`, `VerifyCashfreeWebhookAt`), exact integer-paise JSON rupee unmarshaler (`FlexPaise`, `ErrInvalidFlexPaise`) decoding both JSON numbers and JSON strings in `0 allocs/op` without `float64` arithmetic, and opt-in pure-stdlib Razorpay & Cashfree payment gateway adapters (`PaymentGatewayAdapter`, `GatewayRegistry`, `RazorpayAdapter`, `CashfreeAdapter`) with SSRF-safe non-redirecting default HTTP client, secret-redacting `String`/`GoString` formatting, idempotency keys (`IdempotencyKey`), bounded response reads, and 512-byte secret-redacted error truncation — strictly in exact `int64` paise (`Money`) with `100.0%` statement coverage across 31 domain files (471 exported symbols, 127 golden vectors) and zero external dependencies. No breaking changes.

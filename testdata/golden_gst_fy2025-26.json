@@ -415,28 +415,28 @@
     {
       "id": "gst-by-state-02",
       "function": "gst_by_state",
-      "description": "Intra-state split (27->27); odd paisa goes to SGST",
+      "description": "Intra-state split (27->27); CGST and SGST each computed at half the rate and rounded separately",
       "citation": {
         "act": "CGST Act, 2017",
         "section": "Section 8 and 10 IGST Act, 2017 (inter-state vs intra-state supply); Section 9 CGST Act / SGST Acts",
         "rule": "",
         "notification": "",
-        "text": "Intra-state: CGST+SGST (odd paisa to SGST); inter-state and Centre Jurisdiction (99): IGST"
+        "text": "Intra-state: CGST and SGST each levied at half the rate on the taxable value; inter-state and Centre Jurisdiction (99): IGST"
       },
       "verification": "arithmetic",
       "input": {
-        "taxable_paise": "5",
+        "taxable_paise": "10006",
         "rate_bps": 1800,
         "seller_state": "27",
         "buyer_state": "27"
       },
       "expected": {
         "supply_type": "INTRA_STATE",
-        "cgst_paise": "0",
-        "sgst_paise": "1",
+        "cgst_paise": "901",
+        "sgst_paise": "901",
         "igst_paise": "0",
-        "total_tax_paise": "1",
-        "total_invoice_paise": "6"
+        "total_tax_paise": "1802",
+        "total_invoice_paise": "11808"
       }
     },
     {

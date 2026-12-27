@@ -86,14 +86,14 @@ func ExampleMaskAadhaar() {
 }
 
 func ExampleValidatePAN() {
-	valid := "ABCDE1234F"
+	valid := "ABCPE1234F"
 	invalid := "ABCDE12345"
 
 	fmt.Printf("%s valid: %t\n", valid, fintechin.IsValidPAN(valid))
 	fmt.Printf("%s valid: %t (%v)\n", invalid, fintechin.IsValidPAN(invalid), fintechin.ValidatePAN(invalid))
 
 	// Output:
-	// ABCDE1234F valid: true
+	// ABCPE1234F valid: true
 	// ABCDE12345 valid: false (pan: invalid format, must match [A-Z]{5}[0-9]{4}[A-Z]{1})
 }
 
@@ -400,13 +400,13 @@ func ExampleCalculateTaxableFromInclusive() {
 }
 
 func ExampleCalculateGSTFromInclusiveByState() {
-	// ₹100.00 GST-inclusive @ 18% intra-state: Taxable=84.75, TotalTax=15.25 -> CGST=7.62, SGST=7.63 (zero drift)
+	// ₹100.00 GST-inclusive @ 18% intra-state: each head is extracted at 9% -> CGST=SGST=7.63, Taxable=84.74 (zero drift)
 	br, _ := fintechin.CalculateGSTFromInclusiveByState(fintechin.NewMoneyFromRupees(100), fintechin.GSTSlab18, "29", "29")
 	fmt.Printf("%s: Taxable=%s CGST=%s SGST=%s Total=%s\n",
 		br.SupplyType, br.TaxableAmount, br.CGST, br.SGST, br.TotalInvoiceAmount)
 
 	// Output:
-	// INTRA_STATE: Taxable=84.75 CGST=7.62 SGST=7.63 Total=100.00
+	// INTRA_STATE: Taxable=84.74 CGST=7.63 SGST=7.63 Total=100.00
 }
 
 func ExampleCalculateGSTFromInclusive() {
@@ -451,7 +451,7 @@ func ExampleCalculateTDS() {
 	gross := fintechin.NewMoneyFromRupees(50000) // ₹50,000.00
 
 	// Valid PAN: 194J Professional Services (10% = 1000 bps)
-	withPAN, _ := fintechin.CalculateTDS(gross, fintechin.TDSSection194JProfessional, "ABCDE1234F")
+	withPAN, _ := fintechin.CalculateTDS(gross, fintechin.TDSSection194JProfessional, "ABCPE1234F")
 	fmt.Printf("With PAN: Rate=%dbps TDS=%s Net=%s 206AA=%t\n",
 		withPAN.EffectiveRateBps, withPAN.TDSAmount, withPAN.NetPayable, withPAN.Section206AAApplied)
 
@@ -491,7 +491,7 @@ func ExampleCalculateTDSWithThreshold() {
 		fintechin.NewMoneyFromRupees(35000),
 		fintechin.NewMoney(0),
 		fintechin.TDSSection194JProfessional,
-		"ABCDE1234F",
+		"ABCPE1234F",
 		fy26,
 	)
 	fmt.Printf("Exempt: Exceeded=%t TDS=%s Net=%s\n", exempt.ThresholdExceeded, exempt.TDSAmount, exempt.NetPayable)
@@ -501,7 +501,7 @@ func ExampleCalculateTDSWithThreshold() {
 		fintechin.NewMoneyFromRupees(25000),
 		fintechin.NewMoneyFromRupees(35000),
 		fintechin.TDSSection194JProfessional,
-		"ABCDE1234F",
+		"ABCPE1234F",
 		fy26,
 	)
 	fmt.Printf("Crossing (%s): Base=%s TDS=%s Net=%s\n",
@@ -512,7 +512,7 @@ func ExampleCalculateTDSWithThreshold() {
 		fintechin.NewMoneyFromRupees(1500000),
 		fintechin.NewMoneyFromRupees(4000000),
 		fintechin.TDSSection194QPurchase,
-		"ABCDE1234F",
+		"ABCPE1234F",
 		fy26,
 	)
 	fmt.Printf("194Q (%s): Base=%s TDS=%s Net=%s\n", q.StatutoryCode, q.TaxableBase, q.TDSAmount, q.NetPayable)

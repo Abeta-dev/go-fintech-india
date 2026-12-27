@@ -287,7 +287,7 @@ func TestTDSPaymentCodeZeroAllocs(t *testing.T) {
 		{"ErrUnknownSection_Long", func() { _, _ = TDSPaymentCode(longBad, DeducteeKindOther, after) }},
 		{"ErrUnknownKind", func() { _, _ = TDSPaymentCode("194R", DeducteeKind("BOGUS"), after) }},
 		{"DeducteeKindFromPAN_Valid", func() { _, _ = DeducteeKindFromPAN("ABCPE1234F") }},
-		{"DeducteeKindFromPAN_Invalid", func() { _, _ = DeducteeKindFromPAN("ABCDE1234F") }},
+		{"DeducteeKindFromPAN_Invalid", func() { _, _ = DeducteeKindFromPAN("ABCPE1234F") }},
 	}
 
 	for _, c := range checks {

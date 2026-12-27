@@ -45,7 +45,8 @@ const (
 )
 
 // ValidatePAN validates an Indian Permanent Account Number (PAN) according to Income Tax Department rules.
-// Must match format: [A-Z]{5}[0-9]{4}[A-Z]{1}.
+// Must match format: [A-Z]{5}[0-9]{4}[A-Z]{1}, and the 4th character must be an assigned
+// holder-type code (P, C, H, F, A, T, B, L, J or G); otherwise ErrInvalidPANEntityType is returned.
 // Zero heap allocations.
 func ValidatePAN(s string) error {
 	if len(s) != 10 {
@@ -73,7 +74,14 @@ func ValidatePAN(s string) error {
 		return ErrInvalidPANFormat
 	}
 
-	return nil
+	// 4th character is the holder type; a letter outside the assigned set is not a real PAN
+	// (e.g. "ABCDE1234F" would otherwise dodge the Section 206AA no-PAN rate).
+	switch s[3] {
+	case 'P', 'C', 'H', 'F', 'A', 'T', 'B', 'L', 'J', 'G':
+		return nil
+	default:
+		return ErrInvalidPANEntityType
+	}
 }
 
 // IsValidPAN reports whether the given string is a valid PAN.
@@ -116,11 +124,9 @@ func EntityType(pan string) (PANEntityType, error) {
 		return EntityTypeLocalAuthority, nil
 	case 'J':
 		return EntityTypeArtificialJuridicalPerson, nil
-	case 'G':
-		return EntityTypeGovernmentAgency, nil
-	default:
-		return "", ErrInvalidPANEntityType
 	}
+	// ValidatePAN has already rejected unassigned holder types, so only 'G' remains.
+	return EntityTypeGovernmentAgency, nil
 }
 
 // EntityTypeFromPAN is an alias for EntityType.

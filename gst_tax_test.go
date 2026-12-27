@@ -51,17 +51,23 @@ func TestCalculateGSTByState(t *testing.T) {
 		t.Errorf("got TotalTax=%d TotalInvoiceAmount=%d, want 18000/118000", intra.TotalTax.Paise(), intra.TotalInvoiceAmount.Paise())
 	}
 
-	// 2. Intra-State odd total tax paise (5 paise @ 18% -> (5*1800+5000)/10000 = 14000/10000 = 1 paisa total tax -> CGST=0, SGST=1)
-	oddIntra, err := CalculateGSTByState(NewMoney(5), GSTSlab18, "27", "27")
+	// 2. Intra-State heads are each computed at half the rate and rounded separately:
+	// ₹100.06 @ 9% = 900.54 -> 901 paise each (previously 900 + 901 from splitting a 1801 total).
+	oddIntra, err := CalculateGSTByState(NewMoney(10006), GSTSlab18, "27", "27")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if oddIntra.TotalTax.Paise() != 1 || oddIntra.CGST.Paise() != 0 || oddIntra.SGST.Paise() != 1 {
-		t.Errorf("odd intra split: TotalTax=%d CGST=%d SGST=%d, want 1/0/1",
-			oddIntra.TotalTax.Paise(), oddIntra.CGST.Paise(), oddIntra.SGST.Paise())
+	if oddIntra.CGST.Paise() != 901 || oddIntra.SGST.Paise() != 901 || oddIntra.TotalTax.Paise() != 1802 ||
+		oddIntra.TotalInvoiceAmount.Paise() != 11808 {
+		t.Errorf("per-head intra split: %+v, want CGST=SGST=901 TotalTax=1802", oddIntra)
 	}
-	if oddIntra.CGST.Add(oddIntra.SGST).Paise() != oddIntra.TotalTax.Paise() {
-		t.Errorf("CGST + SGST must equal TotalTax")
+	// 5 paise @ 9% = 0.45 -> 0 per head, so no tax (rounding 18% once would have given 1 paisa).
+	tinyIntra, err := CalculateGSTByState(NewMoney(5), GSTSlab18, "27", "27")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if tinyIntra.TotalTax.Paise() != 0 || tinyIntra.CGST != tinyIntra.SGST {
+		t.Errorf("tiny intra split: %+v, want zero equal heads", tinyIntra)
 	}
 
 	// 3. Inter-State supply (₹1,000.00 @ 18% from Karnataka "29" to Maharashtra "27")
@@ -103,21 +109,20 @@ func TestCalculateGSTByState(t *testing.T) {
 
 	// 5. Overflow safety for large amounts near math.MaxInt64 / 100 (previously overflowed int64 * rateBps)
 	largeTaxable := NewMoney(math.MaxInt64 / 100)
-	for _, slab := range []int64{GSTSlab5, GSTSlab12, GSTSlab18, GSTSlab28, 10000} {
+	for _, slab := range []int64{GSTSlab025, GSTSlab5, GSTSlab12, GSTSlab18, GSTSlab28, 10000} {
 		wantTax := bigRoundHalfUpDiv(largeTaxable.Paise(), slab, 10000)
+		wantHead := bigRoundHalfUpDiv(largeTaxable.Paise(), slab, 20000)
 
 		intraLarge, err := CalculateGSTByState(largeTaxable, slab, "29", "29")
 		if err != nil {
 			t.Fatalf("large intra slab %d unexpected error: %v", slab, err)
 		}
-		if intraLarge.TotalTax.Paise() != wantTax {
-			t.Errorf("large intra slab %d TotalTax=%d, want %d", slab, intraLarge.TotalTax.Paise(), wantTax)
+		if intraLarge.CGST.Paise() != wantHead || intraLarge.SGST.Paise() != wantHead || intraLarge.TotalTax.Paise() != 2*wantHead {
+			t.Errorf("large intra slab %d heads=%d/%d TotalTax=%d, want %d each", slab,
+				intraLarge.CGST.Paise(), intraLarge.SGST.Paise(), intraLarge.TotalTax.Paise(), wantHead)
 		}
-		if intraLarge.CGST.Add(intraLarge.SGST) != intraLarge.TotalTax {
-			t.Errorf("large intra slab %d CGST+SGST != TotalTax", slab)
-		}
-		if intraLarge.TotalInvoiceAmount.Paise() != largeTaxable.Paise()+wantTax {
-			t.Errorf("large intra slab %d TotalInvoiceAmount=%d, want %d", slab, intraLarge.TotalInvoiceAmount.Paise(), largeTaxable.Paise()+wantTax)
+		if intraLarge.TotalInvoiceAmount.Paise() != largeTaxable.Paise()+2*wantHead {
+			t.Errorf("large intra slab %d TotalInvoiceAmount=%d, want %d", slab, intraLarge.TotalInvoiceAmount.Paise(), largeTaxable.Paise()+2*wantHead)
 		}
 
 		interLarge, err := CalculateGSTByState(largeTaxable, slab, "29", "27")
@@ -326,16 +331,18 @@ func TestCalculateGSTFromInclusiveByState(t *testing.T) {
 		t.Errorf("unexpected intra inclusive breakdown: %+v", intra)
 	}
 
-	// 2. Intra-state odd-paisa SGST split with zero ±1 paisa drift:
+	// 2. Intra-state per-head CGST/SGST extraction with zero ±1 paisa drift:
 	// ₹100.00 inclusive @ 18% -> Taxable=8475, TotalTax=1525 (odd) -> CGST=762, SGST=763, 8475+762+763==10000
 	oddIntra, err := CalculateGSTFromInclusiveByState(NewMoneyFromRupees(100), GSTSlab18, "27", "27")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if oddIntra.TaxableAmount.Paise() != 8475 || oddIntra.TotalTax.Paise() != 1525 ||
-		oddIntra.CGST.Paise() != 762 || oddIntra.SGST.Paise() != 763 || oddIntra.IGST.Paise() != 0 ||
+	// Each head is extracted at 9% and rounded separately: 10000 * 900 / 23600 = 762.7 -> 763,
+	// so the taxable value is 84.74 (and 84.74 @ 9% = 7.6266 -> 7.63, matching each head).
+	if oddIntra.TaxableAmount.Paise() != 8474 || oddIntra.TotalTax.Paise() != 1526 ||
+		oddIntra.CGST.Paise() != 763 || oddIntra.SGST.Paise() != 763 || oddIntra.IGST.Paise() != 0 ||
 		oddIntra.TotalInvoiceAmount.Paise() != 10000 {
-		t.Errorf("odd intra inclusive split mismatch: %+v", oddIntra)
+		t.Errorf("per-head intra inclusive split mismatch: %+v", oddIntra)
 	}
 	if oddIntra.TaxableAmount.Add(oddIntra.CGST).Add(oddIntra.SGST) != NewMoneyFromRupees(100) {
 		t.Errorf("conservation violated: Taxable + CGST + SGST != gross")
@@ -369,13 +376,14 @@ func TestCalculateGSTFromInclusiveByState(t *testing.T) {
 		for _, gross := range []Money{NewMoney(0), NewMoney(1), NewMoney(99999), NewMoney(math.MaxInt64)} {
 			wantTax := bigRoundHalfUpDiv(gross.Paise(), slab, 10000+slab)
 			wantTaxable := gross.Paise() - wantTax
+			wantHead := bigRoundHalfUpDiv(gross.Paise(), slab, 2*(10000+slab))
 
 			brIntra, err := CalculateGSTFromInclusiveByState(gross, slab, "29", "29")
 			if err != nil {
 				t.Fatalf("intra gross=%d slab=%d unexpected error: %v", gross.Paise(), slab, err)
 			}
-			if brIntra.TaxableAmount.Paise() != wantTaxable || brIntra.TotalTax.Paise() != wantTax ||
-				brIntra.CGST.Add(brIntra.SGST) != brIntra.TotalTax ||
+			if brIntra.TaxableAmount.Paise() != gross.Paise()-2*wantHead || brIntra.TotalTax.Paise() != 2*wantHead ||
+				brIntra.CGST.Paise() != wantHead || brIntra.SGST.Paise() != wantHead ||
 				brIntra.TaxableAmount.Add(brIntra.CGST).Add(brIntra.SGST) != gross ||
 				brIntra.TotalInvoiceAmount != gross {
 				t.Errorf("intra gross=%d slab=%d mismatch: %+v", gross.Paise(), slab, brIntra)
@@ -414,13 +422,13 @@ func TestCalculateGSTFromInclusive(t *testing.T) {
 	kaGSTIN := "29AACCG0527D1Z0"
 	mhGSTIN := "27AACCG0527D1Z4"
 
-	// Intra-state via full GSTINs with odd-paisa SGST split
+	// Intra-state via full GSTINs with per-head CGST/SGST rounding
 	intra, err := CalculateGSTFromInclusive(NewMoneyFromRupees(100), GSTSlab18, kaGSTIN, kaGSTIN)
 	if err != nil {
 		t.Fatalf("CalculateGSTFromInclusive intra error: %v", err)
 	}
-	if intra.SupplyType != SupplyIntraState || intra.TaxableAmount.Paise() != 8475 ||
-		intra.CGST.Paise() != 762 || intra.SGST.Paise() != 763 || intra.TotalInvoiceAmount.Paise() != 10000 {
+	if intra.SupplyType != SupplyIntraState || intra.TaxableAmount.Paise() != 8474 ||
+		intra.CGST.Paise() != 763 || intra.SGST.Paise() != 763 || intra.TotalInvoiceAmount.Paise() != 10000 {
 		t.Errorf("unexpected intra inclusive breakdown: %+v", intra)
 	}
 

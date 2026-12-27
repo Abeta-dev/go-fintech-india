@@ -199,7 +199,7 @@ import (
 )
 
 func main() {
-	pan := "ABCDE1234F"
+	pan := "ABCPE1234F"
 
 	if err := fintechin.ValidatePAN(pan); err != nil {
 		fmt.Println("Invalid PAN:", err)
@@ -388,7 +388,7 @@ func main() {
 	rateBps, _ := fintechin.TDSRateBps(fintechin.TDSSection194JProfessional)
 	baseTDS, _ := fintechin.CalculateBaseTDS(fintechin.NewMoneyFromRupees(50000), rateBps)
 	fmt.Printf("Base TDS (%dbps): %s\n", rateBps, baseTDS)
-	tds, _ := fintechin.CalculateTDS(fintechin.NewMoneyFromRupees(50000), fintechin.TDSSection194JProfessional, "ABCDE1234F")
+	tds, _ := fintechin.CalculateTDS(fintechin.NewMoneyFromRupees(50000), fintechin.TDSSection194JProfessional, "ABCPE1234F")
 	fmt.Printf("TDS (%s): TDS=%s, NetPayable=%s (206AA=%t)\n",
 		tds.Section, tds.TDSAmount, tds.NetPayable, tds.Section206AAApplied)
 	// Output: TDS (194J_PROF): TDS=5000.00, NetPayable=45000.00 (206AA=false)
@@ -399,7 +399,7 @@ func main() {
 		fintechin.NewMoneyFromRupees(25000),
 		fintechin.NewMoney(0),
 		fintechin.TDSSection194RBenefit,
-		"ABCDE1234F",
+		"ABCPE1234F",
 		fy26,
 	)
 	fmt.Printf("194R (%s): Exceeded=%t, TDS=%s, NetPayable=%s\n",
