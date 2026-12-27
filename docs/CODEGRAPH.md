@@ -11,7 +11,7 @@ This deterministic AST index maps every production package, internal/external de
 | **Module** | `github.com/abeta-dev/go-fintech-india` (`v0.16.0`) |
 | **Indexed Go Packages** | `1` (`1` Depth-0 internal leaf packages) |
 | **Domain Source Files** | `31` |
-| **Exported AST Symbols** | `471` (types, interfaces, structs, functions, methods, consts, vars) |
+| **Exported AST Symbols** | `476` (types, interfaces, structs, functions, methods, consts, vars) |
 | **Distinct External Packages Imported** | `0` |
 | **Local Semantic Graph (Optional)** | `graphify-out/GRAPH_REPORT.md` & `graphify-out/graph.json` (gitignored local cache) |
 
@@ -21,7 +21,7 @@ Zero third-party imports across the root package (`100%` Go standard library; ve
 
 | Package | DAG Depth | Internal Imports | External Imports | Stdlib Imports | Exported Symbols |
 | :--- | :---: | :--- | :--- | :---: | :---: |
-| `.` | 0 | _none_ | _stdlib only_ | 28 | 471 |
+| `.` | 0 | _none_ | _stdlib only_ | 28 | 476 |
 
 ## 3. Exported Symbol Coordinates (`file:line`)
 
@@ -332,34 +332,39 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `MICRBankCode` | func | `micr.go:60` |
 | `MICRBranchCode` | func | `micr.go:68` |
 
-### `money.go` (24 symbols)
+### `money.go` (29 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
-| `Money` | struct | `money.go:16` |
-| `NewMoney` | func | `money.go:21` |
-| `NewMoneyFromRupees` | func | `money.go:28` |
-| `NewMoneyFromFloat` | func | `money.go:39` |
-| `Money.Paise` | method | `money.go:82` |
-| `Money.Rupees` | method | `money.go:87` |
-| `Money.Float64` | method | `money.go:92` |
-| `Money.IsZero` | method | `money.go:97` |
-| `Money.IsPositive` | method | `money.go:102` |
-| `Money.IsNegative` | method | `money.go:107` |
-| `Money.Abs` | method | `money.go:114` |
-| `Money.Negate` | method | `money.go:124` |
-| `Money.Add` | method | `money.go:129` |
-| `Money.Sub` | method | `money.go:134` |
-| `Money.Mul` | method | `money.go:139` |
-| `Money.Split` | method | `money.go:145` |
-| `Money.Allocate` | method | `money.go:210` |
-| `Money.String` | method | `money.go:284` |
-| `Money.Value` | method | `money.go:297` |
-| `*Money.Scan` | method | `money.go:304` |
-| `Money.MarshalJSON` | method | `money.go:347` |
-| `*Money.UnmarshalJSON` | method | `money.go:361` |
-| `Money.MarshalText` | method | `money.go:436` |
-| `*Money.UnmarshalText` | method | `money.go:441` |
+| `Money` | struct | `money.go:17` |
+| `NewMoney` | func | `money.go:22` |
+| `ErrMoneyOverflow` | var | `money.go:28` |
+| `NewMoneyFromRupees` | func | `money.go:34` |
+| `NewMoneyFromRupeesChecked` | func | `money.go:40` |
+| `NewMoneyFromFloat` | func | `money.go:53` |
+| `Money.Paise` | method | `money.go:106` |
+| `Money.Rupees` | method | `money.go:111` |
+| `Money.Float64` | method | `money.go:116` |
+| `Money.IsZero` | method | `money.go:121` |
+| `Money.IsPositive` | method | `money.go:126` |
+| `Money.IsNegative` | method | `money.go:131` |
+| `Money.Abs` | method | `money.go:138` |
+| `Money.Negate` | method | `money.go:148` |
+| `Money.Add` | method | `money.go:154` |
+| `Money.Sub` | method | `money.go:160` |
+| `Money.Mul` | method | `money.go:166` |
+| `Money.AddChecked` | method | `money.go:171` |
+| `Money.SubChecked` | method | `money.go:180` |
+| `Money.MulChecked` | method | `money.go:189` |
+| `Money.Split` | method | `money.go:205` |
+| `Money.Allocate` | method | `money.go:270` |
+| `Money.String` | method | `money.go:344` |
+| `Money.Value` | method | `money.go:357` |
+| `*Money.Scan` | method | `money.go:364` |
+| `Money.MarshalJSON` | method | `money.go:407` |
+| `*Money.UnmarshalJSON` | method | `money.go:421` |
+| `Money.MarshalText` | method | `money.go:496` |
+| `*Money.UnmarshalText` | method | `money.go:501` |
 
 ### `pan.go` (30 symbols)
 

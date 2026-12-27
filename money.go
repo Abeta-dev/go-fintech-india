@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 )
 
 // Money represents a monetary amount in Indian Rupees stored as integer paise.
@@ -22,15 +23,28 @@ func NewMoney(paise int64) Money {
 	return Money{paise: paise}
 }
 
+// ErrMoneyOverflow is returned by the checked constructors and arithmetic helpers when the
+// exact result does not fit in signed int64 paise.
+var ErrMoneyOverflow = errors.New("fintechin: money amount overflows int64 paise")
+
 // NewMoneyFromRupees creates a new Money value from whole rupees.
 // Callers must pass rupees within [math.MinInt64/100, math.MaxInt64/100]
-// (±92,233,720,368,547,758 INR) to avoid signed int64 multiplication overflow.
+// (±92,233,720,368,547,758 INR); outside that range the result wraps. Use
+// NewMoneyFromRupeesChecked for untrusted input.
 func NewMoneyFromRupees(rupees int64) Money {
 	return Money{paise: rupees * 100}
 }
 
+// NewMoneyFromRupeesChecked is NewMoneyFromRupees that returns ErrMoneyOverflow instead of
+// wrapping when rupees * 100 does not fit in int64 paise.
+func NewMoneyFromRupeesChecked(rupees int64) (Money, error) {
+	return NewMoney(rupees).MulChecked(100)
+}
+
 // NewMoneyFromFloat creates a new Money value from a float amount in rupees,
-// rounding to the nearest paisa (half away from zero).
+// rounding to the nearest paisa (half away from zero) on the float's shortest decimal
+// representation, so NewMoneyFromFloat(1.005) is 101 paise even though the binary
+// float64 nearest to 1.005 is slightly below it.
 // Non-finite NaN returns zero Money; values outside the signed int64 paise range
 // saturate deterministically at math.MinInt64 or math.MaxInt64 instead of causing
 // undefined float-to-int64 conversion behavior. For untrusted numeric inputs that
@@ -40,28 +54,38 @@ func NewMoneyFromFloat(amount float64) Money {
 	if math.IsNaN(amount) {
 		return Money{}
 	}
-	scaled := math.Round(amount * 100.0)
-	if scaled >= float64(math.MaxInt64) {
+	if m, err := moneyFromFloat(amount); err == nil {
+		return m
+	}
+	if amount > 0 {
 		return Money{paise: math.MaxInt64}
 	}
-	if scaled <= float64(math.MinInt64) {
-		return Money{paise: math.MinInt64}
-	}
-	return Money{paise: int64(scaled)}
+	return Money{paise: math.MinInt64}
 }
 
-// moneyFromFloat converts a finite float64 rupee amount into exact int64 paise,
-// failing closed on NaN, ±Inf, or any value whose rounded paise would fall outside
-// [math.MinInt64, math.MaxInt64] (noting float64(math.MaxInt64) rounds up to 2^63).
+// moneyFromFloat converts a finite float64 rupee amount into exact int64 paise by rounding
+// its shortest decimal representation (as printed by strconv) with ParseINR's integer
+// half-up rule, failing closed on NaN, ±Inf, or any value outside int64 paise.
 func moneyFromFloat(f float64) (Money, error) {
 	if math.IsNaN(f) || math.IsInf(f, 0) {
 		return Money{}, errors.New("fintechin: non-finite float cannot be converted to Money")
 	}
-	scaled := math.Round(f * 100.0)
-	if scaled < float64(math.MinInt64) || scaled >= float64(math.MaxInt64) {
-		return Money{}, fmt.Errorf("fintechin: float amount %g overflows int64 paise", f)
+	absF := math.Abs(f)
+	if absF < 1e-4 {
+		return Money{}, nil
 	}
-	return Money{paise: int64(scaled)}, nil
+	// Signed int64 paise spans ~±9.223372e16 INR; reject extreme exponents before FormatFloat('f')
+	// so inputs like 1e308 never allocate a 309-byte decimal string.
+	if absF > 9.3e16 {
+		return Money{}, fmt.Errorf("fintechin: float amount %g overflows int64 paise: %w", f, ErrMoneyOverflow)
+	}
+	var buf [64]byte
+	formatted := strconv.AppendFloat(buf[:0], f, 'f', -1, 64)
+	m, err := ParseINR(string(formatted))
+	if err != nil {
+		return Money{}, fmt.Errorf("fintechin: float amount %g overflows int64 paise: %w", f, ErrMoneyOverflow)
+	}
+	return m, nil
 }
 
 // parseJSONRupees parses a JSON numeric rupee token without silent float-to-int64 UB.
@@ -125,19 +149,55 @@ func (m Money) Negate() Money {
 	return Money{paise: -m.paise}
 }
 
-// Add returns m + other.
+// Add returns m + other. The sum wraps if it leaves the int64 paise range
+// (about ±92 quadrillion rupees); use AddChecked when either side is untrusted.
 func (m Money) Add(other Money) Money {
 	return Money{paise: m.paise + other.paise}
 }
 
-// Sub returns m - other.
+// Sub returns m - other. The difference wraps if it leaves the int64 paise range;
+// use SubChecked when either side is untrusted.
 func (m Money) Sub(other Money) Money {
 	return Money{paise: m.paise - other.paise}
 }
 
-// Mul returns m * factor.
+// Mul returns m * factor. The product wraps if it leaves the int64 paise range;
+// use MulChecked when the factor or amount is untrusted.
 func (m Money) Mul(factor int64) Money {
 	return Money{paise: m.paise * factor}
+}
+
+// AddChecked returns m + other, or ErrMoneyOverflow if the exact sum does not fit in int64 paise.
+func (m Money) AddChecked(other Money) (Money, error) {
+	sum := m.paise + other.paise
+	if (other.paise > 0 && sum < m.paise) || (other.paise < 0 && sum > m.paise) {
+		return Money{}, ErrMoneyOverflow
+	}
+	return Money{paise: sum}, nil
+}
+
+// SubChecked returns m - other, or ErrMoneyOverflow if the exact difference does not fit in int64 paise.
+func (m Money) SubChecked(other Money) (Money, error) {
+	diff := m.paise - other.paise
+	if (other.paise < 0 && diff < m.paise) || (other.paise > 0 && diff > m.paise) {
+		return Money{}, ErrMoneyOverflow
+	}
+	return Money{paise: diff}, nil
+}
+
+// MulChecked returns m * factor, or ErrMoneyOverflow if the exact product does not fit in int64 paise.
+func (m Money) MulChecked(factor int64) (Money, error) {
+	if m.paise == 0 || factor == 0 {
+		return Money{}, nil
+	}
+	if (m.paise == -1 && factor == math.MinInt64) || (factor == -1 && m.paise == math.MinInt64) {
+		return Money{}, ErrMoneyOverflow
+	}
+	product := m.paise * factor
+	if product/factor != m.paise {
+		return Money{}, ErrMoneyOverflow
+	}
+	return Money{paise: product}, nil
 }
 
 // Split splits m into n parts as evenly as possible, distributing remainder
