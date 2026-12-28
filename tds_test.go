@@ -39,7 +39,7 @@ func TestTDSRateBps(t *testing.T) {
 }
 
 func TestCalculateTDS(t *testing.T) {
-	validPAN := "ABCDE1234F"
+	validPAN := "ABCPE1234F"
 
 	// 1. Standard 194J Professional Services (10% = 1000 bps) with valid PAN
 	res, err := CalculateTDS(NewMoneyFromRupees(50000), TDSSection194JProfessional, validPAN)
@@ -216,7 +216,7 @@ func TestTDSThreshold(t *testing.T) {
 }
 
 func TestCalculateTDSWithThreshold(t *testing.T) {
-	validPAN := "ABCDE1234F"
+	validPAN := "ABCPE1234F"
 	indPAN := "ABCPE1234F"
 	hufPAN := "ABCHE1234F"
 	compPAN := "ABCCE1234F"
@@ -1012,7 +1012,7 @@ func TestCalculateBaseTDS(t *testing.T) {
 	}
 
 	// Verify composition with TDSRateBps matches CalculateTDS with a valid PAN across every statutory section.
-	validPAN := "ABCDE1234F"
+	validPAN := "ABCPE1234F"
 	sample := NewMoneyFromRupees(123456)
 	sections := []TDSSection{
 		TDSSection194CIndividual,
@@ -1069,7 +1069,7 @@ func BenchmarkCalculateBaseTDS(b *testing.B) {
 
 func BenchmarkCalculateTDS(b *testing.B) {
 	gross := NewMoneyFromRupees(100000)
-	pan := "ABCDE1234F"
+	pan := "ABCPE1234F"
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {

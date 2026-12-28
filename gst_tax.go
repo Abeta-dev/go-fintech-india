@@ -115,6 +115,12 @@ func RoundToNearestRupee(m Money) Money {
 	return NewMoney(rupees * 100)
 }
 
+// isIntraStateSupply reports whether a supply is taxed as CGST + SGST: same state, and not the
+// Centre Jurisdiction code, which is always IGST.
+func isIntraStateSupply(sellerStateCode, buyerStateCode string) bool {
+	return sellerStateCode == buyerStateCode && sellerStateCode != gstCentreJurisdictionCode
+}
+
 func buildGSTBreakdown(taxable, totalTax, totalInvoice Money, rateBps int64, sellerStateCode, buyerStateCode string) GSTBreakdown {
 	var (
 		supplyType SupplyType
@@ -124,7 +130,7 @@ func buildGSTBreakdown(taxable, totalTax, totalInvoice Money, rateBps int64, sel
 	)
 
 	totalTaxPaise := totalTax.Paise()
-	if sellerStateCode == buyerStateCode && sellerStateCode != gstCentreJurisdictionCode {
+	if isIntraStateSupply(sellerStateCode, buyerStateCode) {
 		supplyType = SupplyIntraState
 		cgstPaise = totalTaxPaise / 2
 		sgstPaise = totalTaxPaise - cgstPaise
@@ -162,16 +168,35 @@ func validateGSTINPair(sellerGSTIN, buyerGSTIN string) error {
 // including when both sellerStateCode and buyerStateCode are "99".
 //
 // Uses overflow-safe round-half-up arithmetic (returning ErrGSTAmountOverflow if TaxableAmount + TotalTax
-// would overflow int64 paise). Remainder paise on odd total tax amounts in intra-state supplies are
-// assigned to SGST so that CGST + SGST == TotalTax and TaxableAmount + TotalTax == TotalInvoiceAmount
-// with zero paise drift.
-func CalculateGSTByState(taxable Money, rateBps int64, sellerStateCode, buyerStateCode string) (GSTBreakdown, error) {
-	totalTax, err := CalculateGSTAmount(taxable, rateBps)
-	if err != nil {
-		return GSTBreakdown{}, err
+// would overflow int64 paise). In intra-state supplies CGST and SGST are each computed on the taxable
+// value at half the rate and rounded separately, so the two heads are always equal and
+// TotalTax == CGST + SGST (which can be one paisa more than rounding the full rate once).
+func validateGSTInputs(amount Money, rateBps int64, sellerStateCode, buyerStateCode string) error {
+	if amount.Paise() < 0 {
+		return ErrNegativeTaxableAmount
+	}
+	if rateBps < 0 || rateBps > bpsDenominator {
+		return ErrInvalidGSTRate
 	}
 	if !IsValidGSTStateCode(sellerStateCode) || !IsValidGSTStateCode(buyerStateCode) {
-		return GSTBreakdown{}, ErrInvalidStateCode
+		return ErrInvalidStateCode
+	}
+	return nil
+}
+
+func CalculateGSTByState(taxable Money, rateBps int64, sellerStateCode, buyerStateCode string) (GSTBreakdown, error) {
+	if err := validateGSTInputs(taxable, rateBps, sellerStateCode, buyerStateCode); err != nil {
+		return GSTBreakdown{}, err
+	}
+	var totalTax Money
+	if isIntraStateSupply(sellerStateCode, buyerStateCode) {
+		head := mulDivHalfUp(taxable.Paise(), rateBps, 2*bpsDenominator)
+		if head > math.MaxInt64/2 {
+			return GSTBreakdown{}, ErrGSTAmountOverflow
+		}
+		totalTax = NewMoney(2 * head)
+	} else {
+		totalTax = NewMoney(mulDivBpsHalfUp(taxable.Paise(), rateBps))
 	}
 	if taxable.Paise() > math.MaxInt64-totalTax.Paise() {
 		return GSTBreakdown{}, ErrGSTAmountOverflow
@@ -187,17 +212,22 @@ func CalculateGSTByState(taxable Money, rateBps int64, sellerStateCode, buyerSta
 // including when both sellerStateCode and buyerStateCode are "99".
 //
 // Extracts the GST-exclusive taxable value and total GST per CGST Rule 35 via
-// CalculateTaxableFromInclusive and assigns any odd intra-state tax paisa to SGST so that
-// CGST + SGST == TotalTax and TaxableAmount + TotalTax == TotalInvoiceAmount == gross with
-// zero ±1 paisa drift across the full [0, math.MaxInt64] paise range and zero heap allocations.
+// CalculateTaxableFromInclusive. In intra-state supplies each of CGST and SGST is extracted at half
+// the rate and rounded separately (so the heads are equal) and the taxable value absorbs the
+// difference, keeping TaxableAmount + TotalTax == TotalInvoiceAmount == gross across the full
+// [0, math.MaxInt64] paise range with zero heap allocations.
 func CalculateGSTFromInclusiveByState(gross Money, rateBps int64, sellerStateCode, buyerStateCode string) (GSTBreakdown, error) {
-	taxable, totalTax, err := CalculateTaxableFromInclusive(gross, rateBps)
-	if err != nil {
+	if err := validateGSTInputs(gross, rateBps, sellerStateCode, buyerStateCode); err != nil {
 		return GSTBreakdown{}, err
 	}
-	if !IsValidGSTStateCode(sellerStateCode) || !IsValidGSTStateCode(buyerStateCode) {
-		return GSTBreakdown{}, ErrInvalidStateCode
+	var totalTax Money
+	if isIntraStateSupply(sellerStateCode, buyerStateCode) {
+		head := mulDivHalfUp(gross.Paise(), rateBps, 2*(bpsDenominator+rateBps))
+		totalTax = NewMoney(2 * head)
+	} else {
+		totalTax = NewMoney(mulDivHalfUp(gross.Paise(), rateBps, bpsDenominator+rateBps))
 	}
+	taxable := NewMoney(gross.Paise() - totalTax.Paise())
 	return buildGSTBreakdown(taxable, totalTax, gross, rateBps, sellerStateCode, buyerStateCode), nil
 }
 

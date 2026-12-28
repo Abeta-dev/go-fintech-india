@@ -6,10 +6,10 @@ import (
 
 func TestPANValidation(t *testing.T) {
 	validPANs := []string{
-		"ABCDE1234F",
+		"ABCPE1234F",
 		"AAAPL1234C",
 		"BNZPP9876K",
-		"ZZZZZ9999Z",
+		"ZZZGZ9999Z",
 	}
 
 	for _, p := range validPANs {
@@ -33,6 +33,10 @@ func TestPANValidation(t *testing.T) {
 		{"ABCDE123AF", ErrInvalidPANFormat}, // letter at numeric pos
 		{"ABCDE12341", ErrInvalidPANFormat}, // digit at last pos
 		{"abcde1234f", ErrInvalidPANFormat}, // lowercase letters
+		// Well-formed but the 4th (holder type) character is not an assigned code.
+		{"ABCDE1234F", ErrInvalidPANEntityType},
+		{"ZZZZZ9999Z", ErrInvalidPANEntityType},
+		{"AAAXA0000A", ErrInvalidPANEntityType},
 	}
 
 	for _, tc := range invalidPANs {
@@ -87,8 +91,8 @@ func TestPANEntityType(t *testing.T) {
 }
 
 func TestMatchesSurname(t *testing.T) {
-	// 5th character of "ABCDS1234F" is 'S'
-	pan := "ABCDS1234F"
+	// 5th character of "ABCPS1234F" is 'S'
+	pan := "ABCPS1234F"
 	if !MatchesSurname(pan, "Sharma") {
 		t.Errorf("expected true for Sharma, got false")
 	}
@@ -129,12 +133,32 @@ func TestMaskPAN(t *testing.T) {
 }
 
 func BenchmarkValidatePAN(b *testing.B) {
-	testPAN := "ABCDE1234F"
+	testPAN := "ABCPE1234F"
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		if err := ValidatePAN(testPAN); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+func TestUnassignedPANEntityTriggersSection206AA(t *testing.T) {
+	t.Parallel()
+
+	gross := NewMoneyFromRupees(50000)
+	withValid, err := CalculateTDS(gross, TDSSection194JProfessional, "ABCPE1234F")
+	if err != nil {
+		t.Fatalf("CalculateTDS valid PAN: %v", err)
+	}
+	withFake, err := CalculateTDS(gross, TDSSection194JProfessional, "ABCDE1234F")
+	if err != nil {
+		t.Fatalf("CalculateTDS fake PAN: %v", err)
+	}
+	if withValid.Section206AAApplied {
+		t.Fatalf("valid PAN should not trigger Section 206AA: %+v", withValid)
+	}
+	if !withFake.Section206AAApplied || withFake.EffectiveRateBps != Section206AARateBps {
+		t.Fatalf("PAN with unassigned holder type must take the 206AA rate, got %+v", withFake)
 	}
 }

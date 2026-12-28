@@ -130,7 +130,7 @@ func TestRenderAndWriteTDS24QCSV(t *testing.T) {
 
 	rows := []TDS24QRow{
 		{
-			PAN:          "abcde1234f",
+			PAN:          "abcpe1234f",
 			EmployeeName: "Aarav Sharma",
 			PaymentDate:  "2026-04-30",
 			MonthlyGross: NewMoneyFromRupees(100_000),
@@ -156,7 +156,7 @@ func TestRenderAndWriteTDS24QCSV(t *testing.T) {
 	if len(recs) != 3 {
 		t.Fatalf("got %d CSV records, want 3", len(recs))
 	}
-	if recs[1][0] != "ABCDE1234F" || recs[1][2] != "192" || recs[1][7] != "0.00" {
+	if recs[1][0] != "ABCPE1234F" || recs[1][2] != "192" || recs[1][7] != "0.00" {
 		t.Errorf("unexpected row 1: %v", recs[1])
 	}
 	if recs[2][0] != "BNZPM2501F" || recs[2][6] != "475800.00" || recs[2][7] != "39650.00" {
@@ -217,7 +217,7 @@ func TestCalculateTDS24Q(t *testing.T) {
 		MonthlyRecurringGross: NewMoneyFromRupees(100_000),
 		OneTimeBonus:          NewMoneyFromRupees(200_000),
 		Regime:                TaxRegimeNew,
-		PAN:                   "ABCDE1234F",
+		PAN:                   "ABCPE1234F",
 	})
 	if withBonus.MonthlyGross.Paise() != 30_000_000 || withBonus.AnnualGross.Paise() != 140_000_000 {
 		t.Fatalf("bonus annualization wrong: MonthlyGross=%d AnnualGross=%d", withBonus.MonthlyGross.Paise(), withBonus.AnnualGross.Paise())
@@ -235,7 +235,7 @@ func TestCalculateTDS24Q(t *testing.T) {
 		TaxAlreadyDeductedYTD: NewMoneyFromRupees(113_100),
 		RemainingMonths:       3,
 		Regime:                TaxRegimeNew,
-		PAN:                   "ABCDE1234F",
+		PAN:                   "ABCPE1234F",
 	})
 	// AnnualGross = 13.5L + 4.5L + 1L = 19L; Taxable = 18.25L; Slab = 1.65L; Cess = 6,600; AnnualTax = 1,71,600; Rem = 58,500 / 3 = 19,500
 	if midYear.AnnualGross.Paise() != 190_000_000 || midYear.AnnualTax.Paise() != 17_160_000 || midYear.MonthlyTDS.Paise() != 1_950_000 {
@@ -244,7 +244,7 @@ func TestCalculateTDS24Q(t *testing.T) {
 	clampedRem := CalculateTDS24Q(TDS24QInput{
 		MonthlyRecurringGross: NewMoneyFromRupees(150_000),
 		RemainingMonths:       15, // clamped to 12
-		PAN:                   "ABCDE1234F",
+		PAN:                   "ABCPE1234F",
 	})
 	if clampedRem.AnnualGross.Paise() != 180_000_000 {
 		t.Fatalf("RemainingMonths > 12 should clamp to 12, got AnnualGross=%d", clampedRem.AnnualGross.Paise())
@@ -256,7 +256,7 @@ func TestCalculateTDS24Q(t *testing.T) {
 		Regime:                TaxRegimeOld,
 		Age:                   AgeBelow60,
 		AnnualDeductions:      NewMoneyFromRupees(110_000), // Taxable = 6.6L - 50k - 1.1L = 5.0L
-		PAN:                   "ABCDE1234F",
+		PAN:                   "ABCPE1234F",
 	})
 	if oldRebate.StandardDeduction.Paise() != 5_000_000 || oldRebate.TaxableIncome.Paise() != 50_000_000 ||
 		oldRebate.SlabTax.Paise() != 1_250_000 || oldRebate.Rebate87A.Paise() != 1_250_000 || oldRebate.AnnualTax.Paise() != 0 {
@@ -270,7 +270,7 @@ func TestCalculateTDS24Q(t *testing.T) {
 		OneTimeBonus:          NewMoneyFromRupees(50_000),
 		Regime:                TaxRegimeOld,
 		Age:                   AgeBelow60,
-		PAN:                   "ABCDE1234F",
+		PAN:                   "ABCPE1234F",
 	})
 	if oldBelow60.SlabTax.Paise() != 17_250_000 || oldBelow60.AnnualTax.Paise() != 17_940_000 {
 		t.Fatalf("Old Regime Below60 mismatch: %+v", oldBelow60)
@@ -281,7 +281,7 @@ func TestCalculateTDS24Q(t *testing.T) {
 		OneTimeBonus:          NewMoneyFromRupees(50_000),
 		Regime:                TaxRegimeOld,
 		Age:                   AgeSenior60,
-		PAN:                   "ABCDE1234F",
+		PAN:                   "ABCPE1234F",
 	})
 	if oldSenior.SlabTax.Paise() != 17_000_000 || oldSenior.AnnualTax.Paise() != 17_680_000 {
 		t.Fatalf("Old Regime Senior60 mismatch: %+v", oldSenior)
@@ -292,7 +292,7 @@ func TestCalculateTDS24Q(t *testing.T) {
 		OneTimeBonus:          NewMoneyFromRupees(50_000),
 		Regime:                TaxRegimeOld,
 		Age:                   AgeSuperSenior,
-		PAN:                   "ABCDE1234F",
+		PAN:                   "ABCPE1234F",
 	})
 	if oldSuper.SlabTax.Paise() != 16_000_000 || oldSuper.AnnualTax.Paise() != 16_640_000 {
 		t.Fatalf("Old Regime SuperSenior mismatch: %+v", oldSuper)
@@ -305,7 +305,7 @@ func TestCalculateTDS24Q(t *testing.T) {
 	new51L := CalculateTDS24Q(TDS24QInput{
 		OneTimeBonus: NewMoneyFromRupees(5_175_000),
 		Regime:       TaxRegimeNew,
-		PAN:          "ABCDE1234F",
+		PAN:          "ABCPE1234F",
 	})
 	if new51L.TaxableIncome.Paise() != 510_000_000 || new51L.SlabTax.Paise() != 111_000_000 ||
 		new51L.SurchargeMarginalRelief.Paise() != 4_100_000 || new51L.Surcharge.Paise() != 7_000_000 ||
@@ -321,7 +321,7 @@ func TestCalculateTDS24Q(t *testing.T) {
 		OneTimeBonus: NewMoneyFromRupees(10_150_000),
 		Regime:       TaxRegimeOld,
 		Age:          AgeBelow60,
-		PAN:          "ABCDE1234F",
+		PAN:          "ABCPE1234F",
 	})
 	if old101L.SurchargeMarginalRelief.Paise() != 7_512_500 || old101L.Surcharge.Paise() != 35_125_000 {
 		t.Fatalf("Old Regime 1.01Cr surcharge marginal relief mismatch: %+v", old101L)
@@ -331,7 +331,7 @@ func TestCalculateTDS24Q(t *testing.T) {
 	new6Cr := CalculateTDS24Q(TDS24QInput{
 		OneTimeBonus: NewMoneyFromRupees(60_075_000),
 		Regime:       TaxRegimeNew,
-		PAN:          "ABCDE1234F",
+		PAN:          "ABCPE1234F",
 	})
 	// Tax@6Cr New = 3L (up to 24L) + 30% of 5.76Cr (1,72,80,000) = 1,75,80,000; 25% surcharge = 43,95,000
 	if new6Cr.SlabTax.Paise() != 1_758_000_000 || new6Cr.Surcharge.Paise() != 439_500_000 || new6Cr.SurchargeMarginalRelief.Paise() != 0 {
@@ -343,7 +343,7 @@ func TestCalculateTDS24Q(t *testing.T) {
 		OneTimeBonus: NewMoneyFromRupees(50_150_000),
 		Regime:       TaxRegimeOld,
 		Age:          AgeBelow60,
-		PAN:          "ABCDE1234F",
+		PAN:          "ABCPE1234F",
 	})
 	if old501L.SurchargeMarginalRelief.Paise() <= 0 || old501L.Surcharge.Paise() <= 0 {
 		t.Fatalf("Old Regime 5.01Cr must apply 37%% surcharge with marginal relief: %+v", old501L)
@@ -353,7 +353,7 @@ func TestCalculateTDS24Q(t *testing.T) {
 		OneTimeBonus: NewMoneyFromRupees(60_050_000),
 		Regime:       TaxRegimeOld,
 		Age:          AgeBelow60,
-		PAN:          "ABCDE1234F",
+		PAN:          "ABCPE1234F",
 	})
 	// Tax@6Cr Old Below60 = 1,12,500 + 30% of 5.9Cr (1,77,00,000) = 1,78,12,500; 37% sur = 65,90,625
 	if old6Cr.SlabTax.Paise() != 1_781_250_000 || old6Cr.Surcharge.Paise() != 659_062_500 || old6Cr.SurchargeMarginalRelief.Paise() != 0 {
@@ -427,7 +427,7 @@ func TestCalculateTDS24Q(t *testing.T) {
 		OneTimeBonus: NewMoney(100_000_000_000_000_000), // ₹1,000,000 Cr
 		Regime:       TaxRegimeOld,
 		Age:          AgeBelow60,
-		PAN:          "ABCDE1234F",
+		PAN:          "ABCPE1234F",
 	})
 	if hugeIncome.SlabTax.Paise() <= 0 || hugeIncome.Surcharge.Paise() <= 0 || hugeIncome.HealthEducationCess.Paise() <= 0 || hugeIncome.AnnualTax.Paise() <= 0 {
 		t.Fatalf("extreme income TDS24Q overflowed: %+v", hugeIncome)
@@ -441,7 +441,7 @@ func TestCalculateTDS24Q(t *testing.T) {
 		RemainingMonths:       12,
 		Regime:                TaxRegimeOld,
 		Age:                   AgeBelow60,
-		PAN:                   "ABCDE1234F",
+		PAN:                   "ABCPE1234F",
 	})
 	if extremeRecurring.AnnualGross.Paise() != math.MaxInt64 ||
 		extremeRecurring.MonthlyGross.Paise() != math.MaxInt64 ||

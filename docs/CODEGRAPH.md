@@ -264,10 +264,10 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `CalculateGSTAmount` | func | `gst_tax.go:72` |
 | `CalculateTaxableFromInclusive` | func | `gst_tax.go:89` |
 | `RoundToNearestRupee` | func | `gst_tax.go:106` |
-| `CalculateGSTByState` | func | `gst_tax.go:168` |
-| `CalculateGSTFromInclusiveByState` | func | `gst_tax.go:193` |
-| `CalculateGST` | func | `gst_tax.go:207` |
-| `CalculateGSTFromInclusive` | func | `gst_tax.go:217` |
+| `CalculateGSTByState` | func | `gst_tax.go:187` |
+| `CalculateGSTFromInclusiveByState` | func | `gst_tax.go:219` |
+| `CalculateGST` | func | `gst_tax.go:237` |
+| `CalculateGSTFromInclusive` | func | `gst_tax.go:247` |
 
 ### `gstin.go` (11 symbols)
 
@@ -394,12 +394,12 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `EntityLocalAuthority` | const | `pan.go:42` |
 | `EntityArtificialJuridicalPerson` | const | `pan.go:43` |
 | `EntityGovernmentAgency` | const | `pan.go:44` |
-| `ValidatePAN` | func | `pan.go:50` |
-| `IsValidPAN` | func | `pan.go:80` |
-| `EntityType` | func | `pan.go:95` |
-| `EntityTypeFromPAN` | func | `pan.go:127` |
-| `MatchesSurname` | func | `pan.go:133` |
-| `MaskPAN` | func | `pan.go:147` |
+| `ValidatePAN` | func | `pan.go:51` |
+| `IsValidPAN` | func | `pan.go:88` |
+| `EntityType` | func | `pan.go:103` |
+| `EntityTypeFromPAN` | func | `pan.go:133` |
+| `MatchesSurname` | func | `pan.go:139` |
+| `MaskPAN` | func | `pan.go:153` |
 
 ### `payroll_epf_esic.go` (19 symbols)
 

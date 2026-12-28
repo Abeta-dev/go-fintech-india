@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - `NewMoneyFromFloat` and JSON rupee numbers in scientific notation now round the float's shortest decimal form (as `strconv` prints it) with the same integer half-up rule as `ParseINR`, so `NewMoneyFromFloat(1.005)` is 101 paise instead of 100. Out-of-range values still saturate in `NewMoneyFromFloat` and fail closed (now wrapping `ErrMoneyOverflow`) in JSON decoding.
+- `ValidatePAN` now rejects a well-formed PAN whose 4th (holder-type) character is not an assigned code (`P`, `C`, `H`, `F`, `A`, `T`, `B`, `L`, `J`, `G`) with `ErrInvalidPANEntityType`. Previously `ABCDE1234F` validated, so `CalculateTDS` and `CalculateTDSWithThreshold` skipped the Section 206AA / Section 397(2) no-PAN rate for it.
+- `CalculateGSTByState`, `CalculateGST`, `CalculateGSTFromInclusiveByState` and `CalculateGSTFromInclusive` now compute intra-state CGST and SGST each at half the rate and round them separately, so the two heads are always equal. Previously the full-rate tax was rounded once and the odd paisa went to SGST (taxable ₹100.06 at 18% gave CGST 9.00 and SGST 9.01; it now gives 9.01 each, total 18.02). For inclusive amounts the taxable value absorbs the difference so taxable plus tax still equals the gross. The shared golden vector `gst-by-state-02` was updated to this rule.
 
 ## [0.16.0] - 2026-12-23
 

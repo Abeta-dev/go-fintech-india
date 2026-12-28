@@ -44,7 +44,7 @@ alloc, err := fintech.NewMoneyFromRupees(1000).Allocate(50, 30, 20)
 // RoundToNearestRupee(m) applies CGST Section 170 whole-rupee half-up rounding across [math.MinInt64, math.MaxInt64].
 gstTax, err := fintech.CalculateGSTAmount(fintech.NewMoneyFromRupees(10000), fintech.GSTSlab18) // ₹1,800.00
 taxable, gstPart, err := fintech.CalculateTaxableFromInclusive(fintech.NewMoneyFromRupees(11800), fintech.GSTSlab18) // ₹10,000.00 + ₹1,800.00
-inclByState, err := fintech.CalculateGSTFromInclusiveByState(fintech.NewMoneyFromRupees(100), fintech.GSTSlab18, "29", "29") // Taxable ₹84.75, CGST ₹7.62, SGST ₹7.63
+inclByState, err := fintech.CalculateGSTFromInclusiveByState(fintech.NewMoneyFromRupees(100), fintech.GSTSlab18, "29", "29") // Taxable ₹84.74, CGST ₹7.63, SGST ₹7.63
 inclByGSTIN, err := fintech.CalculateGSTFromInclusive(fintech.NewMoneyFromRupees(10300), fintech.GSTSlab3, "29AACCG0527D1Z0", "27AACCG0527D1Z4") // IGST ₹300.00
 
 // 2. Intra-State (CGST + SGST with zero paise drift) vs Inter-State (IGST) by GSTIN or 2-digit State Code
