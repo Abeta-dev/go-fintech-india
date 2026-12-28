@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-28
+
+Overflow-checked `Money` arithmetic (`AddChecked`, `SubChecked`, `MulChecked`, `NewMoneyFromRupeesChecked`, `ErrMoneyOverflow`), decimal-exact `NewMoneyFromFloat` and scientific-notation JSON rupee rounding, strict PAN 4th-character assigned holder-type validation (`ErrInvalidPANEntityType`), and per-head half-rate CGST/SGST rounding across `CalculateGSTByState`, `CalculateGST`, `CalculateGSTFromInclusiveByState`, and `CalculateGSTFromInclusive` — strictly in exact `int64` paise (`Money`) with `100.0%` statement coverage across 31 domain files (476 exported symbols, 127 golden vectors) and zero external dependencies.
+
 ### Added
 - `AddChecked`, `SubChecked`, `MulChecked`, `NewMoneyFromRupeesChecked`, `ErrMoneyOverflow`: Overflow-checked `Money` arithmetic that returns `ErrMoneyOverflow` instead of wrapping. `Add`, `Sub`, `Mul` and `NewMoneyFromRupees` keep their wrapping behaviour, now documented, for compatibility.
 
@@ -14,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `NewMoneyFromFloat` and JSON rupee numbers in scientific notation now round the float's shortest decimal form (as `strconv` prints it) with the same integer half-up rule as `ParseINR`, so `NewMoneyFromFloat(1.005)` is 101 paise instead of 100. Out-of-range values still saturate in `NewMoneyFromFloat` and fail closed (now wrapping `ErrMoneyOverflow`) in JSON decoding.
 - `ValidatePAN` now rejects a well-formed PAN whose 4th (holder-type) character is not an assigned code (`P`, `C`, `H`, `F`, `A`, `T`, `B`, `L`, `J`, `G`) with `ErrInvalidPANEntityType`. Previously `ABCDE1234F` validated, so `CalculateTDS` and `CalculateTDSWithThreshold` skipped the Section 206AA / Section 397(2) no-PAN rate for it.
 - `CalculateGSTByState`, `CalculateGST`, `CalculateGSTFromInclusiveByState` and `CalculateGSTFromInclusive` now compute intra-state CGST and SGST each at half the rate and round them separately, so the two heads are always equal. Previously the full-rate tax was rounded once and the odd paisa went to SGST (taxable ₹100.06 at 18% gave CGST 9.00 and SGST 9.01; it now gives 9.01 each, total 18.02). For inclusive amounts the taxable value absorbs the difference so taxable plus tax still equals the gross. The shared golden vector `gst-by-state-02` was updated to this rule.
+
+### Documentation
+- Verified `100.0%` statement coverage across the root package and `examples/checkout_verification`, synchronized `docs/CODEGRAPH.md` across all 31 domain files (476 exported AST `file:line` symbol coordinates), and aligned `AGENTS.md`, `README.md`, `SECURITY.md` (`0.17.x` Active / Current), `docs/ARCHITECTURE.md`, `docs/FLOWS.md`, `docs/GOLDEN_VECTORS.md`, `docs/VERSIONING.md`, `docs/index.html`, `llms.txt`, `docs/llms.txt`, `skills/*/SKILL.md`, `scripts/check_version.sh`, and `.github/` governance/agent/instruction specs to `v0.17.0`.
 
 ## [0.16.0] - 2026-12-23
 

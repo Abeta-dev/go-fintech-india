@@ -1,9 +1,9 @@
 ---
 name: go-fintech-india-payments-upi
-description: NPCI UPI VPA validation, PSP handle lookup, upi://pay deep-link URI generation/parsing, constant-time Razorpay/Cashfree (including injectable-clock ValidateCashfreeWebhookAt)/PhonePe webhook verification, and opt-in pure-stdlib Razorpay & Cashfree gateway adapters using github.com/abeta-dev/go-fintech-india (v0.16.0).
+description: NPCI UPI VPA validation, PSP handle lookup, upi://pay deep-link URI generation/parsing, constant-time Razorpay/Cashfree (including injectable-clock ValidateCashfreeWebhookAt)/PhonePe webhook verification, and opt-in pure-stdlib Razorpay & Cashfree gateway adapters using github.com/abeta-dev/go-fintech-india (v0.17.0).
 ---
 
-# `go-fintech-india-payments-upi` Subskill (`v0.16.0`)
+# `go-fintech-india-payments-upi` Subskill (`v0.17.0`)
 
 Import: `fintech "github.com/abeta-dev/go-fintech-india"`
 
