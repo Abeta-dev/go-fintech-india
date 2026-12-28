@@ -5,7 +5,8 @@
 // neo-banks, and e-commerce platforms operating within the Indian financial ecosystem.
 //
 // Features & Standards Compliance:
-//   - Money & Currency: Remainder-safe integer paise financial arithmetic, proportional
+//   - Money & Currency: Remainder-safe integer paise financial arithmetic, overflow-checked
+//     arithmetic (AddChecked, SubChecked, MulChecked, NewMoneyFromRupeesChecked), proportional
 //     allocation algorithms, exact integer-paise JSON rupee unmarshaling without float64
 //     drift (FlexPaise), Lakhs & Crores formatting (e.g. ₹12,34,567.89), and legal
 //     words representation for cheque printing per Indian banking conventions.
