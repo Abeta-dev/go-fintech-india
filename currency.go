@@ -132,10 +132,31 @@ func FormatINRSymbol(paise int64) string {
 	return string(res)
 }
 
+// ErrSubPaisa is returned by ParseINRExact for an amount with more than two
+// decimal places, which cannot be represented in whole paise.
+var ErrSubPaisa = errors.New("fintechin: amount has more than two decimal places")
+
+// ParseINRExact is ParseINR without rounding: an amount with more than two
+// decimal places (for example "1.005") returns ErrSubPaisa instead of being
+// rounded to the nearest paisa. Use it where a silently rounded amount would be
+// wrong, such as payment requests or ledger imports.
+func ParseINRExact(s string) (Money, error) {
+	cleaned, _, err := stripCurrencyAndSigns(s)
+	if err != nil {
+		return Money{}, err
+	}
+	if dot := strings.IndexByte(cleaned, '.'); dot >= 0 && len(cleaned)-dot-1 > 2 {
+		return Money{}, fmt.Errorf("%w: %q", ErrSubPaisa, s)
+	}
+	return ParseINR(s)
+}
+
 // ParseINR parses an Indian Rupee string representation into Money.
 // Supports strings with or without currency symbols ("₹", "Rs.", "Rs", "INR"),
 // commas, negative signs, and decimals (e.g. "₹12,34,567.89", "12,34,567.89", "1234567.89", "-₹50,000.00").
 // Uses pure integer decimal parsing (zero float64 rounding errors) and guards against int64 paise overflow.
+// More than two decimal places are rounded half-up on the third digit, and later
+// digits are ignored ("1.005" is 101 paise); use ParseINRExact to reject them.
 func ParseINR(s string) (Money, error) {
 	cleaned, isNegative, err := stripCurrencyAndSigns(s)
 	if err != nil {

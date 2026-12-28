@@ -84,7 +84,49 @@ func (r *AgingReport) Add(dueDate time.Time, amount Money) {
 	r.AddInvoice("", dueDate, amount)
 }
 
+// AddInvoiceChecked is AddInvoice with overflow checks: it returns
+// ErrMoneyOverflow and leaves the report unchanged when adding amount would
+// overflow the bucket or the total.
+func (r *AgingReport) AddInvoiceChecked(invoiceID string, dueDate time.Time, amount Money) error {
+	bucket := CategorizeAging(dueDate, r.AsOfDate)
+	target := r.bucketField(bucket)
+	newBucket, err := target.AddChecked(amount)
+	if err != nil {
+		return err
+	}
+	newTotal, err := r.Total.AddChecked(amount)
+	if err != nil {
+		return err
+	}
+	*target = newBucket
+	r.Total = newTotal
+	r.Items = append(r.Items, AgingItem{
+		InvoiceID: invoiceID,
+		DueDate:   dueDate,
+		Amount:    amount,
+		Bucket:    bucket,
+	})
+	return nil
+}
+
+func (r *AgingReport) bucketField(bucket AgingBucket) *Money {
+	switch bucket {
+	case Bucket31To60:
+		return &r.Bucket31To60
+	case Bucket61To90:
+		return &r.Bucket61To90
+	case Bucket91To180:
+		return &r.Bucket91To180
+	case BucketAbove180:
+		return &r.BucketAbove180
+	default:
+		return &r.Bucket0To30
+	}
+}
+
 // AddInvoice adds an identified invoice balance to the appropriate aging bucket and logs the item.
+// Bucket and total sums wrap on int64 paise overflow; use AddInvoiceChecked for
+// untrusted amounts.
 func (r *AgingReport) AddInvoice(invoiceID string, dueDate time.Time, amount Money) {
 	bucket := CategorizeAging(dueDate, r.AsOfDate)
 	switch bucket {
