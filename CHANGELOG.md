@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-29
+
+Exact-paisa rupee input parsing (`ParseINRExact`, `ErrSubPaisa`) and overflow-checked trade receivables aging (`AgingReport.AddInvoiceChecked`, `ErrMoneyOverflow`), plus `ErrMoneyOverflow` wrapping on `ParseINR` int64 overflow errors and clarified rounding/wrapping godoc on `ParseINR` and `AddInvoice` — strictly in exact `int64` paise (`Money`) with `100.0%` statement coverage across 31 domain files (479 exported symbols, 127 golden vectors) and zero external dependencies.
+
 ### Added
 - `ParseINRExact` rejects amounts with strictly more than two decimal digits (trailing zeros included, as `"1.000"`) with `ErrSubPaisa` instead of rounding them, for payment requests and ledger imports where a rounded amount would be wrong. Malformed and overflowing input keeps `ParseINR`'s error and never reports `ErrSubPaisa`.
 - `AddInvoiceChecked` on `AgingReport` adds an invoice with overflow checks and returns `ErrMoneyOverflow`, leaving the report unchanged, instead of wrapping the bucket and total.
@@ -16,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 - `ParseINR` godoc now states that a third decimal is rounded half away from zero (`"-1.005"` is -101 paise) and later digits are ignored; `AddInvoice` godoc states that sums wrap.
+- Verified `100.0%` statement coverage across the root package and `examples/checkout_verification`, synchronized `docs/CODEGRAPH.md` across all 31 domain files (479 exported AST `file:line` symbol coordinates), and aligned `AGENTS.md`, `README.md`, `SECURITY.md` (`0.18.x` Active / Current), `docs/ARCHITECTURE.md`, `docs/FLOWS.md`, `docs/GOLDEN_VECTORS.md`, `docs/VERSIONING.md`, `docs/index.html`, `llms.txt`, `docs/llms.txt`, `skills/*/SKILL.md`, `scripts/check_version.sh`, and `.github/` governance/agent/instruction specs to `v0.18.0`.
 
 
 ## [0.17.0] - 2026-12-28
