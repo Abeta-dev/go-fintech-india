@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"time"
@@ -779,4 +780,15 @@ func ExampleNewGatewayRegistry() {
 
 	// Output:
 	// [cashfree razorpay]
+}
+
+func ExampleParseINRExact() {
+	m, err := fintechin.ParseINRExact("₹1,234.50")
+	fmt.Println(m.Paise(), err)
+
+	_, err = fintechin.ParseINRExact("1.005")
+	fmt.Println(errors.Is(err, fintechin.ErrSubPaisa))
+	// Output:
+	// 123450 <nil>
+	// true
 }

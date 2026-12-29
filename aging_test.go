@@ -1,6 +1,7 @@
 package fintechin
 
 import (
+	"errors"
 	"math"
 	"testing"
 	"time"
@@ -156,4 +157,96 @@ func TestAgingReport(t *testing.T) {
 	if Bucket0To30.String() != "0-30 days" {
 		t.Errorf("Bucket0To30.String() = %q", Bucket0To30.String())
 	}
+}
+
+func TestAgingReport_AddInvoiceChecked(t *testing.T) {
+	asOf := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	r := NewAgingReport(asOf)
+	cases := []struct {
+		days int
+		get  func() Money
+	}{
+		{10, func() Money { return r.Bucket0To30 }},
+		{45, func() Money { return r.Bucket31To60 }},
+		{75, func() Money { return r.Bucket61To90 }},
+		{120, func() Money { return r.Bucket91To180 }},
+		{400, func() Money { return r.BucketAbove180 }},
+	}
+	for _, c := range cases {
+		if err := r.AddInvoiceChecked("inv", asOf.AddDate(0, 0, -c.days), NewMoney(100)); err != nil {
+			t.Fatal(err)
+		}
+		if c.get() != NewMoney(100) {
+			t.Fatalf("bucket for %d days = %v", c.days, c.get())
+		}
+	}
+	if r.Total != NewMoney(500) || len(r.Items) != 5 {
+		t.Fatalf("total = %v, items = %d", r.Total, len(r.Items))
+	}
+
+	// A zero amount is recorded and changes no sum.
+	if err := r.AddInvoiceChecked("zero", asOf, Money{}); err != nil {
+		t.Fatal(err)
+	}
+	if r.Bucket0To30 != NewMoney(100) || r.Total != NewMoney(500) || len(r.Items) != 6 {
+		t.Fatalf("zero add: bucket = %v, total = %v, items = %d", r.Bucket0To30, r.Total, len(r.Items))
+	}
+
+	unchanged := func(t *testing.T, name string, rep *AgingReport, want AgingReport, items int) {
+		t.Helper()
+		if rep.Bucket0To30 != want.Bucket0To30 || rep.Bucket31To60 != want.Bucket31To60 ||
+			rep.Total != want.Total || len(rep.Items) != items {
+			t.Fatalf("%s: a failed add must leave the report unchanged, got %+v", name, rep)
+		}
+	}
+
+	big := NewAgingReport(asOf)
+	if err := big.AddInvoiceChecked("a", asOf, NewMoney(math.MaxInt64)); err != nil {
+		t.Fatal(err)
+	}
+	before := *big
+	if err := big.AddInvoiceChecked("b", asOf, NewMoney(1)); !errors.Is(err, ErrMoneyOverflow) {
+		t.Fatalf("bucket overflow error = %v", err)
+	}
+	unchanged(t, "same-bucket overflow", big, before, 1)
+
+	split := NewAgingReport(asOf)
+	_ = split.AddInvoiceChecked("a", asOf, NewMoney(math.MaxInt64))
+	before = *split
+	if err := split.AddInvoiceChecked("b", asOf.AddDate(0, 0, -45), NewMoney(1)); !errors.Is(err, ErrMoneyOverflow) {
+		t.Fatalf("total overflow error = %v", err)
+	}
+	unchanged(t, "split-bucket overflow", split, before, 1)
+
+	under := NewAgingReport(asOf)
+	if err := under.AddInvoiceChecked("a", asOf, NewMoney(math.MinInt64)); err != nil {
+		t.Fatal(err)
+	}
+	before = *under
+	if err := under.AddInvoiceChecked("b", asOf, NewMoney(-1)); !errors.Is(err, ErrMoneyOverflow) {
+		t.Fatalf("same-bucket underflow error = %v", err)
+	}
+	unchanged(t, "same-bucket underflow", under, before, 1)
+
+	underSplit := NewAgingReport(asOf)
+	_ = underSplit.AddInvoiceChecked("a", asOf, NewMoney(math.MinInt64))
+	before = *underSplit
+	if err := underSplit.AddInvoiceChecked("b", asOf.AddDate(0, 0, -45), NewMoney(-1)); !errors.Is(err, ErrMoneyOverflow) {
+		t.Fatalf("split-bucket underflow error = %v", err)
+	}
+	unchanged(t, "split-bucket underflow", underSplit, before, 1)
+
+	// Opposite signs in other buckets keep the total in range while one bucket
+	// would overflow; the bucket check alone must reject it.
+	cross := NewAgingReport(asOf)
+	_ = cross.AddInvoiceChecked("a", asOf, NewMoney(math.MaxInt64))
+	_ = cross.AddInvoiceChecked("credit", asOf.AddDate(0, 0, -45), NewMoney(-10))
+	before = *cross
+	if before.Total != NewMoney(math.MaxInt64-10) {
+		t.Fatalf("cross setup total = %v", before.Total)
+	}
+	if err := cross.AddInvoiceChecked("b", asOf, NewMoney(1)); !errors.Is(err, ErrMoneyOverflow) {
+		t.Fatalf("cross-sign bucket-only overflow error = %v", err)
+	}
+	unchanged(t, "cross-sign bucket-only overflow", cross, before, 2)
 }

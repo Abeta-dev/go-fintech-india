@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `ParseINRExact` rejects amounts with strictly more than two decimal digits (trailing zeros included, as `"1.000"`) with `ErrSubPaisa` instead of rounding them, for payment requests and ledger imports where a rounded amount would be wrong. Malformed and overflowing input keeps `ParseINR`'s error and never reports `ErrSubPaisa`.
+- `AddInvoiceChecked` on `AgingReport` adds an invoice with overflow checks and returns `ErrMoneyOverflow`, leaving the report unchanged, instead of wrapping the bucket and total.
+
+### Changed
+- `ParseINR` overflow errors (an amount outside int64 paise) now also wrap `ErrMoneyOverflow`. The error text gains that suffix; every other error and every parsed value is unchanged.
+
+### Documentation
+- `ParseINR` godoc now states that a third decimal is rounded half away from zero (`"-1.005"` is -101 paise) and later digits are ignored; `AddInvoice` godoc states that sums wrap.
+
+
 ## [0.17.0] - 2026-12-28
 
 Overflow-checked `Money` arithmetic (`AddChecked`, `SubChecked`, `MulChecked`, `NewMoneyFromRupeesChecked`, `ErrMoneyOverflow`), decimal-exact `NewMoneyFromFloat` and scientific-notation JSON rupee rounding, strict PAN 4th-character assigned holder-type validation (`ErrInvalidPANEntityType`), and per-head half-rate CGST/SGST rounding across `CalculateGSTByState`, `CalculateGST`, `CalculateGSTFromInclusiveByState`, and `CalculateGSTFromInclusive` — strictly in exact `int64` paise (`Money`) with `100.0%` statement coverage across 31 domain files (476 exported symbols, 127 golden vectors) and zero external dependencies.

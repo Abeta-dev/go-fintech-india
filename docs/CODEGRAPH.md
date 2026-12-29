@@ -11,7 +11,7 @@ This deterministic AST index maps every production package, internal/external de
 | **Module** | `github.com/abeta-dev/go-fintech-india` (`v0.17.0`) |
 | **Indexed Go Packages** | `1` (`1` Depth-0 internal leaf packages) |
 | **Domain Source Files** | `31` |
-| **Exported AST Symbols** | `476` (types, interfaces, structs, functions, methods, consts, vars) |
+| **Exported AST Symbols** | `479` (types, interfaces, structs, functions, methods, consts, vars) |
 | **Distinct External Packages Imported** | `0` |
 | **Local Semantic Graph (Optional)** | `graphify-out/GRAPH_REPORT.md` & `graphify-out/graph.json` (gitignored local cache) |
 
@@ -21,7 +21,7 @@ Zero third-party imports across the root package (`100%` Go standard library; ve
 
 | Package | DAG Depth | Internal Imports | External Imports | Stdlib Imports | Exported Symbols |
 | :--- | :---: | :--- | :--- | :---: | :---: |
-| `.` | 0 | _none_ | _stdlib only_ | 28 | 476 |
+| `.` | 0 | _none_ | _stdlib only_ | 28 | 479 |
 
 ## 3. Exported Symbol Coordinates (`file:line`)
 
@@ -52,7 +52,7 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `IsValidBankAccount` | func | `account.go:48` |
 | `MaskBankAccount` | func | `account.go:54` |
 
-### `aging.go` (18 symbols)
+### `aging.go` (19 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
@@ -69,11 +69,12 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `AgingReport` | struct | `aging.go:63` |
 | `NewAgingReport` | func | `aging.go:75` |
 | `*AgingReport.Add` | method | `aging.go:83` |
-| `*AgingReport.AddInvoice` | method | `aging.go:88` |
-| `*AgingReport.BucketAmount` | method | `aging.go:112` |
-| `*AgingReport.TotalAmount` | method | `aging.go:130` |
-| `*AgingReport.Count` | method | `aging.go:135` |
-| `*AgingReport.Percentage` | method | `aging.go:140` |
+| `*AgingReport.AddInvoiceChecked` | method | `aging.go:90` |
+| `*AgingReport.AddInvoice` | method | `aging.go:130` |
+| `*AgingReport.BucketAmount` | method | `aging.go:144` |
+| `*AgingReport.TotalAmount` | method | `aging.go:162` |
+| `*AgingReport.Count` | method | `aging.go:167` |
+| `*AgingReport.Percentage` | method | `aging.go:172` |
 
 ### `challan.go` (13 symbols)
 
@@ -93,7 +94,7 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `CalculateTDS201Interest` | func | `challan.go:137` |
 | `CalculateTDS201InterestRule119A` | func | `challan.go:147` |
 
-### `currency.go` (5 symbols)
+### `currency.go` (7 symbols)
 
 | Symbol | Kind | Coordinate |
 | :--- | :--- | :--- |
@@ -101,7 +102,9 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `FormatINR` | func | `currency.go:65` |
 | `AppendINRSymbol` | func | `currency.go:73` |
 | `FormatINRSymbol` | func | `currency.go:129` |
-| `ParseINR` | func | `currency.go:139` |
+| `ErrSubPaisa` | var | `currency.go:140` |
+| `ParseINRExact` | func | `currency.go:147` |
+| `ParseINR` | func | `currency.go:159` |
 
 ### `donation80g.go` (20 symbols)
 

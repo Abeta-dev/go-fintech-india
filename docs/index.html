@@ -650,7 +650,7 @@
             <strong>Dependencies:</strong> <span>0 external (Pure Go stdlib)</span>
           </div>
           <div class="status-pill" role="listitem">
-            <strong>Exported API:</strong> <span>476 verified symbols (31 domain files)</span>
+            <strong>Exported API:</strong> <span>479 verified symbols (31 domain files)</span>
           </div>
         </div>
 
@@ -690,7 +690,7 @@
               </tr>
               <tr>
                 <td><strong>Lakhs/Crores &amp; Legal Words</strong></td>
-                <td><code>FormatINR</code>, <code>AppendINR</code>, <code>ParseINR</code>, <code>InWords</code></td>
+                <td><code>FormatINR</code>, <code>AppendINR</code>, <code>ParseINR</code>, <code>ParseINRExact</code>, <code>ErrSubPaisa</code>, <code>InWords</code></td>
                 <td>Canonical Indian digit grouping (<code>₹12,34,567.89</code>), zero-allocation byte appending, and overflow-safe cheque words (including <code>math.MinInt64</code>).</td>
               </tr>
               <tr>
@@ -720,7 +720,7 @@
               </tr>
               <tr>
                 <td><strong>Financial Year &amp; MCA Aging</strong></td>
-                <td><code>FYFromDate</code>, <code>FYFromDateIST</code>, <code>FinancialYear.BoundsUTCIST</code>, <code>AdvanceTaxDueDates</code>, <code>NewAgingReport</code></td>
+                <td><code>FYFromDate</code>, <code>FYFromDateIST</code>, <code>FinancialYear.BoundsUTCIST</code>, <code>AdvanceTaxDueDates</code>, <code>NewAgingReport</code>, <code>AgingReport.AddInvoiceChecked</code></td>
                 <td>April 1 – March 31 FY/AY resolution, zero-alloc half-open IST-to-UTC bounds (<code>[Apr 1 00:00 IST, next Apr 1 00:00 IST)</code>), Section 211 quarterly advance tax schedules (15%, 45%, 75%, 100%), and MCA Schedule III receivables aging buckets.</td>
               </tr>
               <tr>
@@ -969,12 +969,12 @@ func main() {
               <tr>
                 <td><code>go-fintech-india</code></td>
                 <td><code>skills/go-fintech-india/SKILL.md</code></td>
-                <td>Umbrella router for all 476 exported symbols across 31 domain files, zero-dependency rules, and verification gates.</td>
+                <td>Umbrella router for all 479 exported symbols across 31 domain files, zero-dependency rules, and verification gates.</td>
               </tr>
               <tr>
                 <td><code>go-fintech-india-money-tax</code></td>
                 <td><code>skills/go-fintech-india-money-tax/SKILL.md</code></td>
-                <td>Exact <code>int64</code> paise <code>Money</code>, <code>FlexPaise</code>, <code>Split</code>, <code>Allocate</code>, <code>CalculateGSTAmount</code>, <code>CalculateTaxableFromInclusive</code>, <code>CalculateGSTFromInclusiveByState</code>, <code>CalculateGSTFromInclusive</code>, <code>RoundToNearestRupee</code>, <code>GSTSlab40</code>, <code>CalculateGST</code>, <code>CalculateBaseTDS</code>, <code>CalculateTDS</code>, <code>CalculateTDSWithThreshold</code>, <code>CalculateTDSWithAggregates</code>, <code>TDSThresholdInput</code>, <code>TDSThreshold</code>, <code>TDSPaymentCode</code>, <code>TDSPaymentCodeIST</code>, <code>DeducteeKindFromPAN</code>, <code>ResolveTaxReference</code>, <code>TaxRefTDS194A</code>, <code>EvaluateDonation80G</code>, <code>CalculateCashRunway</code>, <code>ProjectCashflow</code>, <code>FormatINR</code>, <code>InWords</code>, <code>FinancialYear</code>, <code>BoundsUTCIST</code>, <code>AgingReport</code>, <code>CalculateEPFWithOptions</code>, <code>CalculateESICWithOptions</code>, <code>CalculateTDS24Q</code>, <code>CalculateGratuity</code>, <code>StatutoryChallanDueDate</code>, <code>CalculateTDS201Interest</code>, <code>CalculateTDS201InterestRule119A</code>, and <code>WriteTallyVouchersXML</code>.</td>
+                <td>Exact <code>int64</code> paise <code>Money</code>, <code>FlexPaise</code>, <code>Split</code>, <code>Allocate</code>, <code>CalculateGSTAmount</code>, <code>CalculateTaxableFromInclusive</code>, <code>CalculateGSTFromInclusiveByState</code>, <code>CalculateGSTFromInclusive</code>, <code>RoundToNearestRupee</code>, <code>GSTSlab40</code>, <code>CalculateGST</code>, <code>CalculateBaseTDS</code>, <code>CalculateTDS</code>, <code>CalculateTDSWithThreshold</code>, <code>CalculateTDSWithAggregates</code>, <code>TDSThresholdInput</code>, <code>TDSThreshold</code>, <code>TDSPaymentCode</code>, <code>TDSPaymentCodeIST</code>, <code>DeducteeKindFromPAN</code>, <code>ResolveTaxReference</code>, <code>TaxRefTDS194A</code>, <code>EvaluateDonation80G</code>, <code>CalculateCashRunway</code>, <code>ProjectCashflow</code>, <code>FormatINR</code>, <code>ParseINRExact</code>, <code>ErrSubPaisa</code>, <code>InWords</code>, <code>FinancialYear</code>, <code>BoundsUTCIST</code>, <code>AgingReport</code> (<code>AddInvoiceChecked</code>), <code>CalculateEPFWithOptions</code>, <code>CalculateESICWithOptions</code>, <code>CalculateTDS24Q</code>, <code>CalculateGratuity</code>, <code>StatutoryChallanDueDate</code>, <code>CalculateTDS201Interest</code>, <code>CalculateTDS201InterestRule119A</code>, and <code>WriteTallyVouchersXML</code>.</td>
               </tr>
               <tr>
                 <td><code>go-fintech-india-kyc-statutory</code></td>
