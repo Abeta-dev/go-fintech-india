@@ -1,6 +1,7 @@
 package fintechin
 
 import (
+	"errors"
 	"math"
 	"testing"
 )
@@ -193,5 +194,84 @@ func BenchmarkParseINR(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		_, _ = ParseINR(s)
+	}
+}
+
+func TestParseINRExact(t *testing.T) {
+	// Valid amounts with at most two decimal digits match ParseINR exactly.
+	for _, in := range []string{
+		"₹1,234.50", "1234.5", "1234", "-₹50,000.00", "0.01", "-0.00", "(100.00)", "(₹1,234.5)",
+		"92233720368547758.07", "-92233720368547758.08", "1.", ".5",
+	} {
+		want, err := ParseINR(in)
+		if err != nil {
+			t.Fatalf("ParseINR(%q): %v", in, err)
+		}
+		got, err := ParseINRExact(in)
+		if err != nil || got != want {
+			t.Fatalf("ParseINRExact(%q) = %v, %v; want %v", in, got, err, want)
+		}
+	}
+	if m, _ := ParseINRExact("92233720368547758.07"); m.Paise() != math.MaxInt64 {
+		t.Fatalf("MaxInt64 boundary = %d", m.Paise())
+	}
+	if m, _ := ParseINRExact("-92233720368547758.08"); m.Paise() != math.MinInt64 {
+		t.Fatalf("MinInt64 boundary = %d", m.Paise())
+	}
+	if m, _ := ParseINRExact("-0.00"); !m.IsZero() {
+		t.Fatalf("-0.00 = %v, want zero", m)
+	}
+
+	// Strictly more than two decimal digits is ErrSubPaisa, trailing zeros included.
+	for _, in := range []string{
+		"1.005", "₹12,34,567.891", "-0.001", "1.000", "12.34000", "(1.005)", "-0.000",
+		"92233720368547758.070", "-92233720368547758.080", "92233720368547758.069",
+	} {
+		if _, err := ParseINRExact(in); !errors.Is(err, ErrSubPaisa) {
+			t.Fatalf("ParseINRExact(%q) error = %v, want ErrSubPaisa", in, err)
+		}
+	}
+
+	// One paisa (or any fraction of one) past either boundary is overflow, not ErrSubPaisa.
+	for _, in := range []string{
+		"92233720368547758.08", "-92233720368547758.09", "92233720368547758.071", "-92233720368547758.0801",
+		"92233720368547759", "99999999999999999999999999999.000", "92233720368547759.000",
+	} {
+		_, err := ParseINRExact(in)
+		if !errors.Is(err, ErrMoneyOverflow) || errors.Is(err, ErrSubPaisa) {
+			t.Fatalf("ParseINRExact(%q) error = %v, want ErrMoneyOverflow only", in, err)
+		}
+	}
+	// ParseINR rounds first, so ".071" and "-.0801" still fit; the rest overflow.
+	for _, in := range []string{
+		"92233720368547758.08", "-92233720368547758.09", "92233720368547758.075", "92233720368547759",
+		"99999999999999999999999999999.000",
+	} {
+		if _, err := ParseINR(in); !errors.Is(err, ErrMoneyOverflow) {
+			t.Fatalf("ParseINR(%q) error = %v, want ErrMoneyOverflow", in, err)
+		}
+	}
+
+	// Malformed input keeps ParseINR's error and is never ErrSubPaisa.
+	for _, in := range []string{
+		"", "abc", "1.2.3", "abc.def", "100.5,0", "1.5e2", "1.१", "((100.00))", "1.00\x00", "1.0000x", "-(1.000)",
+	} {
+		_, err := ParseINRExact(in)
+		if err == nil || errors.Is(err, ErrSubPaisa) {
+			t.Fatalf("ParseINRExact(%q) error = %v, want a non-ErrSubPaisa parse error", in, err)
+		}
+		_, plainErr := ParseINR(in)
+		if plainErr == nil || plainErr.Error() != err.Error() {
+			t.Fatalf("ParseINRExact(%q) error = %v, ParseINR error = %v; want the same", in, err, plainErr)
+		}
+	}
+}
+
+func TestParseINR_RoundsHalfAwayFromZero(t *testing.T) {
+	for in, want := range map[string]int64{"1.005": 101, "-1.005": -101, "1.004": 100, "-1.0049": -100} {
+		m, err := ParseINR(in)
+		if err != nil || m.Paise() != want {
+			t.Fatalf("ParseINR(%q) = %v, %v; want %d", in, m.Paise(), err, want)
+		}
 	}
 }

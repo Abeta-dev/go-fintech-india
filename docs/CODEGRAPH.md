@@ -71,10 +71,10 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `*AgingReport.Add` | method | `aging.go:83` |
 | `*AgingReport.AddInvoiceChecked` | method | `aging.go:90` |
 | `*AgingReport.AddInvoice` | method | `aging.go:130` |
-| `*AgingReport.BucketAmount` | method | `aging.go:154` |
-| `*AgingReport.TotalAmount` | method | `aging.go:172` |
-| `*AgingReport.Count` | method | `aging.go:177` |
-| `*AgingReport.Percentage` | method | `aging.go:182` |
+| `*AgingReport.BucketAmount` | method | `aging.go:144` |
+| `*AgingReport.TotalAmount` | method | `aging.go:162` |
+| `*AgingReport.Count` | method | `aging.go:167` |
+| `*AgingReport.Percentage` | method | `aging.go:172` |
 
 ### `challan.go` (13 symbols)
 
@@ -102,9 +102,9 @@ Use these exact `file:line` coordinates in **Step 6** to verify signatures and e
 | `FormatINR` | func | `currency.go:65` |
 | `AppendINRSymbol` | func | `currency.go:73` |
 | `FormatINRSymbol` | func | `currency.go:129` |
-| `ErrSubPaisa` | var | `currency.go:137` |
-| `ParseINRExact` | func | `currency.go:143` |
-| `ParseINR` | func | `currency.go:160` |
+| `ErrSubPaisa` | var | `currency.go:140` |
+| `ParseINRExact` | func | `currency.go:147` |
+| `ParseINR` | func | `currency.go:159` |
 
 ### `donation80g.go` (20 symbols)
 

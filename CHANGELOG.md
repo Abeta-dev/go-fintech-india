@@ -8,11 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- `ParseINRExact` rejects amounts with more than two decimal places with `ErrSubPaisa` instead of rounding them, for payment requests and ledger imports where a rounded amount would be wrong.
+- `ParseINRExact` rejects amounts with strictly more than two decimal digits (trailing zeros included, as `"1.000"`) with `ErrSubPaisa` instead of rounding them, for payment requests and ledger imports where a rounded amount would be wrong. Malformed and overflowing input keeps `ParseINR`'s error and never reports `ErrSubPaisa`.
 - `AddInvoiceChecked` on `AgingReport` adds an invoice with overflow checks and returns `ErrMoneyOverflow`, leaving the report unchanged, instead of wrapping the bucket and total.
 
+### Changed
+- `ParseINR` overflow errors (an amount outside int64 paise) now also wrap `ErrMoneyOverflow`. The error text gains that suffix; every other error and every parsed value is unchanged.
+
 ### Documentation
-- `ParseINR` godoc now states that a third decimal is rounded half-up and later digits are ignored; `AddInvoice` godoc states that sums wrap.
+- `ParseINR` godoc now states that a third decimal is rounded half away from zero (`"-1.005"` is -101 paise) and later digits are ignored; `AddInvoice` godoc states that sums wrap.
 
 
 ## [0.17.0] - 2026-12-28

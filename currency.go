@@ -132,32 +132,38 @@ func FormatINRSymbol(paise int64) string {
 	return string(res)
 }
 
-// ErrSubPaisa is returned by ParseINRExact for an amount with more than two
-// decimal places, which cannot be represented in whole paise.
+// ErrSubPaisa is returned by ParseINRExact for an amount with strictly more
+// than two decimal digits, which cannot be represented in whole paise. Extra
+// digits are rejected even when they are zeros ("1.000", "12.34000"), matching
+// FlexPaise. Malformed or overflowing input returns its own parse or
+// ErrMoneyOverflow error instead, never ErrSubPaisa.
 var ErrSubPaisa = errors.New("fintechin: amount has more than two decimal places")
 
-// ParseINRExact is ParseINR without rounding: an amount with more than two
-// decimal places (for example "1.005") returns ErrSubPaisa instead of being
-// rounded to the nearest paisa. Use it where a silently rounded amount would be
-// wrong, such as payment requests or ledger imports.
+// ParseINRExact is ParseINR without rounding: an otherwise valid amount with
+// more than two decimal digits (for example "1.005" or "1.000") returns
+// ErrSubPaisa instead of being rounded to the nearest paisa. Use it where a
+// silently rounded amount would be wrong, such as payment requests or ledger
+// imports.
 func ParseINRExact(s string) (Money, error) {
-	cleaned, _, err := stripCurrencyAndSigns(s)
-	if err != nil {
-		return Money{}, err
-	}
-	if dot := strings.IndexByte(cleaned, '.'); dot >= 0 && len(cleaned)-dot-1 > 2 {
-		return Money{}, fmt.Errorf("%w: %q", ErrSubPaisa, s)
-	}
-	return ParseINR(s)
+	return parseINR(s, true)
 }
 
 // ParseINR parses an Indian Rupee string representation into Money.
 // Supports strings with or without currency symbols ("₹", "Rs.", "Rs", "INR"),
 // commas, negative signs, and decimals (e.g. "₹12,34,567.89", "12,34,567.89", "1234567.89", "-₹50,000.00").
-// Uses pure integer decimal parsing (zero float64 rounding errors) and guards against int64 paise overflow.
-// More than two decimal places are rounded half-up on the third digit, and later
-// digits are ignored ("1.005" is 101 paise); use ParseINRExact to reject them.
+// Uses pure integer decimal parsing (zero float64 rounding errors) and guards against int64 paise overflow,
+// returning an error that wraps ErrMoneyOverflow.
+// More than two decimal places are rounded half away from zero on the third
+// digit, and later digits are ignored ("1.005" is 101 paise, "-1.005" is -101);
+// use ParseINRExact to reject them.
 func ParseINR(s string) (Money, error) {
+	return parseINR(s, false)
+}
+
+// parseINR backs ParseINR and ParseINRExact. It strips currency and signs
+// once and validates syntax, digits and overflow before the exact check, so
+// ErrSubPaisa is returned only for an otherwise valid amount.
+func parseINR(s string, exact bool) (Money, error) {
 	cleaned, isNegative, err := stripCurrencyAndSigns(s)
 	if err != nil {
 		return Money{}, err
@@ -183,21 +189,41 @@ func ParseINR(s string) (Money, error) {
 		}
 		r, err := strconv.ParseInt(rupeePart, 10, 64)
 		if err != nil {
-			return Money{}, fmt.Errorf("fintechin: overflow or invalid rupees in %q: %w", s, err)
+			// rupeePart is all ASCII digits, so the only possible error is ErrRange.
+			return Money{}, fmt.Errorf("fintechin: overflow or invalid rupees in %q: %w: %w", s, ErrMoneyOverflow, err)
 		}
 		rupees = r
 	}
 
 	var paise int64
+	subPaisa, excess := false, false
 	if len(parts) == 2 && parts[1] != "" {
-		p, err := parsePaiseFraction(parts[1], s)
+		frac := parts[1]
+		p, err := parsePaiseFraction(frac, s)
 		if err != nil {
 			return Money{}, err
 		}
 		paise = p
+		if exact && len(frac) > 2 {
+			// Check overflow on the truncated paise; digits past the second
+			// only matter when the truncated value already sits on the boundary.
+			subPaisa = true
+			paise = int64(frac[0]-'0')*10 + int64(frac[1]-'0')
+			excess = strings.TrimRight(frac[2:], "0") != ""
+		}
 	}
 
-	return combineRupeesAndPaise(rupees, paise, isNegative, s)
+	m, err := combineRupeesAndPaise(rupees, paise, isNegative, s)
+	if err != nil {
+		return Money{}, err
+	}
+	if subPaisa {
+		if excess && (m.paise == math.MaxInt64 || m.paise == math.MinInt64) {
+			return Money{}, fmt.Errorf("fintechin: amount overflows int64 paise in %q: %w", s, ErrMoneyOverflow)
+		}
+		return Money{}, fmt.Errorf("%w: %q", ErrSubPaisa, s)
+	}
+	return m, nil
 }
 
 func combineRupeesAndPaise(rupees, paise int64, isNegative bool, raw string) (Money, error) {
@@ -208,7 +234,7 @@ func combineRupeesAndPaise(rupees, paise int64, isNegative bool, raw string) (Mo
 	)
 	if isNegative {
 		if rupees > maxRupees || (rupees == maxRupees && paise > maxRemNeg) {
-			return Money{}, fmt.Errorf("fintechin: amount overflows int64 paise in %q", raw)
+			return Money{}, fmt.Errorf("fintechin: amount overflows int64 paise in %q: %w", raw, ErrMoneyOverflow)
 		}
 		if rupees == maxRupees && paise == maxRemNeg {
 			return NewMoney(math.MinInt64), nil
@@ -216,7 +242,7 @@ func combineRupeesAndPaise(rupees, paise int64, isNegative bool, raw string) (Mo
 		return NewMoney(-(rupees*100 + paise)), nil
 	}
 	if rupees > maxRupees || (rupees == maxRupees && paise > maxRemPos) {
-		return Money{}, fmt.Errorf("fintechin: amount overflows int64 paise in %q", raw)
+		return Money{}, fmt.Errorf("fintechin: amount overflows int64 paise in %q: %w", raw, ErrMoneyOverflow)
 	}
 	return NewMoney(rupees*100 + paise), nil
 }
@@ -312,7 +338,7 @@ func parsePaiseFraction(paiseStr string, raw string) (int64, error) {
 	case 2:
 		return int64(paiseStr[0]-'0')*10 + int64(paiseStr[1]-'0'), nil
 	default:
-		// Pure integer round-half-up on the 3rd fractional digit (zero IEEE-754 float rounding error).
+		// Pure integer rounding (half away from zero, since the sign is applied later) on the 3rd fractional digit (zero IEEE-754 float rounding error).
 		p := int64(paiseStr[0]-'0')*10 + int64(paiseStr[1]-'0')
 		if paiseStr[2] >= '5' {
 			p++

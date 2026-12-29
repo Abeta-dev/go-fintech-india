@@ -15,7 +15,8 @@ Always prefer exact integer paise or decimal string constructors over floating-p
 // Preferred exact constructors:
 m1 := fintech.NewMoney(125050)              // ₹1,250.50 (125,050 paise)
 m2 := fintech.NewMoneyFromRupees(1250)      // ₹1,250.00 (125,000 paise)
-m3, err := fintech.ParseINR("₹1,25,050.75") // Parses Indian/Western commas & ₹ symbol
+m3, err := fintech.ParseINR("₹1,25,050.75") // Parses Indian/Western commas & ₹ symbol; a third decimal rounds half away from zero
+m4, err := fintech.ParseINRExact("1.005")  // errors.Is(err, fintech.ErrSubPaisa): more than two decimal digits (even "1.000") is rejected, not rounded
 
 total := m1.Add(m2) // Wrapping int64 arithmetic (also: Sub, Mul, Abs, Negate); use AddChecked/SubChecked/MulChecked/NewMoneyFromRupeesChecked (ErrMoneyOverflow) for untrusted amounts
 
@@ -126,7 +127,10 @@ Use `fintech.NewAgingReport(asOfDate)` and `fintech.CategorizeAging(dueDate, asO
 
 ```go
 report := fintech.NewAgingReport(asOfDate)
-report.AddInvoice("INV-001", dueDate, fintech.NewMoneyFromRupees(25000))
+report.AddInvoice("INV-001", dueDate, fintech.NewMoneyFromRupees(25000)) // bucket and total wrap on int64 overflow
+if err := report.AddInvoiceChecked("INV-002", dueDate, untrusted); err != nil {
+	// errors.Is(err, fintech.ErrMoneyOverflow); the report is left unchanged
+}
 bucketTotal := report.BucketAmount(fintech.Bucket31To60)
 ```
 
